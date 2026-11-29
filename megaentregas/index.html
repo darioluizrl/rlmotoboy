@@ -1583,6 +1583,7 @@ function ptEnviarTela(){
       <div class="pt-passo"><span>4</span> Quando?</div>
       <div class="pt-seg" id="peQuando"><button type="button" data-q="agora" class="${PTA.quando==="agora"?"on":""}" onclick="ptQuando('agora')">⚡ Agora</button><button type="button" data-q="agendar" class="${PTA.quando==="agendar"?"on":""}" onclick="ptQuando('agendar')">📅 Agendar</button></div>
       <input type="datetime-local" class="pt-in" id="peAg" style="display:${PTA.quando==="agendar"?"":"none"};margin-top:8px">
+      <p class="muted small" id="peAgDica" style="display:${PTA.quando==="agendar"?"":"none"};margin:6px 0 0">📅 Agendado: o <b>primeiro motoboy que aceitar</b> já fica com o serviço (você não precisa escolher). Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
       <details class="pt-obs"><summary>Observação para o motoboy (opcional)</summary><textarea id="peObs" maxlength="500" rows="2" class="pt-in" placeholder="Ex.: caixa pequena, falar com a recepção"></textarea></details>
       <button type="button" class="btn pt-big" id="peCalc" onclick="ptCalcular()">Calcular valor</button>
       <p class="small" id="peErr" style="color:var(--bad);margin:6px 0 0"></p>
@@ -1599,7 +1600,7 @@ function ptAddParada(){
   box.appendChild(d); ptSujo();
 }
 function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota) ptMostrarRes(); }
-function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; }
+function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; const d=$("#peAgDica"); if(d) d.style.display=q==="agendar"?"":"none"; }
 function ptSujo(){ if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r) r.innerHTML=`<div class="pt-vazio">Endereços alterados — toque em <b>Calcular valor</b> de novo.</div>`; }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
 const SP_TAB_PADRAO={faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{moto:1,carro:1.8,utilitario:2.5,caminhao:4}};
@@ -1672,7 +1673,7 @@ async function ptMeus(){
   if(ab.length){ const c=await sbc.from("candidaturas").select("servico_id,status").in("servico_id",ab); (c.data||[]).forEach(x=>{ if(x.status==="ativa") nc[x.servico_id]=(nc[x.servico_id]||0)+1; }); }
   PTA.nc=nc; clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus")) ptMeus(); },20000);
   box.innerHTML=PTA.meus.length?PTA.meus.map(s=>`<div class="pt-meu clic" onclick="ptMeuAbrir('${s.id}')"><div style="flex:1;min-width:0"><b>#${s.numero} · ${esc(String(s.retirada.e).split(",")[0])} → ${esc(String((s.paradas[s.paradas.length-1]||{}).e||"").split(",")[0])}</b>
-      <div class="muted small">${fmtKm(s.km)} · ${esc(CAD_VEIC[s.veiculo]||"")} · <b style="color:var(--ink,#16181d)">${brl(s.valor)}</b> ${fpTag(s)}${s.valor_inicial?` <span class="pt-aum">⬆ aumentado</span>`:""} · ${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"solto "+ptHa(s.criado_em)}</div>
+      <div class="muted small">${fmtKm(s.km)} · ${esc(CAD_VEIC[s.veiculo]||"")} · <b style="color:var(--ink,#16181d)">${brl(s.valor)}</b> ${fpTag(s)}${s.valor_inicial?` <span class="pt-aum">⬆ aumentado</span>`:""} · ${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})+` · <b style="color:var(--brand)">quem pegar primeiro leva</b>`:"solto "+ptHa(s.criado_em)}</div>
       <div class="pt-meu-tags"><span class="tag ${(PT_ST[s.status]||["",""])[1]}">${(PT_ST[s.status]||[s.status])[0]}</span>
       ${s.status==="concluido"?ptPagTag(s):""}
       ${s.status==="aberto"?`<span class="muted small">${ptFase(s)}</span><span class="small" style="font-weight:700;color:${nc[s.id]?"var(--brand)":"var(--muted,#8a8f98)"}">🙋 ${nc[s.id]?nc[s.id]+" interessado"+(nc[s.id]>1?"s":""):"nenhum interessado ainda"}</span>`:""}</div>
@@ -2081,7 +2082,8 @@ function ptImprimir(id, titulo){
 async function ptCandidatar(id){
   const b=document.querySelector(`[data-cand="${id}"]`); if(b){ b.disabled=true; b.textContent="Enviando…"; }
   const r=await sbc.rpc("servico_candidatar",{p_id:id});
-  if(r.error){ toast(r.error.message); } else toast(r.data==="ja"?"Você já está na lista deste serviço":"Pronto! Você está na lista. Quem soltou escolhe em instantes.");
+  if(r.error){ toast(r.error.message); } else if(r.data==="aceito"){ toast("✅ O serviço agendado é seu! Ele já está em Meus trabalhos."); if(typeof ptTrabalhos==="function") ptTrabalhos(); }
+  else toast(r.data==="ja"?"Você já está na lista deste serviço":"Pronto! Você está na lista. Quem soltou escolhe em instantes.");
   ptBuscar();
 }
 async function ptDesistir(id){ const r=await sbc.rpc("servico_desistir",{p_id:id}); if(r.error) toast(r.error.message); else toast("Você saiu da lista deste serviço"); ptBuscar(); }
@@ -4783,7 +4785,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="a08abaa73f";
+<script>(function(){var V="177c78c972";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
