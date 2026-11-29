@@ -794,6 +794,7 @@ function show(v){
   if(!VIEWS.includes(v)) v="painel";
   if(S.papel==="orcamento" && v!=="operacional") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
+  if(v==="financeiro" && window.RL_CENTRAL && S.papel!=="dono") v="painel";
   if(v==="central" && !document.body.classList.contains("perfil-central")) v="painel";
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on", el.id==="v-"+v));
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
@@ -951,6 +952,7 @@ async function sbIniciarSessao(session){
   S.papel=me.papel; S.uid=session.user.id;
   if(window.RL_CENTRAL && ["dono","admin"].includes(me.papel)) $("#userBar").insertAdjacentHTML("afterbegin",`<button class="btn sm in" style="padding:4px 9px" title="Abre o app como os motoboys e as empresas veem" onclick="verComoMotoboy()">🏍 Ver como motoboy</button>`);
   if(S.papel==="dono") document.body.classList.add("perfil-dono");
+  if(window.RL_CENTRAL && S.papel!=="dono"){ const fb=document.querySelector('#nav button[data-v="financeiro"]'); if(fb) fb.remove(); }
   if(window.RL_CENTRAL && ["dono","admin"].includes(S.papel)) document.body.classList.add("perfil-central");
   if(S.papel==="orcamento"){ document.body.classList.add("perfil-orc"); show("orcamentos"); }
   try{ await sbCarregar(); }catch(e){ notice("Não foi possível carregar os dados: "+e.message); return null; }
@@ -4445,7 +4447,7 @@ $("#fDe").value=firstOfMonth();
 show(location.hash.slice(1)||"painel");
 initDB();
 </script>
-<script>(function(){var V="ebf0862546";
+<script>(function(){var V="7eb3e2a19e";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
