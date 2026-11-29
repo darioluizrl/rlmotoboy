@@ -2489,7 +2489,7 @@ function cfgDesenhar(){
                                      :`<button class="btn sm sec" onclick="cfgGestao('${id}',true)">📊 Liberar gestão</button>`;
       if(k!=="acesso"){ const bl=st==="Bloqueado";
         ac+= bl?`<button class="btn sm in" onclick="cfgBloq('${id}',false)">Desbloquear</button>`:`<button class="btn sm sec" style="color:var(--bad)" onclick="cfgBloq('${id}',true)">Bloquear</button>`; }
-      if(["admin","funcionario","orcamento"].includes(u.papel)) ac+=`<button class="btn sm sec" onclick='cfgNovaSenha("${id}",${JSON.stringify(u.nome||u.email||"").replace(/'/g,"&#39;")})'>🔑 Nova senha</button>`;
+      if(["admin","funcionario","orcamento"].includes(u.papel)) ac+=`<button class="btn sm sec" onclick='cfgNovaSenha("${id}",${esc(JSON.stringify(u.nome||u.email||""))})'>🔑 Nova senha</button>`;
       ac+=`<button class="btn sm sec" style="color:var(--bad)" onclick="cfgRemover('${id}',true)">Remover</button>`;
     }
     return `<tr><td><b>${esc(u.nome||u.email||"")}</b>${u.nome?`<div class="muted small">${emailProvisorio(u.email)?`📱 ${esc(fmtTel(String(u.email).split('@')[0]))} · sem e-mail ainda`:esc(u.email||"")}</div>`:""}</td>
@@ -4731,7 +4731,7 @@ async function spRecGerar(){
   $("#spRec").innerHTML=`<div class="sp-pix"><b>PIX de ${brl(j.valor)} → dá para ${credOSTxt(j.creditos)}</b>
     ${j.qr_img?`<img src="data:image/png;base64,${j.qr_img}" alt="QR Code do PIX">`:""}
     <div class="muted small">Ou copie o código e cole no app do seu banco (PIX copia e cola):</div>
-    <div class="pg-chave"><span style="word-break:break-all;font-size:12px">${esc(j.qr)}</span><button class="btn sm" onclick="copiarTxt(${JSON.stringify(j.qr).replace(/"/g,"&quot;")},'Código PIX copiado')">Copiar</button></div>
+    <div class="pg-chave"><span style="word-break:break-all;font-size:12px">${esc(j.qr)}</span><button class="btn sm" onclick="copiarTxt(${esc(JSON.stringify(j.qr))},'Código PIX copiado')">Copiar</button></div>
     <div class="sp-pix-esp" id="spRecSt">⏳ Aguardando o pagamento… pode pagar que o saldo entra sozinho.</div><div class="muted small">Este PIX vale por 30 minutos.</div></div>`;
   spRecParar(); let n=0;
   SPC.timer=setInterval(async()=>{ n++; if(n>400||!$("#spRecSt")){ spRecParar(); return; }
@@ -4837,7 +4837,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="2be6b10de7";
+<script>(function(){var V="a74751b120";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

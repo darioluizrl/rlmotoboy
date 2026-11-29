@@ -44,6 +44,10 @@ Deno.serve(async (req) => {
   if (valor > 2000) return res(400, { erro: "Valor muito alto. Para recargas acima de R$ 2.000 fale com o Soltou, Pegou." });
   const { data: perfil } = await adm.from("perfis").select("status,nome").eq("user_id", u.user.id).maybeSingle();
   if (!perfil || perfil.status !== "aprovado") return res(403, { erro: "Seu cadastro precisa estar aprovado para recarregar" });
+  // limite contra abuso: no máximo 5 PIX gerados por pessoa a cada 30 minutos
+  const desde = new Date(Date.now() - 30 * 60e3).toISOString();
+  const { count: recentes } = await adm.from("recargas_pix").select("id", { count: "exact", head: true }).eq("user_id", u.user.id).gte("criado_em", desde);
+  if ((recentes || 0) >= 5) return res(429, { erro: "Você gerou muitos PIX agora. Pague um dos que já gerou ou espere alguns minutos." });
   const { data: cfg } = await adm.rpc("_cred_cfg");
   const creditos = Math.round(valor / Number(cfg?.valor_credito || 0.75) * 100) / 100;
 

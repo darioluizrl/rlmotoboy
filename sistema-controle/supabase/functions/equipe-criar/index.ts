@@ -37,6 +37,9 @@ Deno.serve(async (req) => {
   if (acao === "meu_email") {
     const atual = String(u.user.email || "");
     if (!atual.endsWith("@" + EQ_DOM)) return res(400, { erro: "Seu e-mail já está cadastrado. Para trocar, fale com o dono." });
+    // só vale para contas criadas pelo dono (estão na equipe com esse e-mail provisório)
+    const { data: mb } = await adm.from("membros").select("papel,email").eq("user_id", u.user.id).maybeSingle();
+    if (!mb || !PAPEIS.includes(mb.papel) || String(mb.email || "").toLowerCase() !== atual.toLowerCase()) return res(403, { erro: "Só para contas da equipe criadas pelo dono." });
     let email = String(b.email || "").trim().toLowerCase();
     if (!EMAIL_RE.test(email) || email.endsWith("@" + EQ_DOM)) return res(400, { erro: "Digite um e-mail válido" });
     const meta = { ...(u.user.user_metadata || {}), sem_email: false };
