@@ -1043,7 +1043,7 @@ async function sbIniciarSessao(session){
       document.body.insertAdjacentHTML("afterbegin",`<div class="ver-adm-faixa"><span>👁 Você está vendo o sistema <b>como administrador</b>. Abas e botões só do dono ficam escondidos.</span><button class="btn sm" onclick="verComoAdm(false)">Voltar para dono</button></div>`); }
     else $("#userBar").insertAdjacentHTML("afterbegin",`<button class="btn sm sec" style="padding:4px 9px" title="Mostra o sistema como os administradores veem" onclick="verComoAdm(true)">👁 Ver como adm</button>`);
   }
-  if(window.RL_CENTRAL && ["dono","admin"].includes(me.papel)) $("#userBar").insertAdjacentHTML("afterbegin",`<button class="btn sm in" style="padding:4px 9px" title="Abre o app como os motoboys e as empresas veem" onclick="verComoMotoboy()">🏍 Ver como motoboy</button>`);
+  if(window.RL_CENTRAL && ["dono","admin"].includes(me.papel)) $("#userBar").insertAdjacentHTML("afterbegin",`<button class="btn sm in" style="padding:4px 9px" title="Abre o app de motoboy/empresa com o seu login: você solta e pega serviço sem fazer cadastro" onclick="verComoMotoboy()">🏍 Soltar / pegar serviço</button>`);
   if(S.papel==="dono") document.body.classList.add("perfil-dono");
   if(window.RL_CENTRAL && S.papel!=="dono") document.body.classList.add("central-nao-dono");
   if(window.RL_CENTRAL && S.papel!=="dono") ["financeiro","movs"].forEach(v=>{ const fb=document.querySelector(`#nav button[data-v="${v}"]`); if(fb) fb.remove(); });
@@ -1265,7 +1265,27 @@ function verComoAdm(on){ try{ if(on) sessionStorage.setItem("rl_ver_adm","1"); e
 /* dono/admin: abre o app de motoboy/empresa com o próprio login (cadastro de teste já aprovado) */
 async function verComoMotoboy(){
   const {data}=await sbc.auth.getSession(); if(!data||!data.session){ toast("Entre de novo"); return; }
-  PT.adm=true; await portal(data.session);
+  PT.adm=true;
+  const {data:p}=await sbc.from("perfis").select("user_id").eq("user_id",data.session.user.id).maybeSingle();
+  if(!p){ equipeVeiculo(true); return; }
+  await portal(data.session);
+}
+/* equipe (dono/admin) solta e pega serviço sem o cadastro de motoboy: só escolhe o veículo */
+const EQ_VEIC=[["moto","🏍️ Moto"],["carro","🚗 Carro"],["utilitario","🚐 Utilitário"],["caminhao","🚚 Caminhão"]];
+function equipeVeiculo(primeira){
+  const atual=(PT.p&&PT.p.veiculo)||"moto";
+  openModal(`<div class="modal-h">${primeira?"Soltar e pegar serviço":"Meu veículo"}</div><div class="modal-b" style="grid-template-columns:1fr">
+    ${primeira?`<p style="margin:0">Como você é da equipe, não precisa fazer o cadastro de motoboy/motorista. Você já pode <b>soltar</b> e <b>pegar</b> serviços com o seu login.</p>`:""}
+    <div><label>Com qual veículo você pega serviço?</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+      ${EQ_VEIC.map(([v,l])=>`<button type="button" class="btn ${v===atual?"":"sec"} eq-veic" data-v="${v}" style="justify-content:center;padding:12px" onclick="document.querySelectorAll('.eq-veic').forEach(b=>b.classList.toggle('sec',b!==this))">${l}</button>`).join("")}</div></div>
+    <p class="muted small" style="margin:0">Para receber o pagamento das empresas, cadastre sua chave PIX depois em "Meus dados".</p></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Voltar</button><button class="btn" onclick="equipeVeiculo2(${primeira?1:0})">${primeira?"Começar":"Salvar"}</button></div>`);
+}
+async function equipeVeiculo2(primeira){
+  const v=(document.querySelector('.eq-veic:not(.sec)')||{dataset:{}}).dataset.v||"moto";
+  const r=await sbc.rpc("equipe_meu_perfil",{p_veiculo:v}); if(r.error){ toast(r.error.message); return; }
+  closeModal(); toast(primeira?"Pronto! Você já pode soltar e pegar serviços":"Veículo salvo");
+  const {data}=await sbc.auth.getSession(); PTA.aba=null; await portal(data.session);
 }
 async function portal(session){
   veicLib();
@@ -1283,7 +1303,7 @@ async function portal(session){
 }
 function portalTopo(){
   return `<div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)"><img src="${LOGO_ME}" style="width:46px;height:46px;border-radius:12px">
-    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · vendo como motoboy/empresa":""}</div></div>${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
+    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
 }
 function portalTela(){
   const p=PT.p, box=$("#loginBox"), edit=(p.status==="pendente"||p.status==="recusado");
@@ -2204,6 +2224,7 @@ async function renderCadastros(){
 }
 /* o que falta em cada cadastro (campos e documentos obrigatórios) */
 function cadFaltando(p){
+  if(p&&p.equipe) return [];
   const f=[], dig=v=>String(v||"").replace(/\D/g,"");
   if(!String(p.nome||"").trim()) f.push("Nome");
   if(dig(p.documento).length<11) f.push(p.pessoa==="pj"?"CNPJ":"CPF");
@@ -4845,7 +4866,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="192eefdab5";
+<script>(function(){var V="9c577abd52";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
