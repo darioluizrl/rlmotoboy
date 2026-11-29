@@ -450,6 +450,14 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 .sp-dia{flex:1 0 18px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:18px}
 .sp-dia .col{width:100%;max-width:34px;display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden;background:#eef0f3}
 .sp-dia small{font-size:10px;color:#5b6270;white-space:nowrap}
+
+.sp-cred-btn{font-weight:700}.sp-cred-btn.sp-cred-baixo{background:#fff0f0!important;color:#c92a2a!important;border-color:#f5c2c2!important}
+.sp-cred-saldo{border-radius:14px;padding:14px 16px;background:#f3faf5;border:1px solid #cfe9d6;display:flex;flex-direction:column;gap:2px}.sp-cred-saldo b{font-size:26px}
+.sp-cred-saldo.baixo{background:#fff5f5;border-color:#f5c2c2}.sp-cred-saldo.baixo b{color:#c92a2a}.sp-cred-saldo.grat{background:#eef6ff;border-color:#c5dcf5}
+.sp-pix{display:grid;gap:8px;justify-items:start}.sp-pix img{width:220px;height:220px;border:1px solid var(--line);border-radius:12px;background:#fff;justify-self:center}
+.sp-pix-esp{background:#fff8e6;border:1px solid #ffe08a;border-radius:10px;padding:8px 12px;font-size:13.5px;width:100%;box-sizing:border-box}.sp-pix-esp.ok{background:#e8f6ec;border-color:#b2dfbf}
+.sp-ext{width:100%;border-collapse:collapse}.sp-ext td,.sp-ext th{padding:6px 4px;border-bottom:1px solid var(--line);font-size:13.5px;text-align:left}
+.cred-topo{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 16px}.cred-topo.on{border-color:#b2dfbf;background:#f3faf5}
 </style>
 </head>
 <body>
@@ -741,7 +749,8 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
   <!-- CONFIGURAÇÃO (só a RL) -->
   <section class="view" id="v-config">
     <div class="row" style="margin-bottom:12px"><div><h2>⚙ Configuração</h2><p class="sub" style="margin:0">Só o dono vê esta tela. Aqui você adiciona, muda o perfil, bloqueia e remove qualquer usuário, e ajusta as regras do sistema.</p></div></div>
-    <div class="cfg-tabs"><button class="btn sec on" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários</button><button class="btn sec" id="cfgTR" onclick="cfgAba('regras')">📏 Regras do sistema</button></div>
+    <div class="cfg-tabs"><button class="btn sec on" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários</button><button class="btn sec" id="cfgTR" onclick="cfgAba('regras')">📏 Regras do sistema</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button></div>
+    <div id="cfgCred" style="display:none"></div>
     <div id="cfgUsu">
       <div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
         <select id="cfgFil" style="width:auto" onchange="cfgDesenhar()"></select>
@@ -845,7 +854,7 @@ const brl = n => (Number(n)||0).toLocaleString("pt-BR",{style:"currency",currenc
 const firstOfMonth = () => today().slice(0,8)+"01";
 let localSeq = 0;
 
-function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200); }
+function toast(msg){ if(/Sem créditos/.test(String(msg))&&typeof PT!=="undefined"&&PT.uid) setTimeout(()=>spCarteira(),500); const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200); }
 /* aviso com um botão (ex.: Desfazer) */
 function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.append(document.createTextNode(msg+" "));
   const b=document.createElement("button"); b.textContent=rotulo; b.style.cssText="margin-left:8px;background:#fff;color:#16181d;border:0;border-radius:8px;padding:6px 10px;font:inherit;font-weight:700;cursor:pointer";
@@ -1262,7 +1271,7 @@ async function portal(session){
 }
 function portalTopo(){
   return `<div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)"><img src="${LOGO_ME}" style="width:46px;height:46px;border-radius:12px">
-    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · vendo como motoboy/empresa":""}</div></div>${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
+    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · vendo como motoboy/empresa":""}</div></div>${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meus créditos">💳 <span id="ptSaldo">…</span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
 }
 function portalTela(){
   const p=PT.p, box=$("#loginBox"), edit=(p.status==="pendente"||p.status==="recusado");
@@ -1476,6 +1485,7 @@ async function ptApp(){
   box.innerHTML=`<div class="pt-fixo">`+portalTopo()+`<div class="pt-abas">${abas.map(([k,l,c])=>`<button class="pt-aba${PTA.aba===k?" on":""}" data-a="${k}" onclick="ptAba('${k}')"><span class="pt-ic">${PT_ICO[k]}</span><span class="lb-l">${l}</span><span class="lb-s">${c}</span></button>`).join("")}</div></div><div id="ptConteudo"></div>`;
   $("#login").scrollTop=0;
   ptAba(PTA.aba);
+  spSaldoAtualizar();
 }
 function ptAba(a){
   PTA.aba=a; document.querySelectorAll(".pt-aba").forEach(b=>b.classList.toggle("on",b.dataset.a===a));
@@ -2417,8 +2427,8 @@ async function ctAbrir(id){
 /* ================= CONFIGURAÇÃO (só a RL / perfil "dono") ================= */
 const CFG_PAPEL={dono:"Dono (você)",admin:"Administrador",funcionario:"Funcionário",orcamento:"Orçamentos e operacional",contratante:"Empresa / pessoa (solta serviço)",prestador:"Motoboy / motorista"};
 const CFGU={lista:[],aba:"usu",regras:{}};
-function cfgAba(a){ CFGU.aba=a; $("#cfgUsu").style.display=a==="usu"?"":"none"; $("#cfgReg").style.display=a==="regras"?"":"none";
-  $("#cfgTU").classList.toggle("on",a==="usu"); $("#cfgTR").classList.toggle("on",a==="regras"); if(a==="regras") cfgRegras(); }
+function cfgAba(a){ CFGU.aba=a; $("#cfgUsu").style.display=a==="usu"?"":"none"; $("#cfgReg").style.display=a==="regras"?"":"none"; $("#cfgCred").style.display=a==="cred"?"":"none";
+  $("#cfgTU").classList.toggle("on",a==="usu"); $("#cfgTR").classList.toggle("on",a==="regras"); $("#cfgTC").classList.toggle("on",a==="cred"); if(a==="regras") cfgRegras(); if(a==="cred") credCarregar(); }
 function cfgGrupo(u){
   if(u.removido_em) return "removido";
   if(u.papel==="dono") return "dono";
@@ -4666,8 +4676,113 @@ function olhoSenha(root){
 }
 new MutationObserver(ms=>{ for(const m of ms) for(const n of m.addedNodes) if(n.nodeType===1){ if(n.matches&&n.matches('input[type="password"]')) olhoSenha(n.parentNode); else if(n.querySelector&&n.querySelector('input[type="password"]')) olhoSenha(n); } }).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener("DOMContentLoaded",()=>olhoSenha());
+
+/* ---------- CRÉDITOS: carteira (quem solta / quem pega) ---------- */
+const SPC={};
+const credFmt=n=>{ n=Number(n)||0; return (Math.round(n*100)/100).toLocaleString("pt-BR",{maximumFractionDigits:2}); };
+const CRED_TIPO={recarga:"Recarga",cortesia:"Cortesia",ajuste:"Ajuste",debito:"Uso",estorno:"Devolução"};
+async function spSaldoAtualizar(){ const el=$("#ptSaldo"); if(!el) return; try{ const r=await sbc.rpc("meu_saldo"); if(r.error) return; SPC.d=r.data; el.textContent=r.data.isento?"Grátis":credFmt(r.data.saldo)+" créd."; const b=el.closest("button"); if(b) b.classList.toggle("sp-cred-baixo",!r.data.isento&&r.data.cfg.cobrar&&Number(r.data.saldo)<Math.max(Number(r.data.cfg.creditos_envia)||1,Number(r.data.cfg.creditos_pega)||1)); }catch(e){} }
+async function spCarteira(){
+  openModal(`<div class="modal-h">💳 Meus créditos</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted">Carregando…</p></div>`); $("#modal").style.maxWidth="560px";
+  const r=await sbc.rpc("meu_saldo"); if(r.error){ $("#modal .modal-b").innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
+  const d=SPC.d=r.data, c=d.cfg, vc=Number(c.valor_credito)||0.75, porOS=Math.max(Number(c.creditos_envia)||0,Number(c.creditos_pega)||0)||1;
+  const saldo=Number(d.saldo)||0, os=Math.floor(saldo/porOS);
+  const ext=(d.extrato||[]).map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.obs&&!m.numero?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("");
+  $("#modal").innerHTML=`<div class="modal-h">💳 Meus créditos</div><div class="modal-b" style="grid-template-columns:1fr">
+    ${d.isento?`<div class="sp-cred-saldo grat"><b>Uso gratuito</b><span>Você usa o Soltou, Pegou sem pagar créditos.</span></div>`:
+    `<div class="sp-cred-saldo ${saldo<porOS&&c.cobrar?"baixo":""}"><span>Seu saldo</span><b>${credFmt(saldo)} crédito${saldo==1?"":"s"}</b><span>${os>0?`dá para <b>${os}</b> serviço${os>1?"s":""}`:"sem saldo para novos serviços"} · cada serviço usa ${credFmt(porOS)} crédito (${brl(porOS*vc)})</span></div>
+    <div id="spRec"><b>Recarregar por PIX</b> <span class="muted small">— mínimo ${brl(10)} · o crédito cai sozinho quando o PIX é pago</span>
+      <div class="chips" style="margin:8px 0">${[10,20,50,100].map(v=>`<button type="button" onclick="$('#spRecV').value=${v};spRecCalc()">${brl(v)}</button>`).join("")}</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>R$</span><input id="spRecV" type="number" min="10" step="1" value="20" style="width:110px" oninput="spRecCalc()"><span id="spRecC" class="muted small"></span><button class="btn" id="spRecOk" onclick="spRecGerar()">Gerar PIX</button></div>
+      <p class="small" id="spRecM" style="margin:6px 0 0;color:var(--bad)"></p></div>`}
+    <details ${d.extrato&&d.extrato.length?"":"open"}><summary style="cursor:pointer;font-weight:700">Extrato</summary>${ext?`<table class="sp-ext">${ext}</table>`:`<p class="muted small">Nenhuma movimentação ainda.</p>`}</details></div>
+    <div class="modal-f"><button class="btn sec" onclick="spRecParar();closeModal()">Fechar</button></div>`;
+  if(!d.isento) spRecCalc();
+}
+function spRecCalc(){ const v=Number($("#spRecV")&&$("#spRecV").value)||0, vc=Number(SPC.d&&SPC.d.cfg.valor_credito)||0.75, el=$("#spRecC"); if(el) el.textContent=v>=10?`= ${credFmt(v/vc)} créditos`:"mínimo R$ 10,00"; }
+function spRecParar(){ clearInterval(SPC.timer); SPC.timer=null; }
+async function spRecGerar(){
+  const v=Math.round((Number($("#spRecV").value)||0)*100)/100, m=$("#spRecM"); m.textContent="";
+  if(v<10){ m.textContent="A recarga mínima é de R$ 10,00."; return; }
+  const b=$("#spRecOk"); b.disabled=true; b.textContent="Gerando…";
+  const {data:{session}}=await sbc.auth.getSession(); let j={};
+  try{ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+session.access_token},body:JSON.stringify({acao:"criar",valor:v})}); j=await r.json().catch(()=>({})); if(!r.ok) j.erro=j.erro||("Erro "+r.status); }catch(e){ j={erro:"Sem conexão. Tente de novo."}; }
+  if(j.erro){ b.disabled=false; b.textContent="Gerar PIX"; m.textContent=j.erro; return; }
+  SPC.rec=j.id;
+  $("#spRec").innerHTML=`<div class="sp-pix"><b>PIX de ${brl(j.valor)} → ${credFmt(j.creditos)} créditos</b>
+    ${j.qr_img?`<img src="data:image/png;base64,${j.qr_img}" alt="QR Code do PIX">`:""}
+    <div class="muted small">Ou copie o código e cole no app do seu banco (PIX copia e cola):</div>
+    <div class="pg-chave"><span style="word-break:break-all;font-size:12px">${esc(j.qr)}</span><button class="btn sm" onclick="copiarTxt(${JSON.stringify(j.qr).replace(/"/g,"&quot;")},'Código PIX copiado')">Copiar</button></div>
+    <div class="sp-pix-esp" id="spRecSt">⏳ Aguardando o pagamento… pode pagar que o crédito entra sozinho.</div><div class="muted small">Este PIX vale por 30 minutos.</div></div>`;
+  spRecParar(); let n=0;
+  SPC.timer=setInterval(async()=>{ n++; if(n>400||!$("#spRecSt")){ spRecParar(); return; }
+    try{ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+(await sbc.auth.getSession()).data.session.access_token},body:JSON.stringify({acao:"status",id:SPC.rec})}); const x=await r.json();
+      if(x.status==="pago"){ spRecParar(); $("#spRecSt").innerHTML=`✅ <b>Pagamento recebido!</b> ${credFmt(x.creditos)} créditos adicionados.`; $("#spRecSt").classList.add("ok"); toast("Créditos adicionados ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); }
+      else if(x.status==="expirado"){ spRecParar(); $("#spRecSt").textContent="Este PIX venceu. Gere outro."; } }catch(e){} },5000);
+}
+/* ---------- CRÉDITOS: área do dono ---------- */
+const CRD={};
+async function credCarregar(){
+  const box=$("#cfgCred"); if(!CRD.lista) box.innerHTML=`<p class="muted">Carregando…</p>`;
+  const R=rangeDe("mes");
+  const [a,b,c,d]=await Promise.all([sbc.rpc("adm_creditos"), sbc.from("perfis").select("user_id,isento"), sbc.from("config_sistema").select("valor").eq("chave","creditos").maybeSingle(), sbc.rpc("adm_creditos_resumo",{p_ini:R.de,p_fim:R.ate})]);
+  if(a.error){ box.innerHTML=`<p style="color:var(--bad)">${esc(a.error.message)}</p>`; return; }
+  const ise={}; (b.data||[]).forEach(x=>ise[x.user_id]=x.isento);
+  CRD.lista=(a.data||[]).map(x=>({...x,isento:!!ise[x.user_id]})); CRD.cfg={valor_credito:0.75,creditos_envia:1,creditos_pega:1,cobrar:false,boas_vindas:0,...((c.data&&c.data.valor)||{})}; CRD.res=d.data||{};
+  credDesenhar();
+}
+function credDesenhar(){
+  const C=CRD.cfg;
+  const semSaldo=CRD.lista.filter(x=>!x.isento&&Number(x.saldo)<1).length, grat=CRD.lista.filter(x=>x.isento).length;
+  $("#cfgCred").innerHTML=`
+  <div class="card cred-topo ${C.cobrar?"on":""}"><div style="flex:1;min-width:240px"><b style="font-size:16px">Cobrança de créditos: ${C.cobrar?"🟢 LIGADA":"⚪ DESLIGADA"}</b>
+      <div class="muted small" style="margin-top:4px">1 crédito = ${brl(C.valor_credito)} · por O.S.: ${credFmt(C.creditos_envia)} de quem solta (ao soltar, volta se cancelar) e ${credFmt(C.creditos_pega)} de quem pega (ao concluir) · recarga mínima ${brl(10)}.<br>${C.cobrar?"Quem não é gratuito e está sem saldo não consegue soltar nem pegar serviço.":"Com a cobrança desligada ninguém é cobrado nem bloqueado. Ligue quando todos estiverem prontos."}</div></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="small" style="display:flex;align-items:center;gap:6px;margin:0">🎁 Boas-vindas<input id="crBV" type="number" min="0" step="1" value="${Number(C.boas_vindas)||0}" style="width:70px">créditos</label><button class="btn sm sec" onclick="credSalvarCfg()">Salvar</button>
+      <button class="btn ${C.cobrar?"sec":""}" onclick="credCobrar(${!C.cobrar})">${C.cobrar?"Desligar cobrança":"Ligar cobrança"}</button></div></div>
+  <div class="sp-ds-kpis" style="margin:12px 0">${[["Recebido em recargas (mês)",brl(CRD.res.recebido||0)],["Créditos vendidos (mês)",credFmt(CRD.res.creditos_vendidos)],["Créditos usados (mês)",credFmt(CRD.res.usados)],["Cortesias (mês)",credFmt(CRD.res.cortesia)],["Sem saldo",semSaldo],["Uso gratuito",grat]].map(([l,v])=>`<div class="card"><div class="muted small">${l}</div><b>${v}</b></div>`).join("")}</div>
+  <div class="row" style="margin-bottom:8px"><b>Saldo de cada um</b><div class="spacer"></div><input class="search" placeholder="Buscar nome ou telefone…" value="${esc(CRD.q||"")}" oninput="CRD.q=this.value;credTabela()"><button class="btn sm sec" onclick="credCarregar()">Atualizar</button></div>
+  <div class="panel"><div class="tbl-wrap" id="crTab"></div></div>`; credTabela(); }
+function credTabela(){ const q=(CRD.q||"").toLowerCase(), dq=q.replace(/\D/g,""), L=CRD.lista.filter(x=>!q||String(x.nome||"").toLowerCase().includes(q)||(dq&&String(x.telefone||"").includes(dq)));
+  $("#crTab").innerHTML=`<table><tr><th>Nome</th><th>Usa</th><th>Saldo</th><th>Comprou</th><th>Usou</th><th>Último</th><th></th></tr>
+  ${L.map(x=>`<tr><td><b>${esc(x.nome||"")}</b><div class="muted small">${esc(fmtTel(x.telefone||""))}</div></td><td class="small">${esc(x.papel)}</td>
+    <td>${x.isento?`<span class="tag s-Concluída">Grátis</span>`:`<b style="color:${Number(x.saldo)<1?"#c92a2a":"inherit"}">${credFmt(x.saldo)}</b>`}</td><td>${credFmt(x.comprados)}</td><td>${credFmt(x.usados)}</td><td class="small">${x.ultimo?new Date(x.ultimo).toLocaleDateString("pt-BR"):"—"}</td>
+    <td style="white-space:nowrap"><button class="btn sm ${x.isento?"in":"sec"}" title="${x.isento?"Usa grátis — clique para voltar a cobrar":"Clique para deixar usar grátis"}" onclick="credIsentar('${x.user_id}',${!x.isento})">${x.isento?"🎁 Grátis":"Cobrar"}</button>
+      <button class="btn sm" onclick="credLancar('${x.user_id}')">➕ Dar baixa / créditos</button><button class="btn sm sec" onclick="credExtrato('${x.user_id}')">Extrato</button></td></tr>`).join("")||`<tr><td colspan="7" class="muted" style="padding:16px">Nenhum cadastro encontrado.</td></tr>`}</table>`;
+}
+async function credSalvarCfg(extra){ const C=CRD.cfg, v={valor_credito:C.valor_credito,creditos_envia:C.creditos_envia,creditos_pega:C.creditos_pega,cobrar:!!C.cobrar,boas_vindas:Math.max(0,Number($("#crBV").value)||0),...(extra||{})};
+  const r=await sbc.rpc("cfg_salvar",{p_chave:"creditos",p_valor:v}); if(r.error){ toast(r.error.message); return false; } toast("Salvo ✅"); await credCarregar(); return true; }
+function credCobrar(on){
+  if(!on){ credSalvarCfg({cobrar:false}); return; }
+  const sem=CRD.lista.filter(x=>!x.isento&&Number(x.saldo)<1).length;
+  openModal(`<div class="modal-h">Ligar a cobrança de créditos?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">A partir de agora cada O.S. desconta os créditos de quem solta e de quem pega.</p>
+    ${sem?`<p style="margin:0;color:#c92a2a"><b>${sem} cadastro${sem>1?"s":""} sem saldo</b> vai${sem>1?"ão":""} parar de soltar/pegar serviço até recarregar (ou até você marcar como grátis).</p>`:""}</div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="closeModal();credSalvarCfg({cobrar:true})">Ligar cobrança</button></div>`);
+}
+async function credIsentar(id,on){ const r=await sbc.rpc("adm_creditos_isentar",{p_user:id,p_isento:on}); if(r.error){ toast(r.error.message); return; } toast(on?"🎁 Agora usa grátis":"Volta a pagar créditos"); credCarregar(); }
+function credLancar(id){
+  const x=CRD.lista.find(y=>y.user_id===id)||{}, vc=Number(CRD.cfg.valor_credito)||0.75;
+  openModal(`<div class="modal-h">➕ Créditos para ${esc(x.nome||"")}</div><div class="modal-b" style="grid-template-columns:1fr">
+    <div class="chips" id="crTipo"><button type="button" data-t="recarga" class="on">💵 Pagou por fora (PIX/dinheiro)</button><button type="button" data-t="cortesia">🎁 Cortesia</button><button type="button" data-t="ajuste">✏️ Ajuste</button></div>
+    <div id="crCampos"></div><div><label>Observação</label><input id="crObs" placeholder="Ex.: PIX recebido no banco em 29/11"></div><p class="small" id="crM" style="margin:0;color:var(--bad)"></p></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="crOk">Lançar</button></div>`);
+  const campos=t=>{ CRD.tipo=t; document.querySelectorAll("#crTipo button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+    $("#crCampos").innerHTML=t==="recarga"?`<label>Valor recebido (mínimo R$ 10,00)</label><div style="display:flex;gap:8px;align-items:center"><span>R$</span><input id="crV" type="number" min="10" step="0.01" style="width:130px" oninput="$('#crCalc').textContent=Number(this.value)>=10?'= '+credFmt(this.value/${vc})+' créditos':'mínimo R$ 10,00'"><span id="crCalc" class="muted small">mínimo R$ 10,00</span></div>`
+      :`<label>${t==="ajuste"?"Créditos (use – para tirar)":"Créditos de cortesia"}</label><input id="crC" type="number" step="0.01" style="width:130px">${t==="ajuste"?`<div class="muted small">No ajuste a observação (motivo) é obrigatória.</div>`:""}`; };
+  campos("recarga"); $("#crTipo").onclick=e=>{ const b=e.target.closest("button"); if(b) campos(b.dataset.t); };
+  $("#crOk").onclick=async()=>{ const t=CRD.tipo, m=$("#crM"); m.textContent="";
+    const p={p_user:id,p_tipo:t,p_obs:val("crObs"),p_valor:t==="recarga"?Number(val("crV"))||0:null,p_creditos:t==="recarga"?null:Number(val("crC"))||0};
+    if(t==="recarga"&&p.p_valor<10){ m.textContent="A recarga mínima é de R$ 10,00."; return; }
+    const r=await sbc.rpc("adm_creditos_lancar",p); if(r.error){ m.textContent=r.error.message; return; }
+    closeModal(); toast(`Lançado ✅ Saldo agora: ${credFmt(r.data)} créditos`); credCarregar(); };
+}
+async function credExtrato(id){
+  const x=CRD.lista.find(y=>y.user_id===id)||{};
+  openModal(`<div class="modal-h">Extrato · ${esc(x.nome||"")}</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted">Carregando…</p></div>`); $("#modal").style.maxWidth="680px";
+  const r=await sbc.rpc("adm_creditos_extrato",{p_user:id}); const L=r.data||[];
+  $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
+}
 </script>
-<script>(function(){var V="1413cb293d";
+<script>(function(){var V="a4dcfec972";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
