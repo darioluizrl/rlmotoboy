@@ -909,7 +909,8 @@ async function initSupabase(){
 }
 async function sbIniciarSessao(session){
   $("#login").classList.remove("show");
-  $("#userBar").innerHTML=`<span title="Conectado">👤 ${esc(session.user.email)}</span><button class="btn sm sec" style="padding:4px 9px" onclick="sbSair()">Sair</button>`;
+  $("#userBar").innerHTML=`<span title="Conectado">👤 ${esc(session.user.email)}</span><button class="btn sm sec" style="padding:4px 9px" onclick="senhaTrocar(false)" title="Alterar minha senha">🔑 Senha</button><button class="btn sm sec" style="padding:4px 9px" onclick="sbSair()">Sair</button>`;
+  if(session.user.user_metadata && session.user.user_metadata.trocar_senha) setTimeout(()=>senhaTrocar(true),300);
   let me=null;
   try{ const r=await sbc.from("membros").select(window.RL_CENTRAL?"papel,ativo,removido_em":"papel,ativo").eq("user_id",session.user.id).maybeSingle(); me=r.data; }catch(e){}
   if(window.RL_CENTRAL && me && me.removido_em){ telaLogin("removido", session.user.email); return null; }
@@ -935,6 +936,22 @@ async function sbIniciarSessao(session){
   }).subscribe(st=>{ if(st==="CHANNEL_ERROR"||st==="TIMED_OUT") notice("Atualização em tempo real interrompida. Os dados recarregam ao voltar para a página."); else if(st==="SUBSCRIBED" && $("#notice").textContent.startsWith("Atualização")) notice(""); });
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") sbCarregar().catch(()=>{}); });
   return sbAdapter;
+}
+function senhaTrocar(obrigatorio){
+  openModal(`<div class="modal-h">${obrigatorio?"🔑 Crie a sua senha":"🔑 Alterar minha senha"}</div><form id="snF"><div class="modal-b" style="grid-template-columns:1fr">
+    ${obrigatorio?`<p style="margin:0">Você entrou com uma senha provisória. Para continuar, crie uma senha só sua.</p>`:""}
+    <div><label>Nova senha</label><input id="snA" type="password" autocomplete="new-password"></div>
+    <div><label>Repita a nova senha</label><input id="snB" type="password" autocomplete="new-password"></div>
+    <p class="muted small" style="margin:0">Pelo menos 8 caracteres, misturando letras e números.</p><p class="small" id="snM" style="margin:0;color:var(--bad)"></p></div>
+    <div class="modal-f">${obrigatorio?`<button type="button" class="btn sec" onclick="sbSair()">Sair</button>`:`<button type="button" class="btn sec" onclick="closeModal()">Cancelar</button>`}<button class="btn" id="snOk">Salvar senha</button></div></form>`);
+  if(obrigatorio) $("#ov").dataset.travado="1";
+  $("#snF").onsubmit=async e=>{ e.preventDefault(); const a=val("snA"), b=val("snB"), m=$("#snM"); m.textContent="";
+    if(a.length<8){ m.textContent="A senha precisa ter pelo menos 8 caracteres."; return; }
+    if(!/[a-zA-Z]/.test(a)||!/\d/.test(a)){ m.textContent="Misture letras e números."; return; }
+    if(a!==b){ m.textContent="As duas senhas não são iguais."; return; }
+    $("#snOk").disabled=true; const {error}=await sbc.auth.updateUser({password:a,data:{trocar_senha:false}});
+    if(error){ $("#snOk").disabled=false; m.textContent=traduzAuth(error.message); return; }
+    const ov=$("#ov"); if(ov) delete ov.dataset.travado; closeModal(); toast("Senha alterada ✅"); };
 }
 async function sbSair(){ try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
@@ -2288,6 +2305,7 @@ function cfgDesenhar(){
                                      :`<button class="btn sm sec" onclick="cfgGestao('${id}',true)">📊 Liberar gestão</button>`;
       if(k!=="acesso"){ const bl=st==="Bloqueado";
         ac+= bl?`<button class="btn sm in" onclick="cfgBloq('${id}',false)">Desbloquear</button>`:`<button class="btn sm sec" style="color:var(--bad)" onclick="cfgBloq('${id}',true)">Bloquear</button>`; }
+      if(["admin","funcionario","orcamento"].includes(u.papel)) ac+=`<button class="btn sm sec" onclick='cfgNovaSenha("${id}",${JSON.stringify(u.nome||u.email||"").replace(/'/g,"&#39;")})'>🔑 Nova senha</button>`;
       ac+=`<button class="btn sm sec" style="color:var(--bad)" onclick="cfgRemover('${id}',true)">Remover</button>`;
     }
     return `<tr><td><b>${esc(u.nome||u.email||"")}</b>${u.nome?`<div class="muted small">${esc(u.email||"")}</div>`:""}</td>
@@ -2324,16 +2342,64 @@ function cfgRemover(id, remover){
   if(!remover) return go();
   cfgConfirmar("Remover usuário",`Remover <b>${cfgNome(id)}</b> do sistema? Ele perde o acesso. Os serviços, conversas e lançamentos dele continuam guardados, e você pode restaurar depois em <b>Removidos</b>.`,"Remover",go);
 }
+function cfgSenhaGerar(){ const L="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz", N="23456789", r=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+  let p="Sp"; for(let k=0;k<4;k++) p+=L[r(L.length)]; for(let k=0;k<4;k++) p+=N[r(N.length)]; return p; }
+async function cfgFn(body){
+  const {data:{session}}=await sbc.auth.getSession(); if(!session) return {erro:"Entre de novo no sistema"};
+  try{ const r=await fetch(SB.url+"/functions/v1/equipe-criar",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+session.access_token},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({})); return r.ok?j:{erro:j.erro||j.message||("Erro "+r.status)}; }catch(e){ return {erro:"Sem conexão. Tente de novo."}; }
+}
+function cfgAcessoMsg(nome,email,senha){ return `Olá, ${nome}! Seu acesso ao Soltou, Pegou está pronto.\n\n🔗 https://soltoupegou.com.br\n📧 E-mail: ${email}\n🔑 Senha provisória: ${senha}\n\nNo primeiro acesso o sistema vai pedir para você criar a sua própria senha.`; }
+function cfgAcessoPronto(tit,nome,email,senha,tel){
+  const msg=cfgAcessoMsg(nome,email,senha), wa=tel?`https://wa.me/55${String(tel).replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"")}?text=${encodeURIComponent(msg)}`:"";
+  openModal(`<div class="modal-h">${tit}</div><div class="modal-b" style="grid-template-columns:1fr">
+    <p style="margin:0">Mande os dados de acesso para <b>${esc(nome)}</b>:</p>
+    <pre style="white-space:pre-wrap;background:#f6f7f9;border-radius:10px;padding:12px;margin:0;font:inherit;font-size:13.5px">${esc(msg)}</pre>
+    <p class="muted small" style="margin:0">A senha provisória só aparece agora. No primeiro login a pessoa troca por uma senha dela.</p></div>
+    <div class="modal-f" style="flex-wrap:wrap;gap:8px"><button class="btn sec" id="cfgCopMsg">📋 Copiar</button>${wa?`<a class="btn" style="background:#1fa855" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:""}<button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+  $("#cfgCopMsg").onclick=()=>copiarTxt(msg,"Mensagem copiada");
+}
 function cfgNovoEquipe(){
-  openModal(`<div class="modal-h">Adicionar à equipe</div><div class="modal-b" style="grid-template-columns:1fr">
-    <p class="muted small" style="margin:0">A pessoa precisa primeiro abrir o sistema e clicar em <b>Criar meu acesso</b>. Depois digite o e-mail dela aqui.</p>
+  const sg=cfgSenhaGerar();
+  openModal(`<div class="modal-h">Adicionar à equipe</div><div class="modal-b" style="grid-template-columns:1fr 1fr">
+    <div style="grid-column:1/-1"><label>Nome</label><input id="cfgNNo" placeholder="Nome e sobrenome" autocomplete="off"></div>
+    <div><label>Telefone (WhatsApp)</label><input id="cfgNTe" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off"></div>
+    <div><label>E-mail</label><input id="cfgNEm" type="email" placeholder="nome@email.com" autocomplete="off"></div>
+    <div><label>Perfil</label><select id="cfgNPa">${["admin","funcionario","orcamento"].map(p=>`<option value="${p}" ${p==="admin"?"selected":""}>${CFG_PAPEL[p]}</option>`).join("")}</select></div>
+    <div><label>Senha inicial</label><div style="display:flex;gap:6px"><input id="cfgNSe" value="${sg}" autocomplete="new-password" style="font-family:ui-monospace,monospace"><button type="button" class="btn sm sec" title="Gerar outra" onclick="$('#cfgNSe').value=cfgSenhaGerar()">🎲</button></div></div>
+    <p class="muted small" style="margin:0;grid-column:1/-1">A conta já fica pronta e liberada. No primeiro login a pessoa é obrigada a trocar a senha. <b>Administrador:</b> usa tudo e aprova cadastros, mas não vê créditos e saldos nem esta tela. <b>Funcionário:</b> o dia a dia. <b>Orçamentos e operacional:</b> só essas duas abas.</p>
+    <p class="small" style="margin:0;grid-column:1/-1"><a href="#" onclick="cfgNovoExistente();return false">A pessoa já criou o acesso? Liberar pelo e-mail</a></p></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="cfgNOk">Criar acesso</button></div>`);
+  $("#cfgNOk").onclick=async()=>{
+    const d={acao:"criar",nome:val("cfgNNo").trim(),telefone:val("cfgNTe"),email:val("cfgNEm").trim().toLowerCase(),papel:$("#cfgNPa").value,senha:val("cfgNSe").trim()};
+    if(d.nome.length<2){ toast("Digite o nome"); $("#cfgNNo").focus(); return; }
+    if(d.telefone.replace(/\D/g,"").length<10){ toast("Digite o telefone com DDD"); $("#cfgNTe").focus(); return; }
+    if(!/^\S+@\S+\.\S+$/.test(d.email)){ toast("Digite um e-mail válido"); $("#cfgNEm").focus(); return; }
+    if(d.senha.length<8){ toast("A senha inicial precisa ter pelo menos 8 caracteres"); $("#cfgNSe").focus(); return; }
+    const b=$("#cfgNOk"); b.disabled=true; b.textContent="Criando…";
+    const r=await cfgFn(d); if(r.erro){ b.disabled=false; b.textContent="Criar acesso"; toast(r.erro); return; }
+    cfgCarregar(); cfgAcessoPronto("✅ Acesso criado",d.nome,d.email,d.senha,d.telefone);
+  };
+}
+function cfgNovoExistente(){
+  openModal(`<div class="modal-h">Liberar quem já criou o acesso</div><div class="modal-b" style="grid-template-columns:1fr">
+    <p class="muted small" style="margin:0">Para quem já abriu o sistema e clicou em <b>Criar meu acesso</b>. Digite o e-mail dela.</p>
     <div><label>E-mail</label><input id="cfgNEm" type="email" placeholder="nome@email.com"></div>
-    <div><label>Perfil</label><select id="cfgNPa">${["admin","funcionario","orcamento"].map(p=>`<option value="${p}" ${p==="funcionario"?"selected":""}>${CFG_PAPEL[p]}</option>`).join("")}</select></div>
-    <p class="muted small" style="margin:0"><b>Administrador:</b> usa tudo e aprova cadastros, mas não vê créditos e saldos nem esta tela. <b>Funcionário:</b> usa o sistema do dia a dia. <b>Orçamentos e operacional:</b> só essas duas abas.</p></div>
-    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="cfgNOk">Adicionar</button></div>`);
+    <div><label>Perfil</label><select id="cfgNPa">${["admin","funcionario","orcamento"].map(p=>`<option value="${p}" ${p==="funcionario"?"selected":""}>${CFG_PAPEL[p]}</option>`).join("")}</select></div></div>
+    <div class="modal-f"><button class="btn sec" onclick="cfgNovoEquipe()">← Voltar</button><button class="btn" id="cfgNOk">Liberar</button></div>`);
   $("#cfgNOk").onclick=async()=>{ const em=val("cfgNEm"); if(!/^\S+@\S+\.\S+$/.test(em)){ toast("Digite um e-mail válido"); return; }
     const r=await sbc.rpc("cfg_definir_papel",{p_email:em,p_papel:$("#cfgNPa").value}); if(r.error){ toast(r.error.message); return; }
     closeModal(); toast("Adicionado à equipe"); cfgCarregar(); };
+}
+function cfgNovaSenha(id,nome){
+  const sg=cfgSenhaGerar();
+  openModal(`<div class="modal-h">🔑 Nova senha para ${esc(nome)}</div><div class="modal-b" style="grid-template-columns:1fr">
+    <p class="muted small" style="margin:0">Use quando a pessoa esqueceu a senha. Ela recebe uma senha provisória e troca no próximo login.</p>
+    <div><label>Senha provisória</label><div style="display:flex;gap:6px"><input id="cfgSSe" value="${sg}" autocomplete="new-password" style="font-family:ui-monospace,monospace"><button type="button" class="btn sm sec" onclick="$('#cfgSSe').value=cfgSenhaGerar()">🎲</button></div></div></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="cfgSOk">Definir senha</button></div>`);
+  $("#cfgSOk").onclick=async()=>{ const se=val("cfgSSe").trim(); if(se.length<8){ toast("Pelo menos 8 caracteres"); return; }
+    const b=$("#cfgSOk"); b.disabled=true; const r=await cfgFn({acao:"senha",user_id:id,senha:se}); if(r.erro){ b.disabled=false; toast(r.erro); return; }
+    const u=(CFGU.lista||[]).find(x=>x.user_id===id)||{}; cfgAcessoPronto("✅ Senha provisória definida",nome,u.email||"",se,""); };
 }
 /* regras do sistema */
 const CFG_REGRAS=[
@@ -2542,8 +2608,8 @@ function renderRelatorios(){
 /* ---------- modais ---------- */
 function openModal(html){ $("#modal").innerHTML=html; $("#ov").classList.add("show"); const f=$("#modal").querySelector("input,select"); if(f) setTimeout(()=>f.focus(),30); }
 function closeModal(){ $("#ov").classList.remove("show"); $("#modal").style.maxWidth=""; }
-$("#ov").addEventListener("mousedown",e=>{ if(e.target.id==="ov") closeModal(); });
-document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if($("#ov2").classList.contains("show")) closeModal2(); else closeModal(); });
+$("#ov").addEventListener("mousedown",e=>{ if(e.target.id==="ov" && !$("#ov").dataset.travado) closeModal(); });
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if($("#ov2").classList.contains("show")) closeModal2(); else if(!$("#ov").dataset.travado) closeModal(); });
 const val = id => ($("#"+id)?.value ?? "").trim();
 
 function segPick(group, v){ document.querySelectorAll(`[data-seg="${group}"] button`).forEach(b=>b.classList.toggle("on",b.dataset.val===v)); $("#"+group).value=v; }
