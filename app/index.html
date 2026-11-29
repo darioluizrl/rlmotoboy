@@ -1463,7 +1463,7 @@ function ptUsoMudou(){ const mb=$("#ptMarcaBox"), en=$("#ptEnv"); if(mb&&en) mb.
   b.style.display=on?"contents":"none"; ["ptVei","ptPla"].forEach(id=>{ const el=$("#"+id); if(el) el.required=on; }); }
 
 /* ================= APP DA CENTRAL (cadastro aprovado) ================= */
-const PTA={aba:null, rota:null, veic:"moto", quando:"agora", watch:null, pos:null, ultBusca:0, timer:null, lista:[], meus:[], cred:{valor_credito:0.5,creditos_envia:2,creditos_pega:1}};
+const PTA={aba:null, rota:null, veic:"moto", quando:"agora", watch:null, pos:null, ultBusca:0, timer:null, lista:[], meus:[], cred:{valor_credito:0.75,creditos_envia:1,creditos_pega:1}};
 const PT_FATOR={moto:1, carro:1.8, utilitario:2.5, caminhao:4};
 const PT_SVG=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const PT_ICO={enviar:PT_SVG('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>'),gestao:PT_SVG('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
@@ -1629,7 +1629,7 @@ function ptMostrarRes(){
     <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}</div>
     <div class="muted small">💡 Valor da <b>tabela oficial</b>, igual para todos. Não tem negociação.</div>
     ${(T=>`<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`)(spTab())}
-    <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${cr.creditos_envia||0} créditos (${brl(taxa)})</b></div>
+    <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${cr.creditos_envia||0} crédito${(cr.creditos_envia||0)==1?"":"s"} (${brl(taxa)})</b></div>
     <div class="pt-total" id="peTotal"></div>
     <label style="margin-top:12px">Forma de pagamento</label>
     <div class="chips" id="peFp"><button type="button" data-v="pix" class="${(PTA.fpag||"pix")==="pix"?"on":""}" onclick="ptFpSet('pix')">PIX</button><button type="button" data-v="dinheiro" class="${PTA.fpag==="dinheiro"?"on":""}" onclick="ptFpSet('dinheiro')">💵 Dinheiro</button></div>
@@ -2569,7 +2569,7 @@ const CFG_REGRAS=[
     ["raio_inicial_km","Raio inicial (km)",0.5],["minutos_ate_ampliar","Minutos até ampliar",1],["raio_maximo_km","Raio máximo (km)",0.5],["minutos_para_todos","Minutos até abrir para todos",1],["max_candidatos","Máximo de candidatos",1]]],
   ["espera","⏱ Tempo de espera","Cobrado do cliente e repassado ao motoboy.",[
     ["minutos_gratis","Minutos grátis",1],["valor_minuto","R$ por minuto depois",0.01]]],
-  ["creditos","💳 Créditos","Plano: R$ 1,00 de quem envia + R$ 0,50 de quem pega, por O.S. (1 crédito = R$ 0,50).",[
+  ["creditos","💳 Créditos","Plano: R$ 0,75 de quem solta + R$ 0,75 de quem pega, por O.S. (1 crédito = R$ 0,75).",[
     ["valor_credito","Valor de 1 crédito (R$)",0.01],["creditos_envia","Créditos por O.S. — quem envia",0.5],["creditos_pega","Créditos por O.S. — quem pega",0.5]]]];
 async function cfgRegras(){
   const r=await sbc.from("config_sistema").select("*");
@@ -4667,7 +4667,7 @@ function olhoSenha(root){
 new MutationObserver(ms=>{ for(const m of ms) for(const n of m.addedNodes) if(n.nodeType===1){ if(n.matches&&n.matches('input[type="password"]')) olhoSenha(n.parentNode); else if(n.querySelector&&n.querySelector('input[type="password"]')) olhoSenha(n); } }).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener("DOMContentLoaded",()=>olhoSenha());
 </script>
-<script>(function(){var V="e2ca46987d";
+<script>(function(){var V="1413cb293d";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
