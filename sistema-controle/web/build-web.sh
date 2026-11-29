@@ -28,7 +28,7 @@ open('app/index.html','w',encoding='utf-8').write(carimbo(s,VER)); open('app/ver
 
 # MegaEntregas OFICIAL (banco próprio, separado do sistema da RL) — publicado em /megaentregas/
 t=s.replace(cfg,'<script>window.RL_SUPABASE={url:"https://glkltcsulanqsbzpwcdf.supabase.co",key:"sb_publishable_8h9FIs5NBKLtTajVgs4FxA_MIMPOmJ1"};window.RL_CENTRAL=true;</script>\n',1)
-t=t.replace('<title>RL Motoboy — Controle Logístico</title>','<title>Soltou, Pegou — Entrega rápida, perto de você</title>\n<link rel="icon" href="../marca/soltoupegou-192.png"><link rel="apple-touch-icon" href="../marca/soltoupegou-192.png"><meta name="apple-mobile-web-app-title" content="Soltou, Pegou"><meta name="theme-color" content="#E8590C">',1)
+t=t.replace('<title>RL Motoboy — Controle Logístico</title>','<title>Soltou, Pegou — Entrega rápida, perto de você</title>\n<link rel="icon" href="../marca/soltoupegou-192.png"><link rel="apple-touch-icon" href="../marca/soltoupegou-192.png"><meta name="apple-mobile-web-app-title" content="Soltou, Pegou"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#E8590C">',1)
 import os; os.makedirs('megaentregas',exist_ok=True); os.makedirs('teste',exist_ok=True)
 VT=hashlib.sha1(t.encode()).hexdigest()[:10]
 open('megaentregas/index.html','w',encoding='utf-8').write(carimbo(t,VT)); open('megaentregas/versao.txt','w').write(VT+"\n")
