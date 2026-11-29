@@ -728,7 +728,18 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 
   <!-- FINANCEIRO -->
   <section class="view" id="v-financeiro">
-    <div class="row" style="margin-bottom:14px"><div><h2>Financeiro</h2><p class="sub" style="margin:0">O que falta receber dos clientes e pagar à equipe (serviços não cancelados)</p></div></div>
+    <div class="row" style="margin-bottom:14px"><div><h2>Financeiro</h2><p class="sub" style="margin:0">Entradas de créditos, o que falta receber dos clientes e pagar à equipe</p></div></div>
+    <div class="so-central" id="fiCredBox">
+      <div class="row" style="margin:0 0 10px;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">💳 Entradas de créditos</h3><span class="muted small">quem recarregou, quanto pagou, como entrou e quem lançou</span><div class="spacer"></div>
+        <select id="fcPer" style="width:auto" onchange="fcCarregar()"><option value="1">Hoje</option><option value="7">7 dias</option><option value="mes" selected>Este mês</option><option value="mesant">Mês passado</option><option value="tudo">Tudo</option></select>
+        <select id="fcForma" style="width:auto" onchange="fcDesenhar()"><option value="">Todas as entradas</option><option value="pix">Só PIX automático</option><option value="baixa">Só baixa manual</option><option value="cortesia">Só cortesia</option><option value="ajuste">Só ajuste</option></select>
+        <input id="fcBusca" placeholder="Buscar nome ou telefone" style="width:200px" oninput="fcDesenhar()">
+        <button class="btn sec sm" onclick="fcCarregar()">Atualizar</button></div>
+      <div class="kgrid" id="fcK"></div>
+      <div class="panel"><div class="panel-h">Entradas</div><div class="tbl-wrap"><table id="fcTab"><tr><td class="empty">Carregando…</td></tr></table></div></div>
+      <div id="fcPend"></div>
+      <h3 style="margin:18px 0 10px">📒 Serviços e repasses</h3>
+    </div>
     <div class="kgrid" id="fiK"></div>
     <div class="panel"><div class="panel-h">A receber de clientes</div><div class="tbl-wrap"><table id="fiCli"></table></div></div>
     <div class="panel"><div class="panel-h">A pagar a motoboys e motoristas</div><div class="tbl-wrap"><table id="fiMot"></table></div></div>
@@ -4352,6 +4363,7 @@ async function toggleBaixa(id,k){
 }
 
 function renderFinanceiro(){
+  if(window.RL_CENTRAL&&S.papel==="dono"&&!document.body.classList.contains("ver-adm")) fcCarregar();
   const rec=S.movs.filter(aReceber), pag=S.movs.filter(aPagar);
   const sum=(l,f)=>l.reduce((s,m)=>s+(Number(m[f])||0),0);
   const mes=firstOfMonth();
@@ -4727,6 +4739,42 @@ async function spRecGerar(){
       if(x.status==="pago"){ spRecParar(); $("#spRecSt").innerHTML=`✅ <b>Pagamento recebido!</b> ${credR(x.creditos)} adicionados ao seu saldo.`; $("#spRecSt").classList.add("ok"); toast("Saldo adicionado ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); }
       else if(x.status==="expirado"){ spRecParar(); $("#spRecSt").textContent="Este PIX venceu. Gere outro."; } }catch(e){} },5000);
 }
+/* ---------- FINANCEIRO (dono): entradas de créditos ---------- */
+const FC={};
+const FC_FORMA={pix:["⚡ PIX automático","#1f7a3a","#e6f6ea"],baixa:["✍️ Baixa manual","#1d4ed8","#e7efff"],cortesia:["🎁 Cortesia","#8a5a00","#fff3d6"],ajuste:["⚙️ Ajuste","#555","#eee"]};
+async function fcCarregar(){
+  const per=($("#fcPer")&&$("#fcPer").value)||"mes", R=rangeDe(per);
+  const [a,c]=await Promise.all([sbc.rpc("adm_entradas_creditos",{p_ini:spData(R.de),p_fim:spData(R.ate)}), sbc.from("config_sistema").select("valor").eq("chave","creditos").maybeSingle()]);
+  if(a.error){ $("#fcTab").innerHTML=`<tr><td class="empty" style="color:var(--bad)">${esc(a.error.message)}</td></tr>`; return; }
+  FC.d=a.data||{itens:[],pendentes:[]}; FC.vc=Number(c.data&&c.data.valor&&c.data.valor.valor_credito)||0.75; fcDesenhar();
+}
+function fcDesenhar(){
+  if(!FC.d) return;
+  const it=FC.d.itens||[], vc=FC.vc, f=$("#fcForma").value;
+  const soma=(l,k)=>l.reduce((s,x)=>s+(Number(x[k])||0),0);
+  const pix=it.filter(x=>x.forma==="pix"), bx=it.filter(x=>x.forma==="baixa"), co=it.filter(x=>x.forma==="cortesia");
+  const pend=(FC.d.pendentes||[]).filter(x=>x.status==="pendente"&&new Date(x.expira)>new Date());
+  $("#fcK").innerHTML=[
+    ["Total recebido",brl(soma(pix,"valor")+soma(bx,"valor")),`${pix.length+bx.length} recarga(s)`,true],
+    ["PIX automático",brl(soma(pix,"valor")),`${pix.length} pagamento(s) pelo sistema`],
+    ["Baixa manual",brl(soma(bx,"valor")),`${bx.length} PIX por fora`],
+    ["Cortesias dadas",brl(soma(co,"creditos")*vc),`${co.length} lançamento(s) · não entrou dinheiro`],
+    ["PIX aguardando",brl(soma(pend,"valor")),`${pend.length} gerado(s), ainda não pago(s)`],
+  ].map(([l,v,d,h])=>`<div class="kt${h?" hl":""}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join("");
+  const qq=($("#fcBusca").value||"").trim().toLowerCase(), qd=qq.replace(/\D/g,"");
+  const L=it.filter(x=>(!f||x.forma===f)&&(!qq||String(x.nome||"").toLowerCase().includes(qq)||(qd&&String(x.telefone||"").includes(qd))));
+  const dt=d=>new Date(d).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
+  $("#fcTab").innerHTML=L.length?`<tr><th>Data</th><th>Quem</th><th>Como entrou</th><th class="num">Valor pago</th><th class="num">Vale (serviços)</th><th>Lançado por</th></tr>`+L.map(x=>{ const fm=FC_FORMA[x.forma]||[x.forma,"#555","#eee"], cr=Number(x.creditos)||0;
+    return `<tr><td class="small">${dt(x.em)}</td>
+      <td><b>${esc(x.nome||"—")}</b><div class="muted small">${esc(x.papel||"")}${x.telefone?" · "+esc(x.telefone):""}</div></td>
+      <td><span class="pgt" style="cursor:default;color:${fm[1]};background:${fm[2]}">${fm[0]}</span>${x.obs&&x.forma!=="pix"?`<div class="muted small">${esc(x.obs)}</div>`:""}${x.forma==="pix"&&x.obs?`<div class="muted small">${esc(x.obs.replace("PIX Mercado Pago nº","MP nº"))}</div>`:""}</td>
+      <td class="num"><b>${x.valor?brl(x.valor):"—"}</b></td>
+      <td class="num" style="color:${cr<0?"#c92a2a":"inherit"}">${(n=>`${cr<0?"− ":"+ "}${n} serviço${n==1?"":"s"}`)(Math.floor(Math.abs(cr)+1e-9))}${x.forma==="cortesia"||x.forma==="ajuste"?`<div class="muted small">equivale a ${brl(Math.abs(cr)*vc)}</div>`:""}</td>
+      <td class="small">${x.forma==="pix"?`<span class="muted">automático (Mercado Pago)</span>`:esc(x.lancado_por||"—")}</td></tr>`; }).join("")
+    :`<tr><td class="empty">Nenhuma entrada de créditos ${f||qq?"com esse filtro":"neste período"}.</td></tr>`;
+  const P=(FC.d.pendentes||[]).map(x=>({...x,venceu:x.status==="expirado"||new Date(x.expira)<=new Date()}));
+  $("#fcPend").innerHTML=P.length?`<details class="panel" style="padding:0"><summary class="panel-h" style="cursor:pointer">⏳ PIX gerados e não pagos (${P.length}) <span class="muted small" style="font-weight:400">— a pessoa gerou o QR Code mas não pagou</span></summary><div class="tbl-wrap"><table><tr><th>Gerado em</th><th>Quem</th><th class="num">Valor</th><th>Situação</th></tr>${P.map(x=>`<tr><td class="small">${dt(x.em)}</td><td><b>${esc(x.nome||"—")}</b>${x.telefone?`<div class="muted small">${esc(x.telefone)}</div>`:""}</td><td class="num">${brl(x.valor)}</td><td>${x.venceu?`<span class="muted">venceu sem pagar</span>`:`<span style="color:#8a5a00;font-weight:700">aguardando (vale até ${new Date(x.expira).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})})</span>`}</td></tr>`).join("")}</table></div></details>`:"";
+}
 /* ---------- CRÉDITOS: área do dono ---------- */
 const CRD={};
 async function credCarregar(){
@@ -4789,7 +4837,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="047543fbff";
+<script>(function(){var V="2be6b10de7";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
