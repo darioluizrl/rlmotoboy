@@ -408,6 +408,10 @@ body.modo-demo-embed::before{display:none}
 #login.sp-fundo .sp-app-ajuda{display:block;position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:2;color:#c3c8d1;font-size:12px}
 body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!important}
 #login.sp-fundo{padding-bottom:120px!important}
+
+.pt-valor.pt-valor-fixo{border-color:#e1e4e9!important;background:#fff7f2;box-shadow:none!important}.pt-valor-fixo b{font-size:34px;font-weight:800;letter-spacing:-.5px}
+.sp-conta{margin:6px 0 4px;border-top:1px dashed #e1e4e9;padding-top:6px}.sp-conta div,.sp-tab div div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0;color:#4b5260}
+.sp-tab{margin-top:6px;font-size:13px}.sp-tab summary{cursor:pointer;color:var(--brand);font-weight:600}.sp-tab>div{padding:6px 0 0}
 </style>
 </head>
 <body>
@@ -1445,7 +1449,13 @@ function ptAddParada(){
 function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota) ptMostrarRes(); }
 function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; }
 function ptSujo(){ if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r) r.innerHTML=`<div class="pt-vazio">Endereços alterados — toque em <b>Calcular valor</b> de novo.</div>`; }
-const ptSugestao=(km,v)=>Math.ceil(precoMotoboy(km, TAB_PADRAO.motoboy)*(PT_FATOR[v]||1));
+/* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela) */
+function spPreco(km,nParadas,v){ const kc=kmCobrado(km); const base=kc<=6?20:kc<=16?25:Math.max(25,kc*1.5); return Math.ceil(base*(PT_FATOR[v]||1)) + 2*Math.max((nParadas||1)-1,0); }
+function spDetalhe(km,nParadas,v){ const kc=kmCobrado(km), base=kc<=6?20:kc<=16?25:Math.max(25,kc*1.5), f=PT_FATOR[v]||1, ext=Math.max((nParadas||1)-1,0);
+  const faixa=kc<=6?"até 6 km":kc<=16?"de 6,1 a 16 km":`${kc} km × R$ 1,50`;
+  return [[`Distância ${faixa}`+(f!==1?` · ${PT_NOME_V[v]||v} (×${String(f).replace(".",",")})`:""), Math.ceil(base*f)], ...(ext?[[`${ext} ponto${ext>1?"s":""} extra${ext>1?"s":""} (do C em diante) × R$ 2`, 2*ext]]:[])]; }
+const PT_NOME_V={moto:"moto",carro:"carro",utilitario:"utilitário",caminhao:"caminhão"};
+const ptSugestao=(km,v,n)=>spPreco(km,n||1,v);
 async function ptCalcular(){
   const err=$("#peErr"); err.textContent="";
   const ret=val("peRet"), dests=[...document.querySelectorAll("#peParadas .pt-in")].map(i=>i.value.trim()).filter(Boolean);
@@ -1463,15 +1473,17 @@ async function ptCalcular(){
   b.disabled=false; b.textContent="Calcular valor";
 }
 function ptMostrarRes(){
-  const R=PTA.rota, sug=ptSugestao(R.km,PTA.veic); if(R.valor==null||R._veic!==PTA.veic){ R.valor=sug; R._veic=PTA.veic; }
+  const R=PTA.rota, nP=R.pts.length-1, sug=spPreco(R.km,nP,PTA.veic); R.valor=sug; R._veic=PTA.veic;
   const cr=PTA.cred, taxa=(cr.creditos_envia||0)*(cr.valor_credito||0);
   $("#peRes").innerHTML=`
     <div class="pt-km"><b>${fmtKm(R.km)}</b><span>· cerca de ${R.min} min${R.pts.length>2?` · ${R.pts.length-1} entregas`:""}</span></div>
     <ol class="pt-trajeto">${R.nomes.map((n,i)=>`<li><span>${i?"📦":"🏁"}</span>${esc(n)}</li>`).join("")}</ol>
     <a class="small" href="${esc(R.url)}" target="_blank" rel="noopener">Ver rota no Google Maps ↗</a>
     <label style="margin-top:14px">Valor do frete para o ${PTA.veic==="moto"?"motoboy":"motorista"}</label>
-    <div class="pt-valor"><span>R$</span><input id="peValor" type="number" min="5" step="1" value="${R.valor}" oninput="PTA.rota.valor=Number(this.value)||0;ptTotal()"></div>
-    <div class="muted small">Sugestão pela distância: <b>${brl(sug)}</b>. Você pode mudar.</div>
+    <div class="pt-valor pt-valor-fixo"><span>R$</span><b id="peValor">${String(R.valor).replace(".",",")}</b></div>
+    <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}</div>
+    <div class="muted small">💡 Valor da <b>tabela oficial</b>, igual para todos. Não tem negociação.</div>
+    <details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até 6 km</span><b>R$ 20</b></div><div><span>De 6,1 a 16 km</span><b>R$ 25</b></div><div><span>Acima de 16 km</span><b>R$ 1,50 por km</b></div><div><span>Ponto C em diante</span><b>+ R$ 2 cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${String(PT_FATOR[PTA.veic]).replace(".",",")}</b></div>`:""}</div></details>
     <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${cr.creditos_envia||0} créditos (${brl(taxa)})</b></div>
     <div class="pt-total" id="peTotal"></div>
     <label style="margin-top:12px">Forma de pagamento</label>
@@ -1602,11 +1614,7 @@ function ptMeuAbrir(id){
     ${s.status!=="cancelado"?`<div data-prv="${s.id}" data-bloco="1">${PRV[s.id]?prvBloco(PRV[s.id]):""}</div>`:""}
     ${s.status==="concluido"?`<div id="pgBox"><p class="muted small">Carregando pagamento…</p></div>`:""}
     ${s.status==="aberto"?`<div class="muted small">${ptFase(s)} · 🙋 ${n?n+" interessado"+(n>1?"s":""):"nenhum interessado ainda"}</div>
-      <div class="pt-up"><b>⬆ Aumentar o valor e reenviar</b>
-        <span class="muted small">O serviço volta para o topo da lista dos ${s.veiculo==="moto"?"motoboys":"motoristas"} com o aviso <b>valor aumentado</b>. Quem já se interessou continua na lista.</span>
-        <div class="pt-up-r">${passos.map(v=>`<button class="btn sec" style="white-space:nowrap;padding-left:6px;padding-right:6px" onclick="ptUpSet(${(Number(s.valor)+v).toFixed(2)})">+ R$ ${v}</button>`).join("")}</div>
-        <div class="pt-up-in"><span class="muted">Novo valor R$</span><input id="upVal" inputmode="decimal" value="${(Number(s.valor)+10).toFixed(2).replace(".",",")}"></div>
-        <button class="btn" id="upBtn" onclick="ptAumentar('${s.id}',${Number(s.valor)})">Aumentar e reenviar</button></div>`:""}
+      `:""}
     </div>
     <div class="modal-f" style="flex-wrap:wrap;gap:8px">
       ${s.status==="aberto"?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${s.id}')">Cancelar serviço</button>${n?`<button class="btn in" onclick="closeModal();ptCandidatos('${s.id}',${s.numero})">🙋 Ver ${n} interessado${n>1?"s":""} e escolher</button>`:""}`:""}
@@ -4307,7 +4315,7 @@ $("#fDe").value=firstOfMonth();
 show(location.hash.slice(1)||"painel");
 initDB();
 </script>
-<script>(function(){var V="fed51cf280";
+<script>(function(){var V="0b505fd613";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
