@@ -420,6 +420,8 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 @media(max-width:1000px){.sp-rk-cols{grid-template-columns:1fr}}
 .sp-rk td,.sp-rk th{white-space:nowrap}.sp-rk .pos{font-weight:800;width:34px;text-align:center}
 .sp-tend{font-size:11.5px;font-weight:700;padding:1px 6px;border-radius:999px}.sp-tend.up{color:#1f7a3a;background:#e8f6ec}.sp-tend.down{color:#c92a2a;background:#fff0f0}.sp-tend.eq{color:#5b6270;background:#f0f1f3}
+
+.ver-adm-faixa{position:sticky;top:0;z-index:80;background:#fff4e6;color:#7a3a00;border-bottom:1px solid #ffd8a8;padding:8px 16px;font-size:13.5px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
 </style>
 </head>
 <body>
@@ -949,7 +951,13 @@ async function sbIniciarSessao(session){
   if(!me || !me.ativo){
     telaLogin("aguardando", session.user.email); return null;
   }
-  S.papel=me.papel; S.uid=session.user.id;
+  S.papel=me.papel; S.uid=session.user.id; S.papelReal=me.papel;
+  if(window.RL_CENTRAL && me.papel==="dono"){
+    let verAdm=false; try{ verAdm=sessionStorage.getItem("rl_ver_adm")==="1"; }catch(e){}
+    if(verAdm){ S.papel="admin"; document.body.classList.add("ver-adm");
+      document.body.insertAdjacentHTML("afterbegin",`<div class="ver-adm-faixa"><span>👁 Você está vendo o sistema <b>como administrador</b>. Abas e botões só do dono ficam escondidos.</span><button class="btn sm" onclick="verComoAdm(false)">Voltar para dono</button></div>`); }
+    else $("#userBar").insertAdjacentHTML("afterbegin",`<button class="btn sm sec" style="padding:4px 9px" title="Mostra o sistema como os administradores veem" onclick="verComoAdm(true)">👁 Ver como adm</button>`);
+  }
   if(window.RL_CENTRAL && ["dono","admin"].includes(me.papel)) $("#userBar").insertAdjacentHTML("afterbegin",`<button class="btn sm in" style="padding:4px 9px" title="Abre o app como os motoboys e as empresas veem" onclick="verComoMotoboy()">🏍 Ver como motoboy</button>`);
   if(S.papel==="dono") document.body.classList.add("perfil-dono");
   if(window.RL_CENTRAL && S.papel!=="dono") ["financeiro","movs"].forEach(v=>{ const fb=document.querySelector(`#nav button[data-v="${v}"]`); if(fb) fb.remove(); });
@@ -1143,6 +1151,7 @@ async function telaConvite(){ $("#login").classList.add("sp-fundo");
 
 /* ---------- portal do prestador / contratante ---------- */
 const PT={};
+function verComoAdm(on){ try{ if(on) sessionStorage.setItem("rl_ver_adm","1"); else sessionStorage.removeItem("rl_ver_adm"); }catch(e){} location.hash=""; location.reload(); }
 /* dono/admin: abre o app de motoboy/empresa com o próprio login (cadastro de teste já aprovado) */
 async function verComoMotoboy(){
   const {data}=await sbc.auth.getSession(); if(!data||!data.session){ toast("Entre de novo"); return; }
@@ -4447,7 +4456,7 @@ $("#fDe").value=firstOfMonth();
 show(location.hash.slice(1)||"painel");
 initDB();
 </script>
-<script>(function(){var V="a79a15d360";
+<script>(function(){var V="43e5852ecd";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
