@@ -412,6 +412,13 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 .pt-valor.pt-valor-fixo{border-color:#e1e4e9!important;background:#fff7f2;box-shadow:none!important}.pt-valor-fixo b{font-size:34px;font-weight:800;letter-spacing:-.5px}
 .sp-conta{margin:6px 0 4px;border-top:1px dashed #e1e4e9;padding-top:6px}.sp-conta div,.sp-tab div div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0;color:#4b5260}
 .sp-tab{margin-top:6px;font-size:13px}.sp-tab summary{cursor:pointer;color:var(--brand);font-weight:600}.sp-tab>div{padding:6px 0 0}
+
+.sp-rk-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.sp-rk-kpis .card b{display:block;font-size:22px;font-weight:800}
+.sp-rk-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.sp-rk-cols .panel{margin:0}
+@media(max-width:1000px){.sp-rk-cols{grid-template-columns:1fr}}
+.sp-rk td,.sp-rk th{white-space:nowrap}.sp-rk .pos{font-weight:800;width:34px;text-align:center}
+.sp-tend{font-size:11.5px;font-weight:700;padding:1px 6px;border-radius:999px}.sp-tend.up{color:#1f7a3a;background:#e8f6ec}.sp-tend.down{color:#c92a2a;background:#fff0f0}.sp-tend.eq{color:#5b6270;background:#f0f1f3}
 </style>
 </head>
 <body>
@@ -596,6 +603,21 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 
   <!-- CLIENTES -->
   <section class="view" id="v-clientes">
+    <div id="spRank" style="display:none">
+      <div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:10px">
+        <div><h2>🏆 Ranking</h2><p class="sub" style="margin:0">Quem mais solta e quem mais pega serviços no Soltou, Pegou</p></div>
+        <div class="spacer"></div>
+        <input class="search" id="spRkBusca" placeholder="Buscar nome ou telefone…" oninput="spRankDesenhar()">
+        <div class="chips" id="spRkPer"><button data-p="30">30 dias</button><button data-p="mes" class="on">Este mês</button><button data-p="mesant">Mês passado</button><button data-p="90">90 dias</button><button data-p="ano">Este ano</button><button data-p="tudo">Tudo</button></div>
+      </div>
+      <div class="muted small" id="spRkSub" style="margin:-6px 0 10px"></div>
+      <div class="sp-rk-kpis" id="spRkKpis"></div>
+      <div class="sp-rk-cols">
+        <div class="panel"><div class="panel-h">🏪 Quem mais solta serviço</div><div class="tbl-wrap"><table id="spRkEnvia"></table></div></div>
+        <div class="panel"><div class="panel-h">🏍️ Quem mais pega serviço</div><div class="tbl-wrap"><table id="spRkPega"></table></div></div>
+      </div>
+    </div>
+    <div id="rlClientes">
     <div class="row" style="margin-bottom:14px">
       <div><h2>Clientes</h2><p class="sub" style="margin:0">Cadastro rápido — só nome, WhatsApp e endereço</p></div>
       <div class="spacer"></div>
@@ -611,6 +633,7 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
       <div class="tbl-wrap"><table id="tRank"></table></div>
     </div>
     <div class="panel"><div class="panel-h">Todos os clientes</div><div class="tbl-wrap"><table id="tCli"></table></div></div>
+  </div>
   </section>
 
   <!-- EQUIPE -->
@@ -2561,6 +2584,7 @@ function renderMovs(){
 $("#fBusca").addEventListener("input",renderMovs);
 
 function renderClientes(){
+  if(window.RL_CENTRAL){ spRankCarregar(); return; }
   const q=$("#cBusca").value.trim().toLowerCase();
   const list=[...S.clientes].sort(byName).filter(c=>!q||[c.nome,c.doc,c.telefone,c.endereco,c.contato].join(" ").toLowerCase().includes(q));
   const cnt = id => S.movs.filter(m=>m.clienteId===id && m.status!=="Cancelada").length;
@@ -3993,6 +4017,45 @@ function renderRanking(){
 }
 $("#rkPer").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; RKP=b.dataset.p; document.querySelectorAll("#rkPer button").forEach(x=>x.classList.toggle("on",x===b)); renderRanking(); });
 
+/* ---------- Ranking Soltou, Pegou (sistema central) ---------- */
+const SPRK={per:"mes", cur:[], prev:[], t:0, chave:""};
+async function spRankCarregar(forcar){
+  $("#spRank").style.display=""; $("#rlClientes").style.display="none";
+  const R=rangeDe(SPRK.per), chave=SPRK.per+"|"+R.de+"|"+R.ate;
+  if(!forcar && chave===SPRK.chave && Date.now()-SPRK.t<20000) return spRankDesenhar();
+  SPRK.chave=chave; SPRK.t=Date.now();
+  if(!SPRK.cur.length) $("#spRkEnvia").innerHTML=$("#spRkPega").innerHTML=`<tr><td class="muted small" style="padding:16px">Carregando…</td></tr>`;
+  const [a,b]=await Promise.all([sbc.rpc("adm_ranking",{p_ini:R.de||null,p_fim:R.ate||null}), R.prev?sbc.rpc("adm_ranking",{p_ini:R.prev.de,p_fim:R.prev.ate}):Promise.resolve({data:[]})]);
+  if(a.error){ $("#spRkEnvia").innerHTML=`<tr><td style="color:var(--bad);padding:16px">${esc(a.error.message)}</td></tr>`; $("#spRkPega").innerHTML=""; return; }
+  SPRK.cur=a.data||[]; SPRK.prev=(b&&b.data)||[]; SPRK.R=R; spRankDesenhar();
+}
+function spRankDesenhar(){
+  const R=SPRK.R||rangeDe(SPRK.per), q=($("#spRkBusca").value||"").toLowerCase().trim(), dg=q.replace(/\D/g,"");
+  const fmtD=d=>d?d.split("-").reverse().join("/"):"";
+  $("#spRkSub").textContent=R.de?`${fmtD(R.de)} a ${fmtD(R.ate)}`+(R.prev?" · setas comparam com o período anterior":""):"Desde o início";
+  const prevN=(papel,id)=>{ const x=SPRK.prev.find(p=>p.papel===papel&&p.user_id===id); return x?x.servicos:0; };
+  const env=SPRK.cur.filter(x=>x.papel==="envia"), peg=SPRK.cur.filter(x=>x.papel==="pega");
+  const tot=env.reduce((a,x)=>a+x.servicos,0), conc=env.reduce((a,x)=>a+x.concluidos,0), mov=peg.reduce((a,x)=>a+Number(x.valor),0);
+  $("#spRkKpis").innerHTML=[["Serviços soltos",tot],["Concluídos",conc],["Empresas ativas",env.length],["Motoboys que pegaram",peg.length],["Pago aos motoboys",brl(mov)]]
+    .map(([l,v])=>`<div class="card"><div class="muted small">${l}</div><b>${v}</b></div>`).join("");
+  const filtra=L=>L.filter(x=>!q||String(x.nome||"").toLowerCase().includes(q)||(dg&&String(x.telefone||"").includes(dg)));
+  const ord=L=>[...L].sort((a,b)=>b.servicos-a.servicos||b.concluidos-a.concluidos||Number(b.valor)-Number(a.valor));
+  const med=i=>["🥇","🥈","🥉"][i]||(i+1)+"º";
+  const tend=(papel,x)=>{ if(!R.prev) return ""; const p=prevN(papel,x.user_id); if(!p) return `<span class="sp-tend up" title="Não tinha no período anterior">novo</span>`;
+    const d=x.servicos-p; return d>0?`<span class="sp-tend up" title="Antes: ${p}">▲ ${d}</span>`:d<0?`<span class="sp-tend down" title="Antes: ${p}">▼ ${-d}</span>`:`<span class="sp-tend eq" title="Antes: ${p}">=</span>`; };
+  const quem=x=>{ const t=String(x.telefone||"").replace(/\D/g,""); return `<b>${esc(x.nome||"—")}</b>${t?`<div class="small"><a href="https://wa.me/55${t}" target="_blank" rel="noopener">${esc(fmtTel?fmtTel(t):t)}</a></div>`:""}`; };
+  const ult=x=>x.ultimo?new Date(x.ultimo).toLocaleDateString("pt-BR"):"—";
+  const vazio=t=>`<tr><td class="muted" style="padding:18px;text-align:center">${t}</td></tr>`;
+  const E=ord(filtra(env)), P=ord(filtra(peg));
+  $("#spRkEnvia").className="sp-rk"; $("#spRkPega").className="sp-rk";
+  $("#spRkEnvia").innerHTML=E.length?`<thead><tr><th></th><th>Empresa / pessoa</th><th>Soltou</th><th>Concluídos</th><th>Cancelados</th><th>Total pago</th><th>Último</th></tr></thead><tbody>${E.map((x,i)=>`<tr>
+      <td class="pos">${med(i)}</td><td>${quem(x)}</td><td><b>${x.servicos}</b> ${tend("envia",x)}</td><td>${x.concluidos}</td><td>${x.cancelados||"—"}</td><td>${brl(x.valor)}</td><td class="small">${ult(x)}</td></tr>`).join("")}</tbody>`:vazio("Ninguém soltou serviço neste período.");
+  $("#spRkPega").innerHTML=P.length?`<thead><tr><th></th><th>Motoboy / motorista</th><th>Pegou</th><th>Concluídos</th><th>Km rodados</th><th>Recebeu</th><th>Último</th></tr></thead><tbody>${P.map((x,i)=>`<tr>
+      <td class="pos">${med(i)}</td><td>${quem(x)}</td><td><b>${x.servicos}</b> ${tend("pega",x)}</td><td>${x.concluidos}</td><td>${fmtKm(Math.round(Number(x.km)*10)/10)}</td><td>${brl(x.valor)}</td><td class="small">${ult(x)}</td></tr>`).join("")}</tbody>`:vazio("Nenhum motoboy pegou serviço neste período.");
+}
+$("#spRkPer").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; SPRK.per=b.dataset.p; document.querySelectorAll("#spRkPer button").forEach(x=>x.classList.toggle("on",x===b)); spRankCarregar(true); });
+if(window.RL_CENTRAL){ const nb=document.querySelector('#nav button[data-v="clientes"]'); if(nb) nb.textContent="Ranking"; }
+
 let HC={};
 function openHist(cid){
   HC={cid, de:"", ate:""};
@@ -4381,7 +4444,7 @@ $("#fDe").value=firstOfMonth();
 show(location.hash.slice(1)||"painel");
 initDB();
 </script>
-<script>(function(){var V="d4709f526f";
+<script>(function(){var V="6ef1d457c8";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
