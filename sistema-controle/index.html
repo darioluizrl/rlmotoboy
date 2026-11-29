@@ -427,6 +427,13 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 .olho-wrap{position:relative;display:block}.olho-wrap>input{padding-right:46px!important;width:100%}
 .olho-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;width:38px;height:34px;border-radius:8px;color:#5b6270;display:flex;align-items:center;justify-content:center;padding:0}
 .olho-btn:hover{background:#f0f1f3}.olho-btn svg{width:20px;height:20px}
+
+.cad-kpis{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px 2px}
+.cad-kpi{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-start;cursor:pointer;min-width:110px;font:inherit}
+.cad-kpi span{font-size:12px;color:#5b6270}.cad-kpi b{font-size:20px}.cad-kpi.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(232,89,12,.15)}
+.cad-kpi.alerta b{color:#c92a2a}
+.cad-falta{display:flex;flex-wrap:wrap;gap:4px;max-width:260px}.cad-falta span{background:#fff0f0;color:#c92a2a;border:1px solid #f5c2c2;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.cad-falta-box{margin-top:8px;background:#fff5f5;border:1px solid #f5c2c2;color:#8a1f1f;border-radius:10px;padding:8px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -2073,19 +2080,22 @@ function ptDesenharLista(){
 }
 
 /* ---------- painel do administrador: convites e cadastros ---------- */
-const CAD={filtro:"pendente"};
+const CAD={filtro:""};
 async function renderCadastros(){
   const pn=$("#cadPanel"); if(!pn) return;
   if(!SB || !window.RL_CENTRAL || !["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; } pn.style.display="";
-  const [cv,pf,dc]=await Promise.all([
+  const [cv,pf,dc,mb]=await Promise.all([
     sbc.from("convites").select("*").order("criado_em",{ascending:false}),
     sbc.from("perfis").select("*").order("criado_em",{ascending:false}),
-    sbc.from("documentos").select("user_id,tipo")]);
+    sbc.from("documentos").select("user_id,tipo"),
+    sbc.from("membros").select("user_id,email,nome,papel")]);
   if(cv.error||pf.error){ $("#cadBox").innerHTML=`<p class="small" style="color:var(--bad);padding:12px 16px">${esc((cv.error||pf.error).message)}</p>`; return; }
-  CAD.convites=cv.data; CAD.perfis=pf.data; CAD.docs=dc.data||[];
+  CAD.convites=cv.data; CAD.perfis=pf.data; CAD.docs=dc.data||[]; CAD.membros=(mb&&mb.data)||[];
   const pend=CAD.perfis.filter(p=>p.status==="pendente").length;
   $("#cadPend").textContent=pend?`${pend} aguardando aprovação`:"";
-  const lista=CAD.perfis.filter(p=>!CAD.filtro||p.status===CAD.filtro);
+  const lista=CAD.perfis.filter(p=>!CAD.filtro||(CAD.filtro==="faltando"?cadFaltando(p).length>0:p.status===CAD.filtro));
+  const nSt=k=>CAD.perfis.filter(p=>p.status===k).length, nFalta=CAD.perfis.filter(p=>cadFaltando(p).length).length;
+  const kpis=[["Todos","",CAD.perfis.length],["Em análise","pendente",nSt("pendente")],["Com pendência","faltando",nFalta],["Aprovados","aprovado",nSt("aprovado")],["Recusados","recusado",nSt("recusado")],["Bloqueados","bloqueado",nSt("bloqueado")]];
   const ndocs=u=>new Set(CAD.docs.filter(d=>d.user_id===u).map(d=>d.tipo)).size;
   const conv=CAD.convites.map(c=>{ const venc=c.expira_em&&new Date(c.expira_em)<new Date(); const ok=c.ativo&&!venc&&c.usos<c.usos_max;
     return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Prestador":"Contratante"}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
@@ -2095,13 +2105,38 @@ async function renderCadastros(){
   $("#cadBox").innerHTML=`
     <div style="padding:12px 16px 4px" class="row"><b>Convites</b><div class="spacer"></div><button class="btn sm" onclick="cadNovoConvite()">+ Novo convite</button></div>
     <div class="tbl-wrap">${CAD.convites.length?`<table><tr><th>Código</th><th>Para</th><th>Usos</th><th>Validade</th><th>Situação</th><th></th></tr>${conv}</table>`:`<p class="muted small" style="padding:0 16px">Nenhum convite ainda. Crie um e mande o link no grupo de WhatsApp.</p>`}</div>
-    <div style="padding:14px 16px 4px" class="row"><b>Cadastros</b><div class="spacer"></div>
-      <select style="width:auto" onchange="CAD.filtro=this.value;renderCadastros()">${[["pendente","Aguardando aprovação"],["aprovado","Aprovados"],["recusado","Recusados"],["bloqueado","Bloqueados"],["","Todos"]].map(([k,l])=>`<option value="${k}" ${CAD.filtro===k?"selected":""}>${l}</option>`).join("")}</select></div>
-    <div class="tbl-wrap">${lista.length?`<table><tr><th>Nome</th><th>Tipo</th><th>Veículo</th><th>WhatsApp</th><th>Docs</th><th>Situação</th><th>Enviado</th></tr>${lista.map(p=>`<tr class="clic" onclick="cadAbrir('${p.user_id}')">
+    <div style="padding:14px 16px 0" class="row"><b>Cadastros</b></div>
+    <div class="cad-kpis">${kpis.map(([l,k,n])=>`<button class="cad-kpi ${CAD.filtro===k?"on":""} ${k==="faltando"&&n?"alerta":""}" onclick="CAD.filtro='${k}';renderCadastros()"><span>${l}</span><b>${n}</b></button>`).join("")}</div>
+    <div style="padding:4px 16px 4px" class="row"><div class="spacer"></div>
+      <select style="width:auto" onchange="CAD.filtro=this.value;renderCadastros()">${[["","Todos"],["pendente","Aguardando aprovação"],["faltando","Com algo faltando"],["aprovado","Aprovados"],["recusado","Recusados"],["bloqueado","Bloqueados"]].map(([k,l])=>`<option value="${k}" ${CAD.filtro===k?"selected":""}>${l}</option>`).join("")}</select></div>
+    <div class="tbl-wrap">${lista.length?`<table><tr><th>Nome</th><th>Tipo</th><th>Veículo</th><th>WhatsApp</th><th>Docs</th><th>O que falta</th><th>Situação</th><th>Liberado por</th></tr>${lista.map(p=>`<tr class="clic" onclick="cadAbrir('${p.user_id}')">
       <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}</div></td><td>${ptEnvia(p)&&ptRecebe(p)?"Envia e recebe":ptRecebe(p)?"Recebe":"Envia"}${p.pessoa==="pj"?" · PJ":""}</td>
       <td>${ptRecebe(p)?esc((CAD_VEIC[p.veiculo]||"")+" "+fmtPlaca(p.placa)):"—"}</td><td>${esc(fmtTel(p.telefone))}</td>
-      <td>${ndocs(p.user_id)}/${cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td><span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span></td><td>${dataBR(p.atualizado_em)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>`;
+      <td>${ndocs(p.user_id)}/${cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td>${cadFaltaHtml(p)}</td><td><span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span><div class="muted small">desde ${dataBR(p.atualizado_em)}</div></td><td class="small">${cadLiberouHtml(p)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>`;
 }
+/* o que falta em cada cadastro (campos e documentos obrigatórios) */
+function cadFaltando(p){
+  const f=[], dig=v=>String(v||"").replace(/\D/g,"");
+  if(!String(p.nome||"").trim()) f.push("Nome");
+  if(dig(p.documento).length<11) f.push(p.pessoa==="pj"?"CNPJ":"CPF");
+  if(dig(p.telefone).length<10) f.push("WhatsApp");
+  if(!String(p.cidade||"").trim()) f.push("Cidade");
+  if(ptRecebe(p)){
+    if(!p.veiculo) f.push("Veículo");
+    if(!String(p.placa||"").trim()) f.push("Placa");
+    if(!String(p.modelo||"").trim()) f.push("Modelo do veículo");
+    if(!p.cnh_validade) f.push("Validade da CNH"); else if(new Date(p.cnh_validade+"T23:59:59")<new Date()) f.push("CNH vencida");
+    if(!String(p.pix_chave||"").trim()) f.push("Chave PIX"); else { if(!String(p.pix_nome||"").trim()) f.push("Titular do PIX"); if(!String(p.pix_banco||"").trim()) f.push("Banco do PIX"); }
+  }
+  const tem=new Set((CAD.docs||[]).filter(d=>d.user_id===p.user_id).map(d=>d.tipo));
+  cadDocsNecessarios(p).filter(x=>x[2]&&!tem.has(x[0])).forEach(x=>f.push(x[1].split(" (")[0]));
+  return f;
+}
+function cadFaltaHtml(p){ const f=cadFaltando(p); if(!f.length) return `<span class="tag s-Concluída">✅ Completo</span>`;
+  return `<div class="cad-falta">${f.slice(0,4).map(x=>`<span>${esc(x)}</span>`).join("")}${f.length>4?`<span>+${f.length-4}</span>`:""}</div>`; }
+function cadQuem(uid){ if(!uid) return ""; const m=(CAD.membros||[]).find(x=>x.user_id===uid); if(!m) return "administrador"; return m.nome||m.email||"administrador"; }
+function cadLiberouHtml(p){ if(p.status!=="aprovado") return "—";
+  return p.aprovado_por?`<b>${esc(cadQuem(p.aprovado_por))}</b><div class="muted">${p.aprovado_em?new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}</div>`:`<span class="muted">não registrado</span>`; }
 function cadLinkConvite(cod){ return appLink()+"?convite="+encodeURIComponent(cod); }
 function cadWhats(c){
   const txt=`Olá! Você foi convidado para o *Soltou, Pegou* ${c.tipo==="prestador"?"para receber serviços de entrega e frete":"para soltar seus serviços de entrega e frete"} com segurança.\n\nFaça seu cadastro por este link:\n${cadLinkConvite(c.codigo)}\n\nCódigo do convite: *${c.codigo}*`;
@@ -2139,7 +2174,9 @@ async function cadAbrir(uid){
   const docOk=(doc)=>{ const u=urls[doc.caminho]; if(!u) return `<span class="muted small">sem acesso</span>`; return /\.pdf$/i.test(doc.caminho)?`<a class="btn sm sec" href="${u}" target="_blank" rel="noopener">Abrir PDF</a>`:`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" style="width:100%;max-height:220px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#f9fafb"></a>`; };
   $("#modal").innerHTML=`<div class="modal-h">${esc(p.nome)} <span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span></div>
     <div class="modal-b"><div class="full"><table class="ptab">${linhas.map(([k,v])=>`<tr><td class="muted" style="width:35%">${esc(k)}</td><td><b>${esc(v||"—")}</b></td></tr>`).join("")}</table>
-      ${p.motivo?`<p class="small" style="color:var(--bad);margin:6px 0 0">Motivo da recusa: ${esc(p.motivo)}</p>`:""}</div>
+      ${p.motivo?`<p class="small" style="color:var(--bad);margin:6px 0 0">Motivo da recusa: ${esc(p.motivo)}</p>`:""}
+      ${p.status==="aprovado"?`<p class="small" style="margin:8px 0 0">✅ <b>Liberado por:</b> ${p.aprovado_por?`${esc(cadQuem(p.aprovado_por))}${p.aprovado_em?" em "+new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}`:`<span class="muted">não registrado (liberado antes do controle)</span>`}</p>`:""}
+      ${(f=>f.length?`<div class="cad-falta-box"><b>⚠️ Falta no cadastro:</b> ${f.map(x=>esc(x)).join(" · ")}</div>`:`<p class="small" style="margin:8px 0 0;color:#1f7a3a">✅ Cadastro completo</p>`)(cadFaltando(p))}</div>
       ${(docs||[]).length?(docs||[]).map(d=>`<div><label>${esc(nomeDoc(d.tipo))}</label>${docOk(d)}<div class="muted small">Enviado em ${dataBR(d.criado_em)}</div></div>`).join(""):`<p class="full muted">Nenhum documento enviado ainda.</p>`}
       <div class="full" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>Como usa o Soltou, Pegou</b> <span class="muted small">(o mesmo cadastro pode fazer os dois)</span>
         <div class="row" style="gap:18px;margin-top:6px;flex-wrap:wrap"><label style="display:inline-flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="cadUsoE" style="width:auto" ${ptEnvia(p)?"checked":""}> 📦 Envia serviços</label>
