@@ -851,7 +851,7 @@ const brl = n => (Number(n)||0).toLocaleString("pt-BR",{style:"currency",currenc
 const firstOfMonth = () => today().slice(0,8)+"01";
 let localSeq = 0;
 
-function toast(msg){ if(/Sem créditos/.test(String(msg))&&typeof PT!=="undefined"&&PT.uid) setTimeout(()=>spCarteira(),500); const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200); }
+function toast(msg){ if(/Sem (créditos|saldo)/.test(String(msg))&&typeof PT!=="undefined"&&PT.uid) setTimeout(()=>spCarteira(),500); const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200); }
 /* aviso com um botão (ex.: Desfazer) */
 function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.append(document.createTextNode(msg+" "));
   const b=document.createElement("button"); b.textContent=rotulo; b.style.cssText="margin-left:8px;background:#fff;color:#16181d;border:0;border-radius:8px;padding:6px 10px;font:inherit;font-weight:700;cursor:pointer";
@@ -1268,7 +1268,7 @@ async function portal(session){
 }
 function portalTopo(){
   return `<div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)"><img src="${LOGO_ME}" style="width:46px;height:46px;border-radius:12px">
-    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · vendo como motoboy/empresa":""}</div></div>${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meus créditos">💳 <span id="ptSaldo">…</span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
+    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · vendo como motoboy/empresa":""}</div></div>${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
 }
 function portalTela(){
   const p=PT.p, box=$("#loginBox"), edit=(p.status==="pendente"||p.status==="recusado");
@@ -1637,7 +1637,7 @@ function ptMostrarRes(){
     <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}</div>
     <div class="muted small">💡 Valor da <b>tabela oficial</b>, igual para todos. Não tem negociação.</div>
     ${(T=>`<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`)(spTab())}
-    <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${cr.creditos_envia||0} crédito${(cr.creditos_envia||0)==1?"":"s"} (${brl(taxa)})</b></div>
+    <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${brl(taxa)} por serviço</b></div>
     <div class="pt-total" id="peTotal"></div>
     <label style="margin-top:12px">Forma de pagamento</label>
     <div class="chips" id="peFp"><button type="button" data-v="pix" class="${(PTA.fpag||"pix")==="pix"?"on":""}" onclick="ptFpSet('pix')">PIX</button><button type="button" data-v="dinheiro" class="${PTA.fpag==="dinheiro"?"on":""}" onclick="ptFpSet('dinheiro')">💵 Dinheiro</button></div>
@@ -4679,18 +4679,23 @@ document.addEventListener("DOMContentLoaded",()=>olhoSenha());
 /* ---------- CRÉDITOS: carteira (quem solta / quem pega) ---------- */
 const SPC={};
 const credFmt=n=>{ n=Number(n)||0; return (Math.round(n*100)/100).toLocaleString("pt-BR",{maximumFractionDigits:2}); };
+const credVC=()=>Number(SPC.d&&SPC.d.cfg&&SPC.d.cfg.valor_credito)||0.75;
+const credPorOS=()=>{ const c=(SPC.d&&SPC.d.cfg)||{}; return Math.max(Number(c.creditos_envia)||0,Number(c.creditos_pega)||0)||1; };
+const credOS=cr=>Math.floor((Number(cr)||0)/credPorOS()+1e-9);
+const credOSTxt=cr=>{ const n=credOS(cr); return n+" serviço"+(n==1?"":"s"); };
+const credR=cr=>brl((Number(cr)||0)*credVC());
 const CRED_TIPO={recarga:"Recarga",cortesia:"Cortesia",ajuste:"Ajuste",debito:"Uso",estorno:"Devolução"};
-async function spSaldoAtualizar(){ const el=$("#ptSaldo"); if(!el) return; try{ const r=await sbc.rpc("meu_saldo"); if(r.error) return; SPC.d=r.data; el.textContent=r.data.isento?"Grátis":credFmt(r.data.saldo)+" créd."; const b=el.closest("button"); if(b) b.classList.toggle("sp-cred-baixo",!r.data.isento&&r.data.cfg.cobrar&&Number(r.data.saldo)<Math.max(Number(r.data.cfg.creditos_envia)||1,Number(r.data.cfg.creditos_pega)||1)); }catch(e){} }
+async function spSaldoAtualizar(){ const el=$("#ptSaldo"); if(!el) return; try{ const r=await sbc.rpc("meu_saldo"); if(r.error) return; SPC.d=r.data; el.textContent=r.data.isento?"Grátis":credR(r.data.saldo); const b=el.closest("button"); if(b) b.classList.toggle("sp-cred-baixo",!r.data.isento&&r.data.cfg.cobrar&&Number(r.data.saldo)<Math.max(Number(r.data.cfg.creditos_envia)||1,Number(r.data.cfg.creditos_pega)||1)); }catch(e){} }
 async function spCarteira(){
-  openModal(`<div class="modal-h">💳 Meus créditos</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted">Carregando…</p></div>`); $("#modal").style.maxWidth="560px";
+  openModal(`<div class="modal-h">💳 Meu saldo</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted">Carregando…</p></div>`); $("#modal").style.maxWidth="560px";
   const r=await sbc.rpc("meu_saldo"); if(r.error){ $("#modal .modal-b").innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
   const d=SPC.d=r.data, c=d.cfg, vc=Number(c.valor_credito)||0.75, porOS=Math.max(Number(c.creditos_envia)||0,Number(c.creditos_pega)||0)||1;
   const saldo=Number(d.saldo)||0, os=Math.floor(saldo/porOS);
-  const ext=(d.extrato||[]).map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.obs&&!m.numero?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("");
-  $("#modal").innerHTML=`<div class="modal-h">💳 Meus créditos</div><div class="modal-b" style="grid-template-columns:1fr">
-    ${d.isento?`<div class="sp-cred-saldo grat"><b>Uso gratuito</b><span>Você usa o Soltou, Pegou sem pagar créditos.</span></div>`:
-    `<div class="sp-cred-saldo ${saldo<porOS&&c.cobrar?"baixo":""}"><span>Seu saldo</span><b>${credFmt(saldo)} crédito${saldo==1?"":"s"}</b><span>${os>0?`dá para <b>${os}</b> serviço${os>1?"s":""}`:"sem saldo para novos serviços"} · cada serviço usa ${credFmt(porOS)} crédito (${brl(porOS*vc)})</span></div>
-    <div id="spRec"><b>Recarregar por PIX</b> <span class="muted small">— mínimo ${brl(10)} · o crédito cai sozinho quando o PIX é pago</span>
+  const ext=(d.extrato||[]).map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.obs&&!m.numero?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+ ":"− "}${brl(Math.abs(m.creditos)*vc)}</td></tr>`).join("");
+  $("#modal").innerHTML=`<div class="modal-h">💳 Meu saldo</div><div class="modal-b" style="grid-template-columns:1fr">
+    ${d.isento?`<div class="sp-cred-saldo grat"><b>Uso gratuito</b><span>Você usa o Soltou, Pegou sem pagar nada por serviço.</span></div>`:
+    `<div class="sp-cred-saldo ${saldo<porOS&&c.cobrar?"baixo":""}"><span>Seu saldo</span><b>${brl(Math.max(saldo,0)*vc)}</b><span>${os>0?`dá para <b>${os}</b> serviço${os>1?"s":""}`:"sem saldo para novos serviços"} · cada serviço custa ${brl(porOS*vc)}</span></div>
+    <div id="spRec"><b>Recarregar por PIX</b> <span class="muted small">— mínimo ${brl(10)} · o saldo cai sozinho quando o PIX é pago</span>
       <div class="chips" style="margin:8px 0">${[10,20,50,100].map(v=>`<button type="button" onclick="$('#spRecV').value=${v};spRecCalc()">${brl(v)}</button>`).join("")}</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>R$</span><input id="spRecV" type="number" min="10" step="1" value="20" style="width:110px" oninput="spRecCalc()"><span id="spRecC" class="muted small"></span><button class="btn" id="spRecOk" onclick="spRecGerar()">Gerar PIX</button></div>
       <p class="small" id="spRecM" style="margin:6px 0 0;color:var(--bad)"></p></div>`}
@@ -4698,7 +4703,7 @@ async function spCarteira(){
     <div class="modal-f"><button class="btn sec" onclick="spRecParar();closeModal()">Fechar</button></div>`;
   if(!d.isento) spRecCalc();
 }
-function spRecCalc(){ const v=Number($("#spRecV")&&$("#spRecV").value)||0, vc=Number(SPC.d&&SPC.d.cfg.valor_credito)||0.75, el=$("#spRecC"); if(el) el.textContent=v>=10?`= ${credFmt(v/vc)} créditos`:"mínimo R$ 10,00"; }
+function spRecCalc(){ const v=Number($("#spRecV")&&$("#spRecV").value)||0, vc=Number(SPC.d&&SPC.d.cfg.valor_credito)||0.75, el=$("#spRecC"); if(el) el.textContent=v>=10?`= dá para ${credOSTxt(v/vc)}`:"mínimo R$ 10,00"; }
 function spRecParar(){ clearInterval(SPC.timer); SPC.timer=null; }
 async function spRecGerar(){
   const v=Math.round((Number($("#spRecV").value)||0)*100)/100, m=$("#spRecM"); m.textContent="";
@@ -4708,15 +4713,15 @@ async function spRecGerar(){
   try{ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+session.access_token},body:JSON.stringify({acao:"criar",valor:v})}); j=await r.json().catch(()=>({})); if(!r.ok) j.erro=j.erro||("Erro "+r.status); }catch(e){ j={erro:"Sem conexão. Tente de novo."}; }
   if(j.erro){ b.disabled=false; b.textContent="Gerar PIX"; m.textContent=j.erro; return; }
   SPC.rec=j.id;
-  $("#spRec").innerHTML=`<div class="sp-pix"><b>PIX de ${brl(j.valor)} → ${credFmt(j.creditos)} créditos</b>
+  $("#spRec").innerHTML=`<div class="sp-pix"><b>PIX de ${brl(j.valor)} → dá para ${credOSTxt(j.creditos)}</b>
     ${j.qr_img?`<img src="data:image/png;base64,${j.qr_img}" alt="QR Code do PIX">`:""}
     <div class="muted small">Ou copie o código e cole no app do seu banco (PIX copia e cola):</div>
     <div class="pg-chave"><span style="word-break:break-all;font-size:12px">${esc(j.qr)}</span><button class="btn sm" onclick="copiarTxt(${JSON.stringify(j.qr).replace(/"/g,"&quot;")},'Código PIX copiado')">Copiar</button></div>
-    <div class="sp-pix-esp" id="spRecSt">⏳ Aguardando o pagamento… pode pagar que o crédito entra sozinho.</div><div class="muted small">Este PIX vale por 30 minutos.</div></div>`;
+    <div class="sp-pix-esp" id="spRecSt">⏳ Aguardando o pagamento… pode pagar que o saldo entra sozinho.</div><div class="muted small">Este PIX vale por 30 minutos.</div></div>`;
   spRecParar(); let n=0;
   SPC.timer=setInterval(async()=>{ n++; if(n>400||!$("#spRecSt")){ spRecParar(); return; }
     try{ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+(await sbc.auth.getSession()).data.session.access_token},body:JSON.stringify({acao:"status",id:SPC.rec})}); const x=await r.json();
-      if(x.status==="pago"){ spRecParar(); $("#spRecSt").innerHTML=`✅ <b>Pagamento recebido!</b> ${credFmt(x.creditos)} créditos adicionados.`; $("#spRecSt").classList.add("ok"); toast("Créditos adicionados ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); }
+      if(x.status==="pago"){ spRecParar(); $("#spRecSt").innerHTML=`✅ <b>Pagamento recebido!</b> ${credR(x.creditos)} adicionados ao seu saldo.`; $("#spRecSt").classList.add("ok"); toast("Saldo adicionado ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); }
       else if(x.status==="expirado"){ spRecParar(); $("#spRecSt").textContent="Este PIX venceu. Gere outro."; } }catch(e){} },5000);
 }
 /* ---------- CRÉDITOS: área do dono ---------- */
