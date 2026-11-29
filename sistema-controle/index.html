@@ -1001,6 +1001,7 @@ async function sbIniciarSessao(session){
   $("#login").classList.remove("show");
   $("#userBar").innerHTML=`<span title="Conectado">👤 ${esc(session.user.email)}</span><button class="btn sm sec" style="padding:4px 9px" onclick="senhaTrocar(false)" title="Alterar minha senha">🔑 Senha</button><button class="btn sm sec" style="padding:4px 9px" onclick="sbSair()">Sair</button>`;
   if(session.user.user_metadata && session.user.user_metadata.trocar_senha) setTimeout(()=>senhaTrocar(true),300);
+  else if(emailProvisorio(session.user.email)) setTimeout(()=>emailCadastrar(),300);
   let me=null;
   try{ const r=await sbc.from("membros").select(window.RL_CENTRAL?"papel,ativo,removido_em":"papel,ativo").eq("user_id",session.user.id).maybeSingle(); me=r.data; }catch(e){}
   if(window.RL_CENTRAL && me && me.removido_em){ telaLogin("removido", session.user.email); return null; }
@@ -1049,7 +1050,25 @@ function senhaTrocar(obrigatorio){
     if(a!==b){ m.textContent="As duas senhas não são iguais."; return; }
     $("#snOk").disabled=true; const {error}=await sbc.auth.updateUser({password:a,data:{trocar_senha:false}});
     if(error){ $("#snOk").disabled=false; m.textContent=traduzAuth(error.message); return; }
-    const ov=$("#ov"); if(ov) delete ov.dataset.travado; closeModal(); toast("Senha alterada ✅"); };
+    const ov=$("#ov"); if(ov) delete ov.dataset.travado; closeModal(); toast("Senha alterada ✅");
+    const {data:ss}=await sbc.auth.getSession(); if(ss&&ss.session&&emailProvisorio(ss.session.user.email)) setTimeout(()=>emailCadastrar(),250); };
+}
+function emailCadastrar(){
+  openModal(`<div class="modal-h">📧 Cadastre o seu e-mail</div><form id="emF"><div class="modal-b" style="grid-template-columns:1fr">
+    <p style="margin:0">Seu acesso foi criado só com o telefone. Cadastre o seu e-mail para poder recuperar a senha sozinho quando precisar.</p>
+    <div><label>Seu e-mail</label><input id="emA" type="email" autocomplete="email" placeholder="nome@email.com"></div>
+    <div><label>Repita o e-mail</label><input id="emB" type="email" autocomplete="off"></div>
+    <p class="muted small" style="margin:0">Depois disso você entra com este e-mail (o telefone deixa de valer para entrar).</p><p class="small" id="emM" style="margin:0;color:var(--bad)"></p></div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="sbSair()">Sair</button><button class="btn" id="emOk">Salvar e-mail</button></div></form>`);
+  $("#ov").dataset.travado="1";
+  $("#emF").onsubmit=async e=>{ e.preventDefault(); const a=val("emA").trim().toLowerCase(), b=val("emB").trim().toLowerCase(), m=$("#emM"); m.textContent="";
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)){ m.textContent="Digite um e-mail válido."; return; }
+    if(a!==b){ m.textContent="Os dois e-mails não são iguais."; return; }
+    $("#emOk").disabled=true; const r=await cfgFn({acao:"meu_email",email:a});
+    if(r.erro){ $("#emOk").disabled=false; m.textContent=r.erro; return; }
+    try{ await sbc.auth.refreshSession(); }catch(x){}
+    delete $("#ov").dataset.travado; closeModal(); toast("E-mail cadastrado ✅ Da próxima vez entre com "+a);
+    const ub=$("#userBar span"); if(ub) ub.textContent="👤 "+a; };
 }
 async function sbSair(){ try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
@@ -1078,14 +1097,15 @@ function telaLogin(modo, email){
   }
   const criar = modo==="criar";
   box.innerHTML=topo+`<form id="lgF"><div class="modal-b" style="grid-template-columns:1fr">
-    <div><label>E-mail</label><input type="email" id="lgE" required autocomplete="username"></div>
+    <div><label>${criar?"E-mail":"E-mail ou telefone"}</label><input type="${criar?"email":"text"}" id="lgE" required autocomplete="username" ${criar?"":'inputmode="email" placeholder="seu@email.com ou (11) 99999-9999"'}></div>
     <div><label>Senha${criar?" (mínimo 6 caracteres)":""}</label><input type="password" id="lgP" ${criar?'minlength="6"':""} required autocomplete="${criar?"new-password":"current-password"}"></div>
     <p class="small" id="lgM" style="margin:0;color:var(--bad)"></p>
     <div class="row small" style="justify-content:space-between">${criar?`<a href="#" onclick="telaLogin('entrar');return false">Já tenho acesso</a><span></span>`:`<a href="#" onclick="telaLogin('criar');return false">Criar meu acesso</a><a href="#" onclick="sbEsqueci();return false">Esqueci a senha</a>`}</div>
   </div><div class="modal-f"><button class="btn" id="lgB" style="width:100%;justify-content:center">${criar?"Criar acesso":"Entrar"}</button></div></form>`;
   $("#lgF").onsubmit=async e=>{
     e.preventDefault(); $("#lgB").disabled=true; $("#lgM").textContent="";
-    const em=val("lgE"), pw=val("lgP");
+    const em=criar?val("lgE"):loginId(val("lgE")), pw=val("lgP");
+    if(!criar && !em.includes("@")){ $("#lgM").textContent="Digite seu e-mail ou o telefone com DDD."; $("#lgB").disabled=false; return; }
     if(criar){
       const {data,error}=await sbc.auth.signUp({email:em,password:pw,options:{emailRedirectTo:authVolta()}});
       if(error){ $("#lgM").textContent=traduzAuth(error.message); $("#lgB").disabled=false; return; }
@@ -1112,7 +1132,12 @@ async function sbReenviar(em){
   $("#lgM").style.color=error?"var(--bad)":"var(--in)";
   $("#lgM").textContent=error?traduzAuth(error.message):"Enviamos de novo. Veja sua caixa de entrada e o spam (pode levar alguns minutos).";
 }
+const EQ_DOM="equipe.soltoupegou.com.br";
+/* telefone (só números) vira o e-mail provisório de quem foi criado sem e-mail */
+function loginId(v){ v=String(v||"").trim(); if(v.includes("@")) return v.toLowerCase(); const d=v.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,""); return d.length>=10&&d.length<=11?d+"@"+EQ_DOM:v; }
+const emailProvisorio=e=>String(e||"").toLowerCase().endsWith("@"+EQ_DOM);
 async function sbEsqueci(){
+  if(!val("lgE").includes("@") && val("lgE").replace(/\D/g,"").length>=10){ $("#lgM").textContent="Quem entra pelo telefone ainda não tem e-mail cadastrado. Peça uma nova senha ao administrador."; return; }
   const em=val("lgE"); if(!em){ $("#lgM").textContent="Digite seu e-mail acima e clique de novo em “Esqueci a senha”."; return; }
   const {error}=await sbc.auth.resetPasswordForEmail(em,{redirectTo:authVolta()});
   $("#lgM").style.color=error?"var(--bad)":"var(--in)"; $("#lgM").textContent=error?traduzAuth(error.message):"Enviamos um link para criar uma nova senha no seu e-mail.";
@@ -2441,7 +2466,7 @@ function cfgDesenhar(){
       if(["admin","funcionario","orcamento"].includes(u.papel)) ac+=`<button class="btn sm sec" onclick='cfgNovaSenha("${id}",${JSON.stringify(u.nome||u.email||"").replace(/'/g,"&#39;")})'>🔑 Nova senha</button>`;
       ac+=`<button class="btn sm sec" style="color:var(--bad)" onclick="cfgRemover('${id}',true)">Remover</button>`;
     }
-    return `<tr><td><b>${esc(u.nome||u.email||"")}</b>${u.nome?`<div class="muted small">${esc(u.email||"")}</div>`:""}</td>
+    return `<tr><td><b>${esc(u.nome||u.email||"")}</b>${u.nome?`<div class="muted small">${emailProvisorio(u.email)?`📱 ${esc(fmtTel(String(u.email).split('@')[0]))} · sem e-mail ainda`:esc(u.email||"")}</div>`:""}</td>
       <td>${esc(CFG_PAPEL[u.papel==="dono"?"dono":(u.tipo||u.papel)]||"—")}</td><td><span class="tag ${{ok:"s-Concluída",bad:"s-Cancelada",warn:"s-Pendente"}[c]||""}">${esc(st)}</span></td>
       <td class="small">${u.ultimo_acesso?dataBR(u.ultimo_acesso):"nunca"}</td><td><div class="cfg-acoes">${ac}</div></td></tr>`; }).join("")}</table>`;
 }
@@ -2482,9 +2507,10 @@ async function cfgFn(body){
   try{ const r=await fetch(SB.url+"/functions/v1/equipe-criar",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+session.access_token},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({})); return r.ok?j:{erro:j.erro||j.message||("Erro "+r.status)}; }catch(e){ return {erro:"Sem conexão. Tente de novo."}; }
 }
-function cfgAcessoMsg(nome,email,senha){ return `Olá, ${nome}! Seu acesso ao Soltou, Pegou está pronto.\n\n🔗 https://soltoupegou.com.br\n📧 E-mail: ${email}\n🔑 Senha provisória: ${senha}\n\nNo primeiro acesso o sistema vai pedir para você criar a sua própria senha.`; }
+function cfgAcessoMsg(nome,email,senha,tel){ const semEm=!email||emailProvisorio(email), t=String(tel||email||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"");
+  return `Olá, ${nome}! Seu acesso ao Soltou, Pegou está pronto.\n\n🔗 https://soltoupegou.com.br\n${semEm?`📱 Entre com o seu telefone: ${fmtTel(t)}`:`📧 E-mail: ${email}`}\n🔑 Senha provisória: ${senha}\n\nNo primeiro acesso o sistema vai pedir para você criar a sua própria senha${semEm?" e cadastrar o seu e-mail":""}.`; }
 function cfgAcessoPronto(tit,nome,email,senha,tel){
-  const msg=cfgAcessoMsg(nome,email,senha), wa=tel?`https://wa.me/55${String(tel).replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"")}?text=${encodeURIComponent(msg)}`:"";
+  const msg=cfgAcessoMsg(nome,email,senha,tel), wa=tel?`https://wa.me/55${String(tel).replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"")}?text=${encodeURIComponent(msg)}`:"";
   openModal(`<div class="modal-h">${tit}</div><div class="modal-b" style="grid-template-columns:1fr">
     <p style="margin:0">Mande os dados de acesso para <b>${esc(nome)}</b>:</p>
     <pre style="white-space:pre-wrap;background:#f6f7f9;border-radius:10px;padding:12px;margin:0;font:inherit;font-size:13.5px">${esc(msg)}</pre>
@@ -2497,7 +2523,7 @@ function cfgNovoEquipe(){
   openModal(`<div class="modal-h">Adicionar à equipe</div><div class="modal-b" style="grid-template-columns:1fr 1fr">
     <div style="grid-column:1/-1"><label>Nome</label><input id="cfgNNo" placeholder="Nome e sobrenome" autocomplete="off"></div>
     <div><label>Telefone (WhatsApp)</label><input id="cfgNTe" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off"></div>
-    <div><label>E-mail</label><input id="cfgNEm" type="email" placeholder="nome@email.com" autocomplete="off"></div>
+    <div><label>E-mail <span class="muted" style="font-weight:500">(opcional)</span></label><input id="cfgNEm" type="email" placeholder="se deixar vazio, entra pelo telefone" autocomplete="off"></div>
     <div><label>Perfil</label><select id="cfgNPa">${["admin","funcionario","orcamento"].map(p=>`<option value="${p}" ${p==="admin"?"selected":""}>${CFG_PAPEL[p]}</option>`).join("")}</select></div>
     <div><label>Senha inicial</label><div style="display:flex;gap:6px"><input id="cfgNSe" value="${sg}" autocomplete="new-password" style="font-family:ui-monospace,monospace"><button type="button" class="btn sm sec" title="Gerar outra" onclick="$('#cfgNSe').value=cfgSenhaGerar()">🎲</button></div></div>
     <p class="muted small" style="margin:0;grid-column:1/-1">A conta já fica pronta e liberada. No primeiro login a pessoa é obrigada a trocar a senha. <b>Administrador:</b> usa tudo e aprova cadastros, mas não vê créditos e saldos nem esta tela. <b>Funcionário:</b> o dia a dia. <b>Orçamentos e operacional:</b> só essas duas abas.</p>
@@ -2507,11 +2533,11 @@ function cfgNovoEquipe(){
     const d={acao:"criar",nome:val("cfgNNo").trim(),telefone:val("cfgNTe"),email:val("cfgNEm").trim().toLowerCase(),papel:$("#cfgNPa").value,senha:val("cfgNSe").trim()};
     if(d.nome.length<2){ toast("Digite o nome"); $("#cfgNNo").focus(); return; }
     if(d.telefone.replace(/\D/g,"").length<10){ toast("Digite o telefone com DDD"); $("#cfgNTe").focus(); return; }
-    if(!/^\S+@\S+\.\S+$/.test(d.email)){ toast("Digite um e-mail válido"); $("#cfgNEm").focus(); return; }
+    if(d.email && !/^\S+@\S+\.\S+$/.test(d.email)){ toast("Digite um e-mail válido ou deixe em branco"); $("#cfgNEm").focus(); return; }
     if(d.senha.length<8){ toast("A senha inicial precisa ter pelo menos 8 caracteres"); $("#cfgNSe").focus(); return; }
     const b=$("#cfgNOk"); b.disabled=true; b.textContent="Criando…";
     const r=await cfgFn(d); if(r.erro){ b.disabled=false; b.textContent="Criar acesso"; toast(r.erro); return; }
-    cfgCarregar(); cfgAcessoPronto("✅ Acesso criado",d.nome,d.email,d.senha,d.telefone);
+    cfgCarregar(); cfgAcessoPronto("✅ Acesso criado",d.nome,d.email||"",d.senha,d.telefone);
   };
 }
 function cfgNovoExistente(){
