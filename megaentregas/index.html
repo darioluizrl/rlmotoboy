@@ -171,6 +171,7 @@ details.mais .in{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:
 .rt-res .it small{display:block;color:var(--muted);font-size:11.5px}
 .eco{background:var(--in-l);color:var(--in);font-weight:700;border-radius:8px;padding:8px 12px;font-size:13px}
 body.perfil-orc .so-admin{display:none!important}
+body.central-nao-dono .so-dono-central{display:none!important}
 body:not(.perfil-dono) .so-dono{display:none!important}
 body:not(.perfil-central) .so-central{display:none!important}
 .cfg-tabs{display:flex;gap:6px;margin-bottom:12px}.cfg-tabs .on{background:var(--ink,#16181d);color:#fff}
@@ -558,7 +559,7 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
         </div>
       </div>
     </div>
-    <div class="panel so-admin">
+    <div class="panel so-admin so-dono-central">
       <div class="panel-h">Rotas e tabela de preços <span class="muted small" style="font-weight:500">— os km são calculados pelo Mapbox</span></div>
       <div style="padding:14px 16px">
         <div><label>Endereço da base RL Motoboy (ponto de partida padrão)</label><input id="cfgBase" class="ac" autocomplete="off" placeholder="Rua, número, bairro, cidade"></div>
@@ -960,6 +961,7 @@ async function sbIniciarSessao(session){
   }
   if(window.RL_CENTRAL && ["dono","admin"].includes(me.papel)) $("#userBar").insertAdjacentHTML("afterbegin",`<button class="btn sm in" style="padding:4px 9px" title="Abre o app como os motoboys e as empresas veem" onclick="verComoMotoboy()">🏍 Ver como motoboy</button>`);
   if(S.papel==="dono") document.body.classList.add("perfil-dono");
+  if(window.RL_CENTRAL && S.papel!=="dono") document.body.classList.add("central-nao-dono");
   if(window.RL_CENTRAL && S.papel!=="dono") ["financeiro","movs"].forEach(v=>{ const fb=document.querySelector(`#nav button[data-v="${v}"]`); if(fb) fb.remove(); });
   if(window.RL_CENTRAL && ["dono","admin"].includes(S.papel)) document.body.classList.add("perfil-central");
   if(S.papel==="orcamento"){ document.body.classList.add("perfil-orc"); show("orcamentos"); }
@@ -4456,7 +4458,7 @@ $("#fDe").value=firstOfMonth();
 show(location.hash.slice(1)||"painel");
 initDB();
 </script>
-<script>(function(){var V="43e5852ecd";
+<script>(function(){var V="36bf220ccd";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
