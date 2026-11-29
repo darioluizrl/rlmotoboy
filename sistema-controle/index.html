@@ -1090,7 +1090,7 @@ function emailCadastrar(){
     delete $("#ov").dataset.travado; closeModal(); toast("E-mail cadastrado ✅ Da próxima vez entre com "+a);
     const ub=$("#userBar span"); if(ub) ub.textContent="👤 "+a; };
 }
-async function sbSair(){ try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
+async function sbSair(){ try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="400px";
   const CT_=!!window.RL_CENTRAL;
@@ -1906,11 +1906,18 @@ async function ptDispTrocar(){
   const r=await sbc.rpc("minha_disponibilidade",{p_ligar:ligar});
   if(r.error){ ptDispTela(esc(r.error.message)); return; }
   PT.p.disponivel=ligar;
-  if(ligar){ toast("Você está disponível. Os serviços perto de você aparecem aqui."); ptGpsLigar(); ptBuscar(); }
-  else { ptPararGps(); PTA.pos=null; PTA.lista=[]; toast("Você ficou indisponível. Não vai receber serviços."); ptDispTela(); ptTrabalhos(); }
+  if(ligar){ toast(window.SPNativo?"Você está disponível. Pode minimizar o app: avisamos quando aparecer serviço perto.":"Você está disponível. Os serviços perto de você aparecem aqui."); ptGpsLigar(); ptBuscar(); }
+  else { spNativoDesligar(); ptPararGps(); PTA.pos=null; PTA.lista=[]; toast("Você ficou indisponível. Não vai receber serviços."); ptDispTela(); ptTrabalhos(); }
 }
+/* App Android: continua disponível com o app minimizado ou a tela apagada (localização + aviso de serviço novo) */
+async function spNativoLigar(){
+  if(!window.SPNativo || PTA.nativo) return; PTA.nativo=true;
+  try{ const r=await sbc.rpc("disp_token_criar"); if(r.error||!r.data){ PTA.nativo=false; return; } SPNativo.ligar(SB.url, SB.key, r.data); }catch(e){ PTA.nativo=false; }
+}
+function spNativoDesligar(){ PTA.nativo=false; try{ if(window.SPNativo) SPNativo.desligar(); }catch(e){} }
 function ptGpsLigar(){
   if(!PT.p.disponivel){ ptDispTela(); return; }
+  spNativoLigar();
   ptPararGps();
   PTA.watch=navigator.geolocation.watchPosition(pos=>{
     const n={lat:pos.coords.latitude, lon:pos.coords.longitude, prec:pos.coords.accuracy, t:Date.now()};
@@ -1932,11 +1939,11 @@ function ptPararGps(){ if(PTA.watch!==null){ try{ navigator.geolocation.clearWat
 async function ptTelaAcesa(on){ try{ if(on){ if(!PTA.wake && navigator.wakeLock && document.visibilityState==="visible") PTA.wake=await navigator.wakeLock.request("screen"); } else if(PTA.wake){ await PTA.wake.release(); PTA.wake=null; } }catch(e){ PTA.wake=null; } }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && PTA.watch!==null){ PTA.wake=null; ptTelaAcesa(true); } });
 function ptGpsTxt(){ if(!$("#prGps")) return; ptDispTela();
-  const sp=document.querySelector(".pt-disp.on span"); if(sp) sp.textContent=PTA.pos?`Você está recebendo serviços${PTA.ultBusca?" · lista atualizada às "+new Date(PTA.ultBusca).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}. Sua localização está sendo usada.`:"Buscando sua localização…"; }
+  const sp=document.querySelector(".pt-disp.on span"); if(sp) sp.textContent=PTA.pos?`Você está recebendo serviços${PTA.ultBusca?" · lista atualizada às "+new Date(PTA.ultBusca).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}. Sua localização está sendo usada.${window.SPNativo?" Pode minimizar o app ou apagar a tela: avisamos quando aparecer serviço.":""}`:"Buscando sua localização…"; }
 async function ptBuscar(){
   if(!PTA.pos) return; PTA.ultBusca=Date.now();
   const r=await sbc.rpc("servicos_proximos",{p_lat:PTA.pos.lat,p_lon:PTA.pos.lon});
-  if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return; }
+  if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return; }
   PTA.lista=r.data||[]; ptGpsTxt(); ptDesenharLista(); ptTrabalhos();
 }
 function ptTrabPag(t){

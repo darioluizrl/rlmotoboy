@@ -1,0 +1,273 @@
+package br.com.rlentregas;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.Looper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Motoboy "Disponível" em segundo plano.
+ * Enquanto ele estiver disponível, este serviço (com aviso fixo na barra do celular) continua
+ * mandando a localização e procurando serviços perto, mesmo com o app minimizado ou a tela apagada.
+ * Usa só um "token de disponibilidade" (não guarda senha nem login). O servidor apaga o token
+ * quando ele fica indisponível, e aí o serviço para sozinho.
+ */
+public class DispService extends Service implements LocationListener {
+
+    static final String PREFS = "sp_disp";
+    static final String CANAL_FIXO = "sp_disponivel";
+    static final String CANAL_SERV = "sp_servicos";
+    static final int ID_FIXO = 1;
+    static final long INTERVALO_MS = 30_000;      // procura serviços a cada 30 s
+    static volatile boolean appNaFrente = false;   // a tela do app já mostra a lista; não precisa avisar
+
+    private LocationManager lm;
+    private HandlerThread fio;
+    private Handler h;
+    private Location ultima;
+    private String url, chave, token;
+    private final Set<String> vistos = new HashSet<>();
+    private final Set<String> meusVistos = new HashSet<>();
+    private boolean primeiraBusca = true;
+
+    /** Liga (ou atualiza o token) a partir da página do app. */
+    static void ligar(Context c, String url, String chave, String token) {
+        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("url", url).putString("chave", chave).putString("token", token).apply();
+        Intent i = new Intent(c, DispService.class);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+
+    static void desligar(Context c) {
+        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply();
+        c.stopService(new Intent(c, DispService.class));
+    }
+
+    static boolean ligado(Context c) {
+        return c.getSharedPreferences(PREFS, MODE_PRIVATE).getString("token", null) != null;
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        criarCanais();
+        fio = new HandlerThread("sp-disp");
+        fio.start();
+        h = new Handler(fio.getLooper());
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        url = p.getString("url", null); chave = p.getString("chave", null); token = p.getString("token", null);
+        Notification fixa = avisoFixo("Você está disponível", "Recebendo serviços perto de você. Toque para abrir.");
+        if (Build.VERSION.SDK_INT >= 29) startForeground(ID_FIXO, fixa, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        else startForeground(ID_FIXO, fixa);
+        if (url == null || chave == null || token == null) { pararTudo(); return START_NOT_STICKY; }
+        ligarGps();
+        h.removeCallbacksAndMessages(null);
+        h.post(this::ciclo);
+        return START_STICKY;   // se o Android fechar, ele volta sozinho com o mesmo token
+    }
+
+    private void ligarGps() {
+        try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
+        lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (lm == null) return;
+        boolean fina = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean grossa = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!fina && !grossa) return;
+        Looper lp = fio.getLooper();
+        try {
+            if (fina && lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15_000, 25, this, lp);
+        } catch (Exception ignored) {}
+        try {
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 20_000, 50, this, lp);
+        } catch (Exception ignored) {}
+        try {
+            Location a = fina ? lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) : null;
+            Location b = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            ultima = melhor(a, b);
+        } catch (Exception ignored) {}
+    }
+
+    private static Location melhor(Location a, Location b) {
+        if (a == null) return b; if (b == null) return a;
+        return a.getTime() >= b.getTime() - 60_000 ? a : b;
+    }
+
+    @Override public void onLocationChanged(Location l) { if (l != null) ultima = l; }
+    @Override public void onStatusChanged(String s, int i, Bundle b) {}
+    @Override public void onProviderEnabled(String s) {}
+    @Override public void onProviderDisabled(String s) {}
+
+    private void ciclo() {
+        try {
+            if (ultima == null) {
+                atualizarFixo("Você está disponível", "Procurando sua localização… confira se o GPS está ligado.");
+            } else {
+                JSONObject r = ping(ultima.getLatitude(), ultima.getLongitude());
+                if (r != null) {
+                    if (!r.optBoolean("ok", false)) {
+                        String m = r.optString("motivo");
+                        if ("indisponivel".equals(m) || "token".equals(m)) { pararTudo(); return; }
+                    } else {
+                        tratarServicos(r.optJSONArray("servicos"));
+                        tratarMeus(r.optJSONArray("meus"));
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        h.postDelayed(this::ciclo, INTERVALO_MS);
+    }
+
+    private JSONObject ping(double lat, double lon) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/disp_ping").openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(15_000); c.setReadTimeout(20_000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("apikey", chave);
+            if (chave.startsWith("eyJ")) c.setRequestProperty("Authorization", "Bearer " + chave);
+            JSONObject b = new JSONObject();
+            b.put("p_token", token); b.put("p_lat", lat); b.put("p_lon", lon);
+            try (OutputStream o = c.getOutputStream()) { o.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
+            if (c.getResponseCode() != 200) return null;
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[8192]; StringBuilder sb = new StringBuilder(); int n;
+                while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                return new JSONObject(sb.toString());
+            }
+        } catch (Exception e) {
+            return null;
+        } finally { if (c != null) c.disconnect(); }
+    }
+
+    private void tratarServicos(JSONArray l) {
+        if (l == null) return;
+        int novos = 0; JSONObject primeiro = null;
+        Set<String> agora = new HashSet<>();
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject s = l.optJSONObject(i); if (s == null) continue;
+            String id = s.optString("id"); agora.add(id);
+            if (!vistos.contains(id) && !s.optBoolean("eu", false)) { novos++; if (primeiro == null) primeiro = s; }
+        }
+        vistos.addAll(agora);
+        if (vistos.size() > 500) { vistos.clear(); vistos.addAll(agora); }
+        atualizarFixo("Você está disponível", l.length() == 0 ? "Nenhum serviço perto agora. Avisamos quando aparecer."
+                : l.length() + (l.length() == 1 ? " serviço perto de você" : " serviços perto de você"));
+        if (primeiraBusca) { primeiraBusca = false; return; }   // os que já existiam ele viu na tela ao ligar
+        if (novos == 0 || appNaFrente) return;
+        NumberFormat brl = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+        String titulo = novos == 1 ? "🛵 Novo serviço perto de você" : "🛵 " + novos + " novos serviços perto de você";
+        String txt = brl.format(primeiro.optDouble("valor", 0)) + " · " + fmtKm(primeiro.optDouble("km", 0)) + " de rota · a "
+                + fmtKm(primeiro.optDouble("dist", 0)) + " de você" + (primeiro.isNull("agendado") ? "" : " · agendado");
+        avisar(100 + (int) (System.currentTimeMillis() % 1000), titulo, txt);
+    }
+
+    private void tratarMeus(JSONArray l) {
+        if (l == null) return;
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject s = l.optJSONObject(i); if (s == null) continue;
+            String id = s.optString("id");
+            if (meusVistos.add(id) && !appNaFrente)
+                avisar(2000 + i, "✅ O serviço #" + s.optLong("numero") + " é seu!", "A empresa escolheu você. Abra o app para ver os detalhes.");
+        }
+    }
+
+    private static String fmtKm(double km) {
+        return km < 1 ? Math.round(km * 1000) + " m" : String.format(new Locale("pt", "BR"), "%.1f km", km);
+    }
+
+    private PendingIntent abrirApp() {
+        Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private Notification avisoFixo(String t, String txt) {
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CANAL_FIXO) : new Notification.Builder(this);
+        return b.setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle(t).setContentText(txt)
+                .setOngoing(true).setContentIntent(abrirApp()).build();
+    }
+
+    private void atualizarFixo(String t, String txt) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(ID_FIXO, avisoFixo(t, txt));
+    }
+
+    private void avisar(int id, String t, String txt) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CANAL_SERV) : new Notification.Builder(this);
+        b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(t).setContentText(txt)
+         .setStyle(new Notification.BigTextStyle().bigText(txt))
+         .setAutoCancel(true).setContentIntent(abrirApp());
+        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        nm.notify(id, b.build());
+    }
+
+    private void criarCanais() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationChannel fixo = new NotificationChannel(CANAL_FIXO, "Disponível", NotificationManager.IMPORTANCE_LOW);
+        fixo.setDescription("Aviso fixo enquanto você está disponível para receber serviços");
+        nm.createNotificationChannel(fixo);
+        NotificationChannel serv = new NotificationChannel(CANAL_SERV, "Novos serviços", NotificationManager.IMPORTANCE_HIGH);
+        serv.setDescription("Avisa quando aparece serviço perto de você ou quando você é escolhido");
+        serv.enableVibration(true);
+        serv.setVibrationPattern(new long[]{0, 400, 200, 400});
+        nm.createNotificationChannel(serv);
+    }
+
+    private void pararTudo() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply();
+        try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
+        h.removeCallbacksAndMessages(null);
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForeground(true);
+        stopSelf();
+    }
+
+    @Override
+    public void onDestroy() {
+        try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
+        if (h != null) h.removeCallbacksAndMessages(null);
+        if (fio != null) fio.quitSafely();
+        super.onDestroy();
+    }
+}

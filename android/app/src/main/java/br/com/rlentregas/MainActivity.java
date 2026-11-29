@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -30,10 +31,11 @@ public class MainActivity extends Activity {
     /** Endereço fixo de entrada. A página /central/ decide para onde ir (teste ou oficial). */
     private static final String INICIO = "https://darioluizrl.github.io/rlmotoboy/central/";
     private static final String[] HOSTS_INTERNOS = {
-        "darioluizrl.github.io", "rlentregas.com.br", "www.rlentregas.com.br"
+        "darioluizrl.github.io", "rlentregas.com.br", "www.rlentregas.com.br", "soltoupegou.com.br", "www.soltoupegou.com.br"
     };
     private static final int REQ_LOCAL = 10;
     private static final int REQ_ARQUIVO = 11;
+    private static final int REQ_AVISOS = 12;
 
     private WebView web;
     private ValueCallback<Uri[]> arquivoCallback;
@@ -56,6 +58,8 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " CentralRL-App/1");
+        s.setUserAgentString(s.getUserAgentString() + " SPNativo/2");
+        web.addJavascriptInterface(new Ponte(), "SPNativo");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -65,7 +69,9 @@ public class MainActivity extends Activity {
                 return abrirFora(req.getUrl());
             }
             @Override
-            public void onPageStarted(WebView v, String url, Bitmap icon) { super.onPageStarted(v, url, icon); }
+            public void onPageStarted(WebView v, String url, Bitmap icon) { urlAtual = url; super.onPageStarted(v, url, icon); }
+            @Override
+            public void onPageFinished(WebView v, String url) { urlAtual = url; super.onPageFinished(v, url); }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -99,6 +105,33 @@ public class MainActivity extends Activity {
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (salvo != null) web.restoreState(salvo);
         else web.loadUrl(link != null && hostInterno(link) ? link.toString() : INICIO + "?t=" + System.currentTimeMillis());
+    }
+
+    /** Ponte com a página: ligar/desligar o "Disponível" em segundo plano. Só aceita chamadas das páginas do Soltou, Pegou. */
+    private class Ponte {
+        @JavascriptInterface
+        public boolean ligar(String url, String chave, String token) {
+            if (!paginaInterna()) return false;
+            if (url == null || !url.matches("^https://[a-z0-9]+\\.supabase\\.co$") || token == null || !token.matches("^[a-f0-9]{64}$")) return false;
+            runOnUiThread(() -> {
+                pedirAvisos();
+                DispService.ligar(MainActivity.this, url, chave, token);
+            });
+            return true;
+        }
+        @JavascriptInterface
+        public void desligar() { if (paginaInterna()) DispService.desligar(MainActivity.this); }
+        @JavascriptInterface
+        public boolean ligado() { return DispService.ligado(MainActivity.this); }
+    }
+
+    private volatile String urlAtual = "";
+    private boolean paginaInterna() { return hostInterno(Uri.parse(urlAtual == null ? "" : urlAtual)); }
+
+    /** Android 13+: pede permissão para mostrar os avisos de serviço novo. */
+    private void pedirAvisos() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_AVISOS);
     }
 
     private boolean hostInterno(Uri u) {
@@ -161,6 +194,6 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    @Override protected void onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onPause() { super.onPause(); DispService.appNaFrente = false; web.onPause(); CookieManager.getInstance().flush(); }
+    @Override protected void onResume() { super.onResume(); DispService.appNaFrente = true; web.onResume(); }
 }
