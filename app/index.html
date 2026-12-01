@@ -1823,6 +1823,7 @@ function ptMeuAbrir(id){
     <div class="modal-f" style="flex-wrap:wrap;gap:8px">
       ${s.status==="aberto"?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${s.id}')">Cancelar serviço</button>${n?`<button class="btn in" onclick="closeModal();ptCandidatos('${s.id}',${s.numero})">🙋 Ver ${n} interessado${n>1?"s":""} e escolher</button>`:""}`:""}
       ${s.status==="em_andamento"&&s.rastreio_ver?`<a class="btn in" target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(s.rastreio_ver)}">📍 Ao vivo</a>`:""}
+      ${["em_andamento","concluido"].includes(s.status)&&s.rastreio_ver?`<button class="btn sec" onclick="closeModal();ptLinksCliente('${s.id}')">📲 Link para o cliente</button>`:""}
       ${s.status==="concluido"?`<button class="btn sec" onclick="closeModal();ptComprovante('${s.id}')">🧾 Comprovante de entrega</button>`:""}
       ${["aceito","em_andamento","concluido"].includes(s.status)?`<button class="btn" onclick="closeModal();ptChat('${s.id}','Serviço #${s.numero}')">💬 Conversar</button>`:""}
       <button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
@@ -2061,7 +2062,7 @@ function ptExecDesenhar(){
         ${ag?ptExecAcoes(t,p):""}</div>
         <a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=two-wheeler">Ir ↗</a></div>`; }).join("")}</div>
     <div class="ex-total"><span>Repasse até agora</span><b id="exTot">${brl(Number(t.valor)+Number(t.espera_valor||0))}</b></div>`;
-  ptExecRelogio();
+  ptExecRelogio(); exFotoPrev();
 }
 function ptExecAcoes(t,p){
   if(!p.chegou_em) return `<button class="btn pt-big pt-go" onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`;
@@ -2071,7 +2072,12 @@ function ptExecAcoes(t,p){
       <button class="btn pt-big pt-go" onclick="ptRetirei('${t.id}')">📦 Retirei a carga</button>`
     :`<label>Nome de quem recebeu *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Nome completo">
       <label>RG de quem recebeu *</label><input class="pt-in" id="exRg" maxlength="16" placeholder="Ex.: 12.345.678-9">
-      <button class="btn pt-big pt-go" onclick="ptEntreguei('${t.id}',${p._i})">✅ Entreguei</button>`}`;
+      <label>Foto da entrega *</label>
+      <input type="file" id="exFoto" accept="image/*" capture="environment" style="display:none" onchange="exFotoEscolhida(this)">
+      <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('exFoto').click()">📷 Tirar foto da entrega</button>
+      <div id="exFotoPrev"></div>
+      <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:500"><input type="checkbox" id="exSemFoto" style="width:auto"> Não foi possível tirar a foto</label>
+      <button class="btn pt-big pt-go" data-entregar="1" onclick="ptEntreguei('${t.id}',${p._i})">✅ Entreguei</button>`}`;
 }
 function ptExecRelogio(){
   const e=$("#exEsp"); const gps=$("#exGps"); if(gps) gps.textContent=PTA.rast&&PTA.rast.ok?"🟢 Rastreio ao vivo ligado":"📍 Ligando o rastreio…";
@@ -2085,11 +2091,69 @@ async function ptRetirei(id){
   const r=await sbc.rpc("servico_retirada",{p_id:id,p_nome:n}); if(r.error){ toast(r.error.message); return; }
   toast("Retirada registrada"); await ptTrabalhos();
 }
+/* ===== foto do comprovante de entrega ===== */
+let EXFOTO=null;
+async function fotoReduzir(file){ /* JPEG de até 1280 px: leve para enviar pelo 4G */
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error("img")); i.src=url; });
+    const k=Math.min(1,1280/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),"image/jpeg",0.75));
+  } finally { URL.revokeObjectURL(url); }
+}
+function exFotoPrev(){ const pv=document.getElementById("exFotoPrev"); if(!pv) return;
+  pv.innerHTML=EXFOTO?`<img src="${URL.createObjectURL(EXFOTO)}" alt="Foto da entrega" style="max-width:100%;max-height:180px;border-radius:10px;margin-top:6px">`:""; }
+function exFotoEscolhida(inp){ EXFOTO=(inp.files&&inp.files[0])||null; exFotoPrev(); }
 async function ptEntreguei(id,i){
   const n=val("exNome"), rg=val("exRg"); if(n.length<2){ toast("Digite o nome de quem recebeu"); return; } if(rg.replace(/\W/g,"").length<5){ toast("Digite o RG de quem recebeu"); return; }
-  const r=await sbc.rpc("servico_entrega",{p_id:id,p_ponto:i,p_nome:n,p_rg:rg}); if(r.error){ toast(r.error.message); return; }
+  const sem=!!(document.getElementById("exSemFoto")&&document.getElementById("exSemFoto").checked);
+  if(!EXFOTO&&!sem){ toast("Tire a foto da entrega (ou marque que não foi possível)"); return; }
+  const b=document.querySelector("[data-entregar]"); const volta=()=>{ if(b){ b.disabled=false; b.textContent="✅ Entreguei"; } };
+  if(b){ b.disabled=true; b.textContent="Enviando…"; }
+  let caminho=null;
+  if(EXFOTO&&!sem){
+    try{
+      let blob; try{ blob=await fotoReduzir(EXFOTO); }catch(e){ blob=EXFOTO; }
+      caminho=`${id}/${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
+      const up=await sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false});
+      if(up.error) throw up.error;
+    }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
+  }
+  const r=await sbc.rpc("servico_entrega",{p_id:id,p_ponto:i,p_nome:n,p_rg:rg,p_foto:caminho}); if(r.error){ volta(); toast(r.error.message); return; }
+  EXFOTO=null;
   toast(r.data==="concluido"?"🏁 Serviço concluído!":"Entrega registrada"); await ptTrabalhos();
 }
+/* foto de uma entrega (quem soltou, quem pegou e a equipe veem) */
+async function fotoVer(id,i){
+  const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[]),...(PTA.trab||[])].find(x=>x.id===id); const p=s&&s.paradas&&s.paradas[i-1]; if(!p||!p.foto){ toast("Sem foto nesta entrega"); return; }
+  const r=await sbc.storage.from("entregas").createSignedUrl(p.foto,600); if(r.error||!r.data){ toast("Não consegui abrir a foto"); return; }
+  window.open(r.data.signedUrl,"_blank","noopener");
+}
+async function compFotos(id){
+  const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[])].find(x=>x.id===id); const box=document.getElementById("compFotos"); if(!s||!box) return;
+  const L=(s.paradas||[]).map((p,i)=>({p,i})).filter(x=>x.p.foto); if(!L.length) return;
+  const r=await sbc.storage.from("entregas").createSignedUrls(L.map(x=>x.p.foto),900); if(r.error) return;
+  box.innerHTML=`<div class="small" style="font-weight:700;margin-top:6px">📷 Fotos das entregas</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">`+
+    (r.data||[]).map((u,k)=>u&&u.signedUrl?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(u.signedUrl)}" alt="Foto da entrega ${L[k].i+1}" style="width:100%;border-radius:8px"><figcaption class="small muted">Entrega ${L[k].i+1} · ${new Date(L[k].p.feito_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</figcaption></figure>`:"").join("")+`</div>`;
+}
+/* link de acompanhamento por cliente: cada um vê só a entrega dele */
+let LNK=[];
+async function ptLinksCliente(id){
+  const r=await sbc.rpc("servico_links_clientes",{p_id:id}); if(r.error){ toast(r.error.message); return; }
+  const d=r.data||{}, L=d.links||[]; if(!d.ver||!L.length){ toast("O link aparece quando o motoboy inicia o serviço"); return; }
+  const num=((PTA.meus||[]).concat(PTA.gest||[],CT.lista||[]).find(x=>x.id===id)||{}).numero||"";
+  LNK=L.map(x=>({u:RAST_BASE+"?v="+d.ver+"&e="+x.tok,e:x.e,ponto:x.ponto,feito:x.feito_em}));
+  openModal(`<div class="modal-h">📲 Link para o cliente · serviço #${esc(num)}</div><div class="modal-b" style="grid-template-columns:1fr">
+    <div class="small muted">Cada cliente recebe um link só da entrega dele: vê a previsão, o motoboy no mapa e a foto do comprovante. Os outros endereços não aparecem.</div>
+    ${LNK.map((x,k)=>`<div class="pt-trab" style="display:grid;gap:6px"><b>${LNK.length>1?"Entrega "+x.ponto:"Entrega"}${x.feito?" ✅":""}</b><div class="small muted">${esc(String(x.e||"").split(",").slice(0,3).join(","))}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm in" onclick="ptLinkWpp(${k})">💬 Enviar no WhatsApp</button><button class="btn sm sec" onclick="copiarTxt(LNK[${k}].u)">📋 Copiar link</button></div></div>`).join("")}</div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+}
+function ptLinkWpp(k){ const x=LNK[k]; if(!x) return;
+  const t="Olá! Acompanhe a sua entrega em tempo real (previsão, motoboy no mapa e foto da entrega): "+x.u;
+  window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener"); }
 /* rastreio ao vivo do serviço em andamento (mesmo canal da página de acompanhamento) */
 async function ptRastLigar(id){
   if(PTA.rast&&PTA.rast.id===id) return; ptRastDesligar();
@@ -2109,7 +2173,7 @@ function ptProgresso(s){
   const pts=[{...s.retirada,_l:"Retirada"},...s.paradas.map((p,i)=>({...p,_l:s.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
   const hr=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   return `<div class="ex-prog">${pts.map((p,i)=>`<div class="${p.feito_em?"ok":p.chegou_em?"on":""}"><span>${p.feito_em?"✓":p.chegou_em?"⏱":"○"}</span><div><b>${p._l}</b> · ${esc(String(p.e).split(",").slice(0,2).join(","))}
-      ${p.feito_em?`<div class="muted">${i===0?"Entregue por":"Recebido por"} <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${hr(p.feito_em)}${p.espera_min>0?` · espera ${p.espera_min} min`:""}</div>`:p.chegou_em?`<div class="muted">Motoboy chegou às ${hr(p.chegou_em)}</div>`:""}</div></div>`).join("")}</div>
+      ${p.feito_em?`<div class="muted">${i===0?"Entregue por":"Recebido por"} <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${hr(p.feito_em)}${p.espera_min>0?` · espera ${p.espera_min} min`:""}${p.foto&&s.id?` · <a href="#" class="no-print" onclick="fotoVer('${s.id}',${i});return false">📷 ver foto</a>`:i>0&&p.sem_foto?" · sem foto":""}</div>`:p.chegou_em?`<div class="muted">Motoboy chegou às ${hr(p.chegou_em)}</div>`:""}</div></div>`).join("")}</div>
     ${Number(s.espera_valor)>0?`<div class="small">Espera cobrada: <b>${s.espera_min} min = ${brl(s.espera_valor)}</b> · total ao motoboy <b>${brl(Number(s.valor)+Number(s.espera_valor))}</b></div>`:""}`;
 }
 async function ptComprovante(id){
@@ -2121,9 +2185,10 @@ async function ptComprovante(id){
   openModal(`<div class="modal-h">Comprovante — serviço #${s.numero}</div><div class="modal-b" style="grid-template-columns:1fr" id="compBox">
     ${nomeMk||mk?.marca_logo?`<div class="comp-marca">${mk.marca_logo?`<img src="${esc(mk.marca_logo)}" alt="">`:""}<div><b>${esc(nomeMk)}</b><div class="muted small">Comprovante de entrega nº ${s.numero}</div></div></div>`:""}
     <div class="small muted">Solto em ${new Date(s.criado_em).toLocaleString("pt-BR")} · ${fmtKm(s.km)} · ${esc(CAD_VEIC[s.veiculo]||"")}${s.concluido_em?" · concluído em "+new Date(s.concluido_em).toLocaleString("pt-BR"):""}</div>
-    ${ptProgresso(s)}<div class="ex-total"><span>Total ao ${s.veiculo==="moto"?"motoboy":"motorista"}</span><b>${brl(Number(s.valor)+Number(s.espera_valor||0))}</b></div>
+    ${ptProgresso(s)}<div id="compFotos"></div><div class="ex-total"><span>Total ao ${s.veiculo==="moto"?"motoboy":"motorista"}</span><b>${brl(Number(s.valor)+Number(s.espera_valor||0))}</b></div>
     <div class="muted small" style="text-align:center">Emitido via Soltou, Pegou · ${new Date().toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</div></div>
     <div class="modal-f"><button class="btn sec" onclick="ptImprimir('compBox','Comprovante ${s.numero}')">🖨 Imprimir / PDF</button><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+  compFotos(id);
 }
 function ptImprimir(id, titulo){
   const el=document.getElementById(id); if(!el) return;
@@ -2471,6 +2536,7 @@ async function ctAbrir(id){
       ${x.status!=="cancelado"?`<div data-prv="${x.id}" data-bloco="1">${PRV[x.id]?prvBloco(PRV[x.id]):""}</div>`:""}
       ${["em_andamento","concluido"].includes(x.status)?ptProgresso(x):""}
       ${x.status==="em_andamento"&&x.rastreio_ver?`<a class="btn sm in" style="justify-self:start" target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(x.rastreio_ver)}">📍 Acompanhar ao vivo</a>`:""}
+      ${["em_andamento","concluido"].includes(x.status)&&x.rastreio_ver?`<button class="btn sm sec" style="justify-self:start" onclick="ptLinksCliente('${x.id}')">📲 Link para o cliente</button>`:""}
       ${x.status==="concluido"?`<div class="pg-box"><b>💸 Pagamento</b><div class="small">${x.recebido_em?"✅ Baixa feita "+ptHa(x.recebido_em):x.nao_recebi_em?"⚠️ Motoboy/motorista informou que NÃO recebeu "+ptHa(x.nao_recebi_em)+(x.nao_recebi_obs?` — “${esc(x.nao_recebi_obs)}”`:""):x.pago_em?"⏳ Empresa informou pagamento "+ptHa(x.pago_em)+", sem baixa ainda":"💸 Empresa ainda não informou pagamento"}</div>
         <div class="row" style="gap:8px;flex-wrap:wrap">${x.pag_comprovante?`<button class="btn sm sec" onclick="pagVerComp('${esc(x.pag_comprovante)}')">🧾 Ver comprovante</button>`:""}${x.recebido_em?"":`<button class="btn sm" onclick="ctPagConfirmar('${x.id}',${x.numero})">✅ Confirmar pagamento (admin)</button>`}</div></div>`:""}
       <div><b>Interessados</b><div id="ctCands" class="small muted">Carregando…</div></div></div>
@@ -4883,7 +4949,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="3889e967be";
+<script>(function(){var V="7880cf3954";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
