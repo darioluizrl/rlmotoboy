@@ -534,6 +534,7 @@ body.so-portal #login{background:#f6f4f1}
   body.so-portal .pt-aba.on{background:transparent;color:var(--brand)}
   body.so-portal #loginBox{padding-bottom:84px}
 }
+.rel-abas{display:flex;gap:6px;margin:10px 0}.rel-abas button{flex:1;padding:10px 4px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;font-size:13px;cursor:pointer}.rel-abas button.on{background:#E8590C;border-color:#E8590C;color:#fff}.rel-per{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.rel-per button{padding:5px 11px;border:1px solid var(--line);border-radius:99px;background:#fff;font-size:12px;cursor:pointer}.rel-per button.on{background:#222;color:#fff;border-color:#222}.rel-tot{display:flex;justify-content:space-between;align-items:baseline;background:#faf7f2;border-radius:12px;padding:10px 12px;margin-bottom:8px}.rel-tot b{font-size:20px}.rel-it{border-top:1px solid var(--line);padding:9px 0;font-size:13px}.rel-it:first-child{border-top:0}
 .pt-ganhos{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid #ece9e4;border-radius:22px;padding:16px 18px}
 .pt-ganhos span{display:block;font-size:12px;font-weight:600;color:var(--muted)}.pt-ganhos b{display:block;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .pt-gn{text-align:right}.pt-gn b{font-size:18px;letter-spacing:-.01em}
@@ -2210,8 +2211,8 @@ function ptHa(t){ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000))
 function ptReceberTela(){
   const c=$("#ptConteudo");
   c.innerHTML=`<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
-    <div id="prGanhos"></div><div id="prTrab"></div><div id="prGps"></div><div id="prLista"></div></div>`;
-  ptTrabalhos();
+    <div id="prGanhos"></div><div id="prRel"></div><div id="prTrab"></div><div id="prGps"></div><div id="prLista"></div></div>`;
+  ptTrabalhos(); ptRelatorio();
   /* o dono pode liberar carro/utilitário/caminhão a qualquer hora: atualiza "Recebendo" sem precisar reabrir o app */
   (async()=>{ try{ const antes=ptQuerTxt(); await veicLib(true); const r=await sbc.from("perfis").select("quer_veiculos").eq("user_id",PT.uid).maybeSingle(); if(r.data) PT.p.quer_veiculos=r.data.quer_veiculos; if(ptQuerTxt()!==antes&&$("#prGps")){ ptDispTela(); if(PT.p.disponivel&&typeof ptBuscar==="function") ptBuscar(); } }catch(e){} })();
   if(!PT.p.disponivel){ ptDispTela(); return; }
@@ -2342,14 +2343,45 @@ function ptRecebi(id,tot){
   openModal(`<div class="modal-h">Recebi o pagamento</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">Confirma que recebeu <b>${brl(tot)}</b> na sua conta?</p><p class="muted small" style="margin:0">Depois de confirmar, não dá para desfazer.</p></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Voltar</button><button class="btn" onclick="ptRecebi2('${id}')">Sim, recebi</button></div>`);
 }
-async function ptRecebi2(id){ const r=await sbc.rpc("servico_recebi",{p_id:id}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Baixa feita. Obrigado!"); ptTrabalhos(); if(typeof ptBuscar==="function") ptBuscar(); }
+async function ptRecebi2(id){ const r=await sbc.rpc("servico_recebi",{p_id:id}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Baixa feita. Obrigado!"); ptTrabalhos(); ptRelatorio(); if(typeof ptBuscar==="function") ptBuscar(); }
 function ptNaoRecebi(id){
   openModal(`<div class="modal-h">Não recebi o pagamento</div><div class="modal-b" style="grid-template-columns:1fr">
     <p style="margin:0">A administração do Soltou, Pegou vai receber um alerta para verificar com a empresa. Enquanto isso você continua recebendo serviços normalmente.</p>
     <div><label>O que aconteceu? (opcional)</label><textarea id="nrObs" rows="3" maxlength="500" placeholder="Ex.: o comprovante não bate, o valor veio errado, ainda não caiu…"></textarea></div></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Voltar</button><button class="btn" style="background:var(--bad)" onclick="ptNaoRecebi2('${id}')">Avisar a administração</button></div>`);
 }
-async function ptNaoRecebi2(id){ const r=await sbc.rpc("servico_nao_recebi",{p_id:id,p_obs:val("nrObs")}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Aviso enviado para a administração"); ptTrabalhos(); if(typeof ptBuscar==="function") ptBuscar(); }
+async function ptNaoRecebi2(id){ const r=await sbc.rpc("servico_nao_recebi",{p_id:id,p_obs:val("nrObs")}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Aviso enviado para a administração"); ptTrabalhos(); ptRelatorio(); if(typeof ptBuscar==="function") ptBuscar(); }
+
+/* ---------- relatório de quem recebe: Feitos · Recebidos · A receber ---------- */
+async function ptRelatorio(recarregar){
+  const box=$("#prRel"); if(!box) return;
+  PTA.rel=PTA.rel||{aba:"feitos",per:30,dados:null};
+  if(recarregar!==false||!PTA.rel.dados){ const r=await sbc.rpc("meu_relatorio"); PTA.rel.dados=r.error?[]:(r.data||[]); }
+  ptRelDesenhar();
+}
+function ptRelAba(a){ PTA.rel.aba=a; ptRelDesenhar(); }
+function ptRelPer(d){ PTA.rel.per=d; ptRelDesenhar(); }
+function ptRelDesenhar(){
+  const box=$("#prRel"); if(!box||!PTA.rel) return; const R=PTA.rel, D=R.dados||[];
+  const corte=R.per>0?Date.now()-R.per*864e5:0, hoje=gsDia(new Date());
+  const noPer=d=>!d?false:(R.per===1?gsDia(new Date(d))===hoje:new Date(d).getTime()>=corte);
+  const feitos=D.filter(x=>noPer(x.data));
+  const receb=D.filter(x=>x.tipo==="servico"&&x.recebido_em&&noPer(x.recebido_em));
+  const falta=D.filter(x=>(x.tipo==="taxa")||(x.tipo==="servico"&&!x.recebido_em));
+  const L=R.aba==="feitos"?feitos:R.aba==="receb"?receb:falta, soma=a=>a.reduce((t,x)=>t+Number(x.valor||0),0);
+  const dt=d=>d?new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"}):"";
+  const sit=x=>x.tipo==="taxa"?'<span class="tag warn">🚫 Taxa de deslocamento · aguardando</span>':x.recebido_em?'<span class="tag ok">✅ Recebido '+dt(x.recebido_em)+'</span>':x.nao_recebi_em?'<span class="tag bad">⚠️ Marcado como não recebi</span>':x.pago_em?'<span class="tag warn">💸 Empresa informou pagamento · confira</span>':'<span class="tag">⏳ Aguardando pagamento</span>';
+  const item=x=>`<div class="rel-it"><div style="display:flex;justify-content:space-between;gap:8px"><b>${x.tipo==="taxa"?"Taxa · cancelado":"Serviço"} #${x.numero}</b><b>${brl(x.valor)}</b></div>
+    <div class="muted small">${dt(x.data)} · ${esc(x.quem||"")}${x.tipo==="servico"&&x.km?" · "+String(Number(x.km).toFixed(1)).replace(".",",")+" km":""}</div>
+    ${x.tipo==="servico"?`<div class="small">🏁 ${esc(x.de||"")}<br>📦 ${esc(x.para||"")}${x.paradas>1?" (+"+(x.paradas-1)+")":""}</div>`:""}
+    <div style="margin-top:4px">${R.aba==="feitos"||R.aba==="falta"?sit(x):""}</div></div>`;
+  const tit={feitos:"Serviços feitos",receb:"Já recebido",falta:"Falta receber"}[R.aba];
+  box.innerHTML=`<div class="pt-card"><b>📊 Relatório</b>
+    <div class="rel-abas"><button class="${R.aba==="feitos"?"on":""}" onclick="ptRelAba('feitos')">✅ Feitos</button><button class="${R.aba==="receb"?"on":""}" onclick="ptRelAba('receb')">💰 Recebidos</button><button class="${R.aba==="falta"?"on":""}" onclick="ptRelAba('falta')">⏳ A receber${falta.length?" ("+falta.length+")":""}</button></div>
+    ${R.aba==="falta"?"":`<div class="rel-per">${[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[400,"Tudo"]].map(([d,n])=>`<button class="${R.per===d?"on":""}" onclick="ptRelPer(${d})">${n}</button>`).join("")}</div>`}
+    <div class="rel-tot"><span>${tit}: <b>${L.length}</b></span><b>${brl(soma(L))}</b></div>
+    ${L.length?L.map(item).join(""):'<div class="muted small" style="padding:8px 0">Nada por aqui neste período.</div>'}</div>`;
+}
 /* "Ganhos de hoje": soma dos serviços que o motoboy concluiu hoje (mesmos dados de "Meus trabalhos") */
 function ptGanhos(){
   const g=$("#prGanhos"); if(!g) return; const hoje=gsDia(new Date());
@@ -5435,7 +5467,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="653ef78c61";
+<script>(function(){var V="43af8b0a6d";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
