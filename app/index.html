@@ -219,6 +219,8 @@ label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bot
 input,select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-l);border-color:var(--brand)}
 textarea{resize:vertical;min-height:60px}
+body.perfil-central .mov-novo{display:none!important}
+.leaflet-container{isolation:isolate} /* mapas nunca ficam por cima de janelas (modal) */
 .overlay{position:fixed;inset:0;background:rgba(15,17,22,.55);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;z-index:50;overflow:auto}
 .overlay.show{display:flex}
 .modal{background:#fff;border-radius:14px;width:100%;max-width:620px;transition:max-width .1s;box-shadow:0 20px 60px rgba(0,0,0,.25)}
@@ -580,8 +582,8 @@ body.so-portal #login{background:#f6f4f1}
     <div class="row" style="margin-bottom:14px">
       <div><h2>Painel do dia</h2><p class="sub" id="hojeTxt" style="margin:0"></p></div>
       <div class="spacer"></div>
-      <button class="btn in" onclick="openMov('entrada')">+ Entrada</button>
-      <button class="btn out" onclick="openMov('saida')">+ Saída</button>
+      <button class="btn mov-novo in" onclick="openMov('entrada')">+ Entrada</button>
+      <button class="btn mov-novo out" onclick="openMov('saida')">+ Saída</button>
     </div>
     <div class="cards" id="kpis"></div>
     <div class="panel" id="pnMapaBox" style="display:none"><div class="panel-h">🗺 Mapa ao vivo <span class="muted small" id="pnMapaInfo" style="font-weight:500"></span><span class="spacer"></span><button class="btn sm sec" onclick="show('operacional')">Abrir mapa completo</button></div><div id="pnMapa" style="height:300px"></div></div>
@@ -657,8 +659,8 @@ body.so-portal #login{background:#f6f4f1}
       <div><h2>Entradas e saídas</h2><p class="sub" style="margin:0">Coletas recebidas e entregas despachadas</p></div>
       <div class="spacer"></div>
       <button class="btn sec" onclick="copyCSV()">Copiar planilha (CSV)</button>
-      <button class="btn in" onclick="openMov('entrada')">+ Entrada</button>
-      <button class="btn out" onclick="openMov('saida')">+ Saída</button>
+      <button class="btn mov-novo in" onclick="openMov('entrada')">+ Entrada</button>
+      <button class="btn mov-novo out" onclick="openMov('saida')">+ Saída</button>
     </div>
     <div class="filters">
       <div><label>De</label><input type="date" id="fDe"></div>
@@ -3391,6 +3393,7 @@ const val = id => ($("#"+id)?.value ?? "").trim();
 function segPick(group, v){ document.querySelectorAll(`[data-seg="${group}"] button`).forEach(b=>b.classList.toggle("on",b.dataset.val===v)); $("#"+group).value=v; }
 
 function openMov(tipo, id){
+  if(window.RL_CENTRAL && !id) return; /* no sistema central o admin não lança entrada/saída: quem solta serviço é o cliente pelo app */
   const m = id ? S.movs.find(x=>x.id===id) : null;
   const t = m ? m.tipo : tipo;
   openModal(`<form id="fm"><div class="modal-h">${m?"Editar lançamento":"Novo lançamento"}</div>
@@ -5431,7 +5434,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="f7de3ec9ed";
+<script>(function(){var V="d3f3c497ef";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
