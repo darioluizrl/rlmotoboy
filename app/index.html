@@ -2203,6 +2203,8 @@ function ptReceberTela(){
   c.innerHTML=`<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
     <div id="prGanhos"></div><div id="prTrab"></div><div id="prGps"></div><div id="prLista"></div></div>`;
   ptTrabalhos();
+  /* o dono pode liberar carro/utilitário/caminhão a qualquer hora: atualiza "Recebendo" sem precisar reabrir o app */
+  (async()=>{ try{ const antes=ptQuerTxt(); await veicLib(true); const r=await sbc.from("perfis").select("quer_veiculos").eq("user_id",PT.uid).maybeSingle(); if(r.data) PT.p.quer_veiculos=r.data.quer_veiculos; if(ptQuerTxt()!==antes&&$("#prGps")){ ptDispTela(); if(PT.p.disponivel&&typeof ptBuscar==="function") ptBuscar(); } }catch(e){} })();
   if(!PT.p.disponivel){ ptDispTela(); return; }
   if(PTA.watch!==null){ ptGpsTxt(); ptDesenharLista(); } else ptGpsLigar();
 }
@@ -5388,7 +5390,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="fd26f8499f";
+<script>(function(){var V="f750b3ab47";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

@@ -2200,6 +2200,8 @@ function ptReceberTela(){
   c.innerHTML=`<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
     <div id="prGanhos"></div><div id="prTrab"></div><div id="prGps"></div><div id="prLista"></div></div>`;
   ptTrabalhos();
+  /* o dono pode liberar carro/utilitário/caminhão a qualquer hora: atualiza "Recebendo" sem precisar reabrir o app */
+  (async()=>{ try{ const antes=ptQuerTxt(); await veicLib(true); const r=await sbc.from("perfis").select("quer_veiculos").eq("user_id",PT.uid).maybeSingle(); if(r.data) PT.p.quer_veiculos=r.data.quer_veiculos; if(ptQuerTxt()!==antes&&$("#prGps")){ ptDispTela(); if(PT.p.disponivel&&typeof ptBuscar==="function") ptBuscar(); } }catch(e){} })();
   if(!PT.p.disponivel){ ptDispTela(); return; }
   if(PTA.watch!==null){ ptGpsTxt(); ptDesenharLista(); } else ptGpsLigar();
 }
