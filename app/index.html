@@ -343,6 +343,9 @@ textarea{resize:vertical;min-height:60px}
 .pt-quero{background:#0f9d58;border-color:#0f9d58;padding:10px 16px}
 .pt-trab{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.pt-trab.ok b{color:#0f9d58}
 .pt-cand{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pt-quem{display:flex;gap:10px;align-items:center;background:#FFF4EC;border:1px solid #F6D2B8;border-radius:12px;padding:9px 12px}
+.pt-quem-i{font-size:22px}.pt-quem-l{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9A3412}.pt-quem-n{font-size:19px;font-weight:800;line-height:1.15;color:#16181d}
+.pt-cand-n{font-size:19px;font-weight:800;line-height:1.2}
 .pt-cand-av{width:40px;height:40px;border-radius:50%;background:var(--brand-l);color:var(--brand);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
 .chat-info{font-size:12px;color:var(--muted);padding:0 20px 6px}
 .chat-msgs{height:min(55vh,420px);overflow-y:auto;background:#f6f7f9;margin:0 16px;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -2077,7 +2080,7 @@ async function ptCandidatos(id, numero){
   if(caminhos.length){ try{ const u=await sbc.storage.from("documentos").createSignedUrls(caminhos,600); (u.data||[]).forEach((x,i)=>{ if(x&&x.signedUrl) fotos[caminhos[i]]=x.signedUrl; }); }catch(e){} }
   box.innerHTML=`<p class="muted small" style="margin:0">Escolha quem vai fazer o serviço. Todos têm cadastro verificado pelo Soltou, Pegou.</p>`+L.map(c=>`<div class="pt-cand">
       ${c.foto&&fotos[c.foto]?`<img class="pt-cand-av" src="${esc(fotos[c.foto])}" alt="Foto de ${esc(c.nome)}" style="object-fit:cover;padding:0">`:`<div class="pt-cand-av">${esc((c.nome||"?").trim()[0]||"?")}</div>`}
-      <div style="flex:1"><b>${esc(c.nome)}</b> <span class="tag s-Concluída">✓ Verificado</span>
+      <div style="flex:1"><div class="pt-cand-n">${esc(c.nome)}</div> <span class="tag s-Concluída">✓ Verificado</span>
         <div class="small">${esc(CAD_VEIC[c.veiculo]||"")}${c.modelo?" · "+esc(c.modelo):""} · placa ${esc(c.placa||"")}</div>
         <div class="muted small">📍 a ${String(c.distancia_km??"?").replace(".",",")} km da retirada · ${c.servicos_feitos} serviço(s) feito(s) no Soltou, Pegou · interessado ${ptHa(c.criado_em)}</div></div>
       <button class="btn in" onclick="ptEscolher('${id}','${c.prestador_id}',${JSON.stringify(esc(c.nome)).replace(/"/g,"&quot;")})">Escolher</button></div>`).join("");
@@ -2473,7 +2476,7 @@ function ptServDetalhe(id){
         ${s.paradas.map((p,i)=>`<div style="display:flex;gap:10px"><span class="ps-sq" style="margin-top:6px"></span><div><div class="muted small" style="font-weight:700">ENTREGA${s.paradas.length>1?" "+(i+1):""}</div>${esc(p.e)}</div></div>`).join("")}
       </div>
       <div style="font-size:14px">
-        ${s.quem_envia?lin("Quem envia","🏪 "+esc(s.quem_envia)):""}
+        ${s.quem_envia?`<div class="pt-quem" style="margin:8px 0"><span class="pt-quem-i">🏪</span><div><div class="pt-quem-l">Quem enviou</div><div class="pt-quem-n">${esc(s.quem_envia)}</div></div></div>`:""}
         ${lin("Distância até a retirada",String(s.distancia_km).replace(".",",")+" km de você")}
         ${lin("Percurso",fmtKm(s.km)+(s.minutos?" · ~"+s.minutos+" min":""))}
         ${s.agendado_para?lin("Retirada agendada",new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})):lin("Você chega na retirada","~"+che+" min ("+hhmm(Date.now()+che*60000)+")")+lin("Entrega prevista","~"+hhmm(Date.now()+(che+5+dur)*60000))}
@@ -2504,7 +2507,7 @@ function ptDesenharLista(){
       <div class="ps-l1"><span class="ps-val">${brl(s.valor)}</span>${fpTag(s)}<span class="ps-dist">${String(s.distancia_km).replace(".",",")} km de você</span>${s.eu_candidato?"":`<button class="ps-x" aria-label="Não quero este serviço" title="Não quero" onclick="ptNaoQuero('${s.id}')">✕</button>`}</div>
       ${s.valor_inicial&&s.aumentado_em?`<div class="pt-aum" style="font-size:12px;margin-top:-4px">⬆ valor aumentado · era ${brl(s.valor_inicial)}</div>`:""}${Number(s.extra_frete)>0?`<div style="margin-top:-4px"><span class="pt-extra">+ ${brl(s.extra_frete)} de extra</span> <span class="muted small">tabela ${brl(Number(s.valor)-Number(s.extra_frete))}</span></div>`:""}
       <div class="ps-rota"><div><span class="ps-dot"></span><span>${ret(s.retirada.e)}</span></div>${s.paradas.map(p=>`<div><span class="ps-sq"></span><span>${ret(p.e)}</span></div>`).join("")}</div>
-      ${s.quem_envia?`<div style="font-size:13px;font-weight:600">🏪 ${esc(s.quem_envia)}</div>`:""}
+      ${s.quem_envia?`<div class="pt-quem"><span class="pt-quem-i">🏪</span><div><div class="pt-quem-l">Quem enviou</div><div class="pt-quem-n">${esc(s.quem_envia)}</div></div></div>`:""}
       <div class="ps-meta">${fmtKm(s.km)}${s.minutos?" · ~"+s.minutos+" min":""} · ${esc(CAD_VEIC[s.veiculo]||"")} · ${prev}<br>${s.candidatos} de ${s.max_candidatos||3} interessados · solto ${ptHa(s.criado_em)}</div>
       ${s.obs?`<div class="small" style="background:#f7f7f9;border-radius:10px;padding:7px 10px">💬 ${esc(s.obs)}</div>`:""}
       ${s.eu_candidato?`<div class="pt-cand-ok">✓ Você está na lista · aguardando quem enviou escolher</div>`:""}
@@ -2820,7 +2823,7 @@ async function ctAbrir(id){
   const r=await sbc.rpc("servico_candidatos",{p_id:id}); const b=$("#ctCands"); if(!b) return;
   const fotos={}; const cam=(r.data||[]).map(c=>c.foto).filter(Boolean);
   if(cam.length){ try{ const u=await sbc.storage.from("documentos").createSignedUrls(cam,600); (u.data||[]).forEach((x,i)=>{ if(x&&x.signedUrl) fotos[cam[i]]=x.signedUrl; }); }catch(e){} }
-  b.innerHTML=r.error?esc(r.error.message):(r.data||[]).length?(r.data).map(c=>`${c.foto&&fotos[c.foto]?`<img src="${esc(fotos[c.foto])}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px">`:""}${c.status==="escolhida"?"✅":"🙋"} <b>${esc(c.nome)}</b> · ${esc(CAD_VEIC[c.veiculo]||"")} ${esc(c.placa||"")} · a ${String(c.distancia_km??"?").replace(".",",")} km`).join("<br>"):"Ninguém se candidatou.";
+  b.innerHTML=r.error?esc(r.error.message):(r.data||[]).length?(r.data).map(c=>`${c.foto&&fotos[c.foto]?`<img src="${esc(fotos[c.foto])}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px">`:""}${c.status==="escolhida"?"✅":"🙋"} <b style="font-size:17px;font-weight:800">${esc(c.nome)}</b> · ${esc(CAD_VEIC[c.veiculo]||"")} ${esc(c.placa||"")} · a ${String(c.distancia_km??"?").replace(".",",")} km`).join("<br>"):"Ninguém se candidatou.";
 }
 
 /* ================= CONFIGURAÇÃO (só a RL / perfil "dono") ================= */
@@ -5299,7 +5302,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="14ac3d382a";
+<script>(function(){var V="9715b20e1c";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
