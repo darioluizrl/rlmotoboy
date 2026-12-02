@@ -1,3 +1,4 @@
 1ª versão MegaEntregas — 2026-11-21
 Marca nova: Soltou, Pegou — 2026-11-27 (nome e ícone)
 Disponível em segundo plano (aviso fixo, localização e avisos de serviço) — 2026-11-29
+Aviso sonoro insistente de serviço novo e rota/trilha no mapa de quem envia — 2026-12-02

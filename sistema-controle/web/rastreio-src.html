@@ -139,14 +139,34 @@ async function acompanhar(){
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
   await atualizar(); setInterval(atualizar,10000);
   canal(V,p=>{ if(p.fim){ atualizar(); return; } if(p.lat==null) return;
-    VIVO.t=Date.now();
+    VIVO.t=Date.now(); try{ trilhaLive(p.lat,p.lon); }catch(e){}
     if(!mk) mk=L.marker([p.lat,p.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(map).bindPopup("Motoboy"); else deslizar(mk,p.lat,p.lon);
     if(seguir) map.panTo([p.lat,p.lon],{animate:true});
     vivoTxt(); });
   setInterval(vivoTxt,1000);
   map.on("dragstart",()=>{ seguir=false; });
 }
-let VIVO={t:0}, seguir=false, ULT=null;
+let VIVO={t:0}, seguir=false, ULT=null, TRL=[], cam2=null, camT=null, rotaC={};
+/* rota do serviço pelas ruas (só para mostrar), caminho já percorrido e linha do motoboy até o próximo ponto */
+async function rotaLinha(pts){
+  try{ const u="https://router.project-osrm.org/route/v1/driving/"+pts.map(p=>p[1]+","+p[0]).join(";")+"?overview=full&geometries=geojson";
+    const j=await (await fetch(u)).json(); const g=j.routes&&j.routes[0]&&j.routes[0].geometry; if(g&&g.coordinates&&g.coordinates.length) return g.coordinates.map(c=>[c[1],c[0]]); }catch(e){}
+  return null;
+}
+function desenharTrilha(){ if(!camT) camT=L.layerGroup().addTo(map); camT.clearLayers(); if(TRL.length>1) L.polyline(TRL,{color:"#e8590c",weight:4,opacity:.9}).addTo(camT); }
+function trilhaLive(la,lo){ const u=TRL[TRL.length-1]; if(u){ const dx=(la-u[0])*111000, dy=(lo-u[1])*102000; if(Math.hypot(dx,dy)<20) return; } TRL.push([la,lo]); desenharTrilha(); }
+async function desenharRota(r){
+  const P=[r.origem,...(r.destinos||[])].filter(p=>p&&p.la!=null); if(P.length<2) return;
+  const ch=P.map(p=>p.la+","+p.lo).join(";"); if(rotaC[ch]===undefined) rotaC[ch]=(await rotaLinha(P.map(p=>[p.la,p.lo])))||false;
+  if(!cam2) cam2=L.layerGroup().addTo(map); cam2.clearLayers();
+  const plan=rotaC[ch]; L.polyline(plan||P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:plan?null:"8 8"}).addTo(cam2);
+  if(r.lat!=null&&r.status==="em_rota"){
+    let prox=r.origem; if(PREV&&PREV.retirada&&PREV.retirada.real){ const E=PREV.entregas||[], i=E.findIndex(e=>!e.real); prox=i>=0?(r.destinos||[])[i]:null; }
+    if(prox&&prox.la!=null){ const k=Math.round(r.lat*1000)+","+Math.round(r.lon*1000)+">"+prox.la+","+prox.lo;
+      if(rotaC[k]===undefined) rotaC[k]=(await rotaLinha([[r.lat,r.lon],[prox.la,prox.lo]]))||false;
+      L.polyline(rotaC[k]||[[r.lat,r.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(cam2); }
+  }
+}
 function vivoTxt(){
   const b=$("#stBox"); if(!b||!ULT||ULT.status==="finalizado"||ULT.status==="aguardando") return;
   if(VIVO.t && Date.now()-VIVO.t<30000){ const seg=Math.round((Date.now()-VIVO.t)/1000);
@@ -162,7 +182,7 @@ async function atualizar(){
   $("#stBox").innerHTML = r.status==="finalizado" ? `<div class="st fim">✓ Corrida finalizada${r.finalizado_em?" às "+hora(r.finalizado_em):""}</div>`
     : r.status==="aguardando" ? `<div class="st ag">Aguardando o motoboy liberar o rastreio<small>Esta página atualiza sozinha.</small></div>`
     : `<div class="st ${antigo?"ag":"on"}">${antigo?"Sem sinal do motoboy há "+Math.round(seg/60)+" min":"● Motoboy a caminho"}<small>Última posição às ${hora(r.atualizado_em)}${seg!=null&&!antigo?" (há "+seg+" s)":""}</small></div>`;
-  $("#info").innerHTML=`<b>${esc(r.titulo||"Corrida")}</b>${r.agendado?`<div class="sm" style="margin-top:4px">📅 ${esc(r.agendado)}</div>`:""}<div id="prev"></div><div style="margin-top:8px">${lista(r)}</div>`;
+  $("#info").innerHTML=`<b>${esc(r.titulo||"Corrida")}</b>${r.agendado?`<div class="sm" style="margin-top:4px">📅 ${esc(r.agendado)}</div>`:""}<div id="prev"></div><div style="margin-top:8px">${lista(r)}</div><div class="sm muted" style="margin-top:8px">🔵 rota do serviço · 🟠 caminho que o motoboy já percorreu · pontilhado: do motoboy até o próximo ponto</div>`;
   previsao();
   const b=[];
   if(!fixos){ fixos=true;
@@ -176,6 +196,7 @@ async function atualizar(){
     b.push([r.lat,r.lon]);
   }
   if(b.length && !atualizar._fit){ atualizar._fit=1; map.fitBounds(b,{padding:[30,30],maxZoom:16}); }
+  try{ TRL=(r.trilha||[]).map(x=>[x[0],x[1]]); desenharTrilha(); desenharRota(r).catch(()=>{}); }catch(e){}
   if(r.status==="finalizado") soltarCanal(V); else vivoTxt();
 }
 

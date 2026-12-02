@@ -510,6 +510,7 @@ body.so-portal #login{background:#f6f4f1}
 .pt-ganhos{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid #ece9e4;border-radius:22px;padding:16px 18px}
 .pt-ganhos span{display:block;font-size:12px;font-weight:600;color:var(--muted)}.pt-ganhos b{display:block;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .pt-gn{text-align:right}.pt-gn b{font-size:18px;letter-spacing:-.01em}
+.mp-mapa{height:290px;border-radius:16px;overflow:hidden;border:1px solid #ece9e4}.mp-top{background:#f6f7f9;border-radius:12px;padding:9px 12px;font-size:13.5px;margin-bottom:8px}
 /* C — soltar serviço: cartões limpos, veículo grande, botão principal */
 .pt-env{gap:16px}.pt-card{border-radius:22px;border-color:#ece9e4;padding:20px;gap:10px}
 .pt-in,.pt-card input,.pt-card select,.pt-card textarea{background:#f6f7f9;border:1px solid transparent;border-radius:14px}
@@ -1866,6 +1867,58 @@ async function pagVerComp(caminho){
   if(r.error||!r.data){ toast("Não foi possível abrir o comprovante"); return; }
   window.open(r.data.signedUrl,"_blank","noopener");
 }
+/* ---------- mapa do serviço para quem enviou: rota, deslocamento do motoboy e o que falta ---------- */
+const MP={map:null,id:null,t:null,rota:{},fit:false};
+async function rotaLinha(pts){   /* desenha o caminho pelas ruas (só para mostrar; preço e km seguem a tabela oficial) */
+  try{ const u="https://router.project-osrm.org/route/v1/driving/"+pts.map(p=>p[1]+","+p[0]).join(";")+"?overview=full&geometries=geojson";
+    const j=await (await fetch(u)).json(); const g=j.routes&&j.routes[0]&&j.routes[0].geometry; if(g&&g.coordinates&&g.coordinates.length) return g.coordinates.map(c=>[c[1],c[0]]); }catch(e){}
+  return null;
+}
+function mpKm(a,b,c,d){ const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function mpPin(cor,txt,extra){ return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<div class="mm-pin" style="border-color:${cor};font-size:${extra||15}px;font-weight:800">${txt}</div>`}); }
+async function mpCarregar(id){
+  const box=$("#mpBox"); if(!box) return; clearTimeout(MP.t); MP.id=id; MP.fit=false;
+  box.innerHTML=`<div class="mp-top" id="mpTop">Carregando o mapa…</div><div id="mpMapa" class="mp-mapa"></div>`;
+  try{ await mmLeaflet(); }catch(e){ box.innerHTML=""; return; }
+  if(!$("#mpMapa")) return;
+  if(MP.map){ try{ MP.map.remove(); }catch(e){} }
+  MP.map=L.map("mpMapa",{zoomControl:true,attributionControl:false}).setView([-23.55,-46.63],12);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(MP.map); MP.cam=L.layerGroup().addTo(MP.map);
+  setTimeout(()=>MP.map&&MP.map.invalidateSize(),250);
+  mpAtualizar();
+}
+async function mpAtualizar(){
+  clearTimeout(MP.t); const el=$("#mpMapa"); if(!el||!MP.map||!MP.id) return;
+  const r=await sbc.rpc("servico_mapa",{p_id:MP.id});
+  if(!$("#mpMapa")) return;
+  if(r.error||!r.data||!r.data.retirada){ const b=$("#mpBox"); if(b) b.innerHTML=""; return; }
+  const d=r.data, P=[d.retirada,...(d.paradas||[])].filter(p=>p.la!=null); if(P.length<2){ return; }
+  const chave=MP.id+"|"+P.map(p=>p.la+","+p.lo).join(";");
+  if(MP.rota[chave]===undefined) MP.rota[chave]=(await rotaLinha(P.map(p=>[p.la,p.lo])))||false;
+  if(!$("#mpMapa")) return;
+  MP.cam.clearLayers(); const fit=[];
+  const plan=MP.rota[chave]; L.polyline(plan||P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:plan?null:"8 8"}).addTo(MP.cam);
+  P.forEach((p,i)=>{ const ok=!!p.feito_em; L.marker([p.la,p.lo],{icon:i===0?mpPin(ok?"#9ca3af":"#16181d",ok?"✓":"🏁"):mpPin(ok?"#9ca3af":"#0f9d58",ok?"✓":String(i),14)}).addTo(MP.cam).bindTooltip(esc((i===0?"Retirada: ":"Entrega "+(P.length>2?i+": ":": "))+(p.e||""))); fit.push([p.la,p.lo]); });
+  const tr=(d.trilha||[]).map(x=>[x[0],x[1]]); if(tr.length>1){ L.polyline(tr,{color:"#e8590c",weight:4,opacity:.9}).addTo(MP.cam); tr.forEach(x=>fit.push(x)); }
+  const prox=!d.retirada.feito_em?d.retirada:(d.paradas||[]).find(p=>!p.feito_em);
+  let top="";
+  if(d.status==="concluido"){ top="✅ Serviço concluído · o trajeto laranja é o caminho que o motoboy percorreu"; }
+  else if(d.moto){
+    const m=d.moto, seg=Math.max(0,Math.round((new Date(d.agora)-new Date(m.em))/1000));
+    L.marker([m.lat,m.lon],{icon:mpPin("#e8590c","🏍"),zIndexOffset:1000}).addTo(MP.cam).bindTooltip("Motoboy"); fit.push([m.lat,m.lon]);
+    if(prox&&prox.la!=null){
+      const ck=Math.round(m.lat*1000)+","+Math.round(m.lon*1000)+">"+prox.la+","+prox.lo;
+      if(MP.rota[ck]===undefined) MP.rota[ck]=(await rotaLinha([[m.lat,m.lon],[prox.la,prox.lo]]))||false;
+      if(!$("#mpMapa")) return;
+      L.polyline(MP.rota[ck]||[[m.lat,m.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(MP.cam);
+      const km=mpKm(m.lat,m.lon,prox.la,prox.lo), min=Math.max(1,Math.round(km*1.35/28*60)), alvo=prox===d.retirada?"retirada":"entrega"+((d.paradas||[]).length>1?" "+((d.paradas||[]).indexOf(prox)+1):"");
+      top=`${d.status==="aceito"?"🏍 Motoboy escolhido":"🏍 Em rota"} · a <b>${km<1?Math.round(km*1000)+" m":km.toFixed(1).replace(".",",")+" km"}</b> da ${alvo} (~${min} min)${seg>120?` · <span style="color:#b45309">sem sinal há ${Math.round(seg/60)} min</span>`:""}`;
+    } else top="🏍 Motoboy em rota";
+  } else top=d.status==="aceito"?"🏍 Motoboy escolhido · aguardando o sinal de localização dele (ele precisa estar com o app aberto ou Disponível)":"Sem sinal do motoboy no momento";
+  const t=$("#mpTop"); if(t) t.innerHTML=top;
+  if(!MP.fit&&fit.length){ MP.fit=true; MP.map.fitBounds(fit,{padding:[30,30],maxZoom:16}); }
+  if(d.status!=="concluido") MP.t=setTimeout(mpAtualizar,10000);
+}
 function ptMeuAbrir(id){
   const s=(PTA.meus||[]).find(x=>x.id===id); if(!s) return; const n=(PTA.nc||{})[id]||0;
   const passos=[5,10,20,50];
@@ -1876,6 +1929,7 @@ function ptMeuAbrir(id){
       ${s.valor_inicial?`<span class="muted small">começou em ${brl(s.valor_inicial)} · aumentado ${s.aumentos}x</span>`:""}<div class="spacer"></div>
       <span class="tag ${(PT_ST[s.status]||["",""])[1]}">${(PT_ST[s.status]||[s.status])[0]}</span></div>
     ${s.obs?`<div class="small">💬 ${esc(s.obs)}</div>`:""}
+    ${["aceito","em_andamento","concluido"].includes(s.status)?`<div id="mpBox"></div>`:""}
     ${s.status!=="cancelado"?`<div data-prv="${s.id}" data-bloco="1">${PRV[s.id]?prvBloco(PRV[s.id]):""}</div>`:""}
     ${s.status==="concluido"?`<div id="pgBox"><p class="muted small">Carregando pagamento…</p></div>`:""}
     ${s.status==="aberto"?`<div class="muted small">${ptFase(s)} · 🙋 ${n?n+" interessado"+(n>1?"s":""):"nenhum interessado ainda"}</div>
@@ -1889,6 +1943,7 @@ function ptMeuAbrir(id){
       ${["aceito","em_andamento","concluido"].includes(s.status)?`<button class="btn" onclick="closeModal();ptChat('${s.id}','Serviço #${s.numero}')">💬 Conversar</button>`:""}
       <button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
   if(s.status==="concluido") ptPagCarregar(s.id);
+  if(["aceito","em_andamento","concluido"].includes(s.status)) mpCarregar(s.id);
   if(s.status!=="cancelado") prvCarregar([s.id]);
 }
 function ptUpSet(v){ const i=$("#upVal"); if(i){ i.value=Number(v).toFixed(2).replace(".",","); i.focus(); } }
@@ -2046,7 +2101,17 @@ async function ptBuscar(){
   if(!PTA.pos) return; PTA.ultBusca=Date.now();
   const r=await sbc.rpc("servicos_proximos",{p_lat:PTA.pos.lat,p_lon:PTA.pos.lon});
   if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return; }
+  const oc=ptOcultos(), nv=(r.data||[]).filter(x=>!x.eu_candidato&&!oc[x.id]&&!(PTA.vistos&&PTA.vistos.has(x.id)));
+  if(PTA.vistos&&nv.length) ptSom();
+  PTA.vistos=new Set([...(PTA.vistos||[]),...(r.data||[]).map(x=>x.id)]);
   PTA.lista=r.data||[]; ptGpsTxt(); ptDesenharLista(); ptTrabalhos();
+}
+/* aviso sonoro (e vibração) quando aparece serviço novo ou quando o motoboy é escolhido, com o app aberto */
+function ptSom(){
+  try{ const C=window.AudioContext||window.webkitAudioContext; if(!C) return; const a=PTA.ac||(PTA.ac=new C()); if(a.state==="suspended") a.resume();
+    [[880,0],[1175,.24],[880,.48],[1175,.72]].forEach(([f,t])=>{ const o=a.createOscillator(), g=a.createGain(); o.type="sine"; o.frequency.value=f; o.connect(g); g.connect(a.destination);
+      const i=a.currentTime+t; g.gain.setValueAtTime(0,i); g.gain.linearRampToValueAtTime(.5,i+.02); g.gain.linearRampToValueAtTime(0,i+.2); o.start(i); o.stop(i+.22); });
+    if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]); }catch(e){}
 }
 function ptTrabPag(t){
   const tot=Number(t.valor)+Number(t.espera_valor||0), h=(Date.now()-new Date(t.concluido_em))/3600e3;
@@ -2088,6 +2153,7 @@ async function ptTrabalhos(){
   const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; }
   const L=(r.data||[]).filter(t=>t.minha==="escolhida"&&(["aceito","em_andamento"].includes(t.status)||t.status==="concluido"&&(!t.recebido_em||Date.now()-new Date(t.concluido_em)<24*3600e3)) || t.minha==="recusada"&&Date.now()-new Date(t.criado_em)<6*3600e3);
   PTA.trab=r.data||[]; ptGanhos();
+  { const eid=PTA.trab.filter(t=>t.minha==="escolhida"&&t.status==="aceito").map(t=>t.id); if(PTA.escV&&eid.some(i=>!PTA.escV.has(i))) ptSom(); PTA.escV=new Set(eid); }
   const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&t.status==="em_andamento");
   if(andamento) ptRastLigar(andamento.id); else ptRastDesligar();
   if(PTA.execId && $("#exBox")) ptExecDesenhar();
@@ -2601,6 +2667,7 @@ async function ctAbrir(id){
     <div class="modal-b" style="grid-template-columns:1fr"><div class="small">🏁 ${esc(x.retirada.e)}${x.paradas.map(p=>`<br>📦 ${esc(p.e)}`).join("")}</div>
       <div class="small muted">${fmtKm(x.km)} · ${esc(CAD_VEIC[x.veiculo]||"")} · ${brl(x.valor)} · ${x.agendado_para?"📅 "+new Date(x.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"⚡ Agora"} · solto ${ptHa(x.criado_em)}</div>
       <div class="small">Quem enviou: <b>${esc(x.quem_enviou||"—")}</b> · Quem pegou: <b>${esc(x.quem_pegou||"—")}</b></div>
+      ${["aceito","em_andamento","concluido"].includes(x.status)?`<div id="mpBox"></div>`:""}
       ${x.status!=="cancelado"?`<div data-prv="${x.id}" data-bloco="1">${PRV[x.id]?prvBloco(PRV[x.id]):""}</div>`:""}
       ${["em_andamento","concluido"].includes(x.status)?ptProgresso(x):""}
       ${x.status==="em_andamento"&&x.rastreio_ver?`<a class="btn sm in" style="justify-self:start" target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(x.rastreio_ver)}">📍 Acompanhar ao vivo</a>`:""}
@@ -2609,6 +2676,7 @@ async function ctAbrir(id){
         <div class="row" style="gap:8px;flex-wrap:wrap">${x.pag_comprovante?`<button class="btn sm sec" onclick="pagVerComp('${esc(x.pag_comprovante)}')">🧾 Ver comprovante</button>`:""}${x.recebido_em?"":`<button class="btn sm" onclick="ctPagConfirmar('${x.id}',${x.numero})">✅ Confirmar pagamento (admin)</button>`}</div></div>`:""}
       <div><b>Interessados</b><div id="ctCands" class="small muted">Carregando…</div></div></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button>${x.quem_pegou?`<button class="btn" onclick="ptChat('${x.id}','Serviço #${x.numero} — conversa')">💬 Ver conversa</button>`:""}</div>`);
+  if(["aceito","em_andamento","concluido"].includes(x.status)) mpCarregar(x.id);
   if(x.status!=="cancelado") prvCarregar([x.id]);
   const r=await sbc.rpc("servico_candidatos",{p_id:id}); const b=$("#ctCands"); if(!b) return;
   const fotos={}; const cam=(r.data||[]).map(c=>c.foto).filter(Boolean);
@@ -5038,7 +5106,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="b596161b95";
+<script>(function(){var V="56fcf9eef5";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

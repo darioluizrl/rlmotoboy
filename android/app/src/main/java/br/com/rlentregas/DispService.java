@@ -45,7 +45,8 @@ public class DispService extends Service implements LocationListener {
 
     static final String PREFS = "sp_disp";
     static final String CANAL_FIXO = "sp_disponivel";
-    static final String CANAL_SERV = "sp_servicos";
+    static final String CANAL_SERV = "sp_servicos2";      // canal novo: o som só muda em canal novo
+    static final String CANAL_SERV_VELHO = "sp_servicos";
     static final int ID_FIXO = 1;
     static final long INTERVALO_MS = 30_000;      // procura serviços a cada 30 s
     static volatile boolean appNaFrente = false;   // a tela do app já mostra a lista; não precisa avisar
@@ -197,7 +198,7 @@ public class DispService extends Service implements LocationListener {
         String titulo = novos == 1 ? "🛵 Novo serviço perto de você" : "🛵 " + novos + " novos serviços perto de você";
         String txt = brl.format(primeiro.optDouble("valor", 0)) + " · " + fmtKm(primeiro.optDouble("km", 0)) + " de rota · a "
                 + fmtKm(primeiro.optDouble("dist", 0)) + " de você" + (primeiro.isNull("agendado") ? "" : " · agendado");
-        avisar(100 + (int) (System.currentTimeMillis() % 1000), titulo, txt);
+        avisar(100 + (int) (System.currentTimeMillis() % 1000), titulo, txt, true);
     }
 
     private void tratarMeus(JSONArray l) {
@@ -230,7 +231,10 @@ public class DispService extends Service implements LocationListener {
         if (nm != null) nm.notify(ID_FIXO, avisoFixo(t, txt));
     }
 
-    private void avisar(int id, String t, String txt) {
+    private void avisar(int id, String t, String txt) { avisar(id, t, txt, false); }
+
+    /** insistente: o som repete até a pessoa abrir ou dispensar o aviso (serviço novo perto); some sozinho em 45 s. */
+    private void avisar(int id, String t, String txt, boolean insistente) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CANAL_SERV) : new Notification.Builder(this);
@@ -238,7 +242,10 @@ public class DispService extends Service implements LocationListener {
          .setStyle(new Notification.BigTextStyle().bigText(txt))
          .setAutoCancel(true).setContentIntent(abrirApp());
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
-        nm.notify(id, b.build());
+        else if (insistente) b.setTimeoutAfter(45_000);
+        Notification n = b.build();
+        if (insistente) n.flags |= Notification.FLAG_INSISTENT;
+        nm.notify(id, n);
     }
 
     private void criarCanais() {
@@ -251,8 +258,14 @@ public class DispService extends Service implements LocationListener {
         NotificationChannel serv = new NotificationChannel(CANAL_SERV, "Novos serviços", NotificationManager.IMPORTANCE_HIGH);
         serv.setDescription("Avisa quando aparece serviço perto de você ou quando você é escolhido");
         serv.enableVibration(true);
-        serv.setVibrationPattern(new long[]{0, 400, 200, 400});
+        serv.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 600});
+        serv.enableLights(true);
+        serv.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        serv.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION),
+            new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         nm.createNotificationChannel(serv);
+        nm.deleteNotificationChannel(CANAL_SERV_VELHO);
     }
 
     private void pararTudo() {
