@@ -355,6 +355,12 @@ textarea{resize:vertical;min-height:60px}
 .chat-n{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}.chat-h{font-size:10.5px;color:var(--muted);text-align:right;margin-top:2px}
 .chat-form{display:flex;gap:8px;padding:10px 16px 0}.chat-form textarea{flex:1;resize:none;font-size:14px;padding:10px}
 .ac-tab tr.clic:hover{background:#f9fafb}
+.ex-abas{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg,#fff);z-index:2;padding-bottom:4px}.ex-abas button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;font-size:14px;cursor:pointer}.ex-abas button.on{background:#0f9d58;border-color:#0f9d58;color:#fff}
+.ex-info{display:flex;flex-direction:column;gap:10px}.ex-if-top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.ex-if-top span{font-size:13px;color:var(--muted,#667)}
+.ex-if-val{background:#e8f6ec;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column}.ex-if-val span{font-size:13px;color:#137a3a}.ex-if-val b{font-size:26px;color:#0b6b32}.ex-if-val small{color:#137a3a}
+.ex-if-box{border:1px solid var(--line);border-radius:12px;padding:4px 12px}.ex-if{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.ex-if:last-child{border-bottom:0}.ex-if span{color:var(--muted,#667)}.ex-if b{text-align:right;font-weight:600}
+.ex-if-h{font-weight:800;font-size:14px;margin-top:6px}.ex-if-obs{background:#fff8e1;border:1px solid #ffe08a;border-radius:12px;padding:10px 12px;font-size:14px}.ex-if-obs.vazio{background:#f4f5f7;border-color:var(--line);color:var(--muted,#667)}
+.ex-if-end{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .ex-pts{display:flex;flex-direction:column;gap:8px}.ex-pt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .ex-pt.on{border:2px solid #0f9d58;background:#f6fbf8}.ex-pt.ok{opacity:.75}.ex-pt label{margin-top:8px}
 .ex-ic{width:28px;height:28px;border-radius:50%;background:#f3f4f6;display:grid;place-items:center;font-weight:800;flex:none}.ex-pt.ok .ex-ic{background:#0f9d58;color:#fff}
@@ -2368,6 +2374,7 @@ async function ptTrabalhos(){
         ${t.quem_enviou?`<div class="small" style="font-weight:600">🏪 ${esc(t.quem_enviou)}</div>`:""}
         <div class="small">🏁 ${esc(t.retirada.e)}<br>📦 ${esc(ult.e||"")}${t.paradas.length>1?` <span class="muted">(+${t.paradas.length-1} entrega${t.paradas.length>2?"s":""})</span>`:""}</div><div class="prv-1" data-prv="${t.id}">${PRV[t.id]?prvLinha(PRV[t.id]):""}</div><div class="muted small">Quem enviou: <b>${esc(t.quem_enviou||"")}</b> · ${t.agendado_para?"📅 "+new Date(t.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"⚡ Agora"}</div></div>
         <div style="display:flex;flex-direction:column;gap:6px">${t.status==="aceito"?`<button class="btn pt-quero" onclick="ptIniciar('${t.id}')">▶ Iniciar serviço</button>`:`<button class="btn pt-quero" onclick="ptExec('${t.id}')">🚦 Continuar serviço</button>`}
+        <button class="btn sec" onclick="ptInfo('${t.id}')">ℹ️ Informações</button>
         <button class="btn sec" onclick="ptChat('${t.id}','Serviço #${t.numero}')">💬 Conversar</button>
         ${t.status==="aceito"?`<button class="btn sec" style="color:var(--bad)" onclick="ptDesistirAceito('${t.id}',${t.numero})">Desistir</button>`:`<div class="muted small" style="max-width:120px">Para cancelar, fale com quem enviou pelo chat.</div>`}</div></div>`
       : `<div class="pt-trab"><div style="flex:1"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"";
@@ -2378,8 +2385,8 @@ async function ptIniciar(id){
   toast("Serviço iniciado. O rastreio ao vivo está ligado."); await ptTrabalhos(); ptExec(id);
 }
 const PT_ESP=()=>({g:Number((PTA.esp||{}).minutos_gratis??15), v:Number((PTA.esp||{}).valor_minuto??0.5)});
-function ptExec(id){
-  PTA.execId=id;
+function ptExec(id,aba){
+  PTA.execId=id; PTA.exAba=aba||"serv";
   openModal(`<div class="modal-h" id="exTit">Serviço</div><div class="modal-b" style="grid-template-columns:1fr" id="exBox"></div>
     <div class="modal-f"><span class="muted small" id="exGps" style="margin-right:auto"></span><button class="btn sec" onclick="ptExecFechar()">Fechar</button></div>`);
   $("#modal").style.maxWidth="560px"; ptExecDesenhar();
@@ -2389,17 +2396,51 @@ function ptExecFechar(){ clearInterval(PTA.exT); PTA.execId=null; closeModal(); 
 function ptExecDesenhar(){
   const t=(PTA.trab||[]).find(x=>x.id===PTA.execId), box=$("#exBox"); if(!t||!box) return;
   $("#exTit").textContent=`Serviço #${t.numero} · ${brl(t.valor)}`;
-  if(t.status==="concluido"){ box.innerHTML=`<div class="pt-ok">🏁<b>Serviço concluído!</b><span>Repasse: <b>${brl(Number(t.valor)+Number(t.espera_valor||0))}</b>${t.espera_valor>0?`<br>frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})`:""}</span></div>`; return; }
+  const aba=PTA.exAba||"serv", abas=`<div class="ex-abas"><button class="${aba==="serv"?"on":""}" onclick="ptExecAba('serv')">🚦 Serviço</button><button class="${aba==="info"?"on":""}" onclick="ptExecAba('info')">ℹ️ Informações</button></div>`;
+  if(aba==="info"){ box.innerHTML=abas+ptExecInfo(t); return; }
+  if(t.status==="concluido"){ box.innerHTML=abas+`<div class="pt-ok">🏁<b>Serviço concluído!</b><span>Repasse: <b>${brl(Number(t.valor)+Number(t.espera_valor||0))}</b>${t.espera_valor>0?`<br>frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})`:""}</span></div>`; return; }
   const pts=[{...t.retirada,_i:0,_tipo:"Retirada"},...t.paradas.map((p,i)=>({...p,_i:i+1,_tipo:t.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
   const atual=pts.find(p=>!p.feito_em);
   if(!ptExecDesenhar._t||Date.now()-ptExecDesenhar._t>60000){ ptExecDesenhar._t=Date.now(); prvCarregar([t.id]); }
-  box.innerHTML=`<div data-prv="${t.id}" data-bloco="1">${PRV[t.id]?prvBloco(PRV[t.id]):""}</div><div class="ex-pts">${pts.map(p=>{ const feito=!!p.feito_em, ag=p===atual;
+  box.innerHTML=abas+`<div data-prv="${t.id}" data-bloco="1">${PRV[t.id]?prvBloco(PRV[t.id]):""}</div><div class="ex-pts">${pts.map(p=>{ const feito=!!p.feito_em, ag=p===atual;
       return `<div class="ex-pt ${feito?"ok":ag?"on":""}"><div class="ex-ic">${feito?"✓":p._i===0?"🏁":"📦"}</div><div style="flex:1"><b>${p._tipo}</b><div class="small">${esc(p.e)}</div>
         ${feito?`<div class="small muted">${p._i===0?"Entregue por":"Recebido por"}: <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${new Date(p.feito_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}${p.espera_min>0?` · espera cobrada ${p.espera_min} min`:""}</div>`:""}
         ${ag?ptExecAcoes(t,p):""}</div>
         <a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=two-wheeler">Ir ↗</a></div>`; }).join("")}</div>
     <div class="ex-total"><span>Repasse até agora</span><b id="exTot">${brl(Number(t.valor)+Number(t.espera_valor||0))}</b></div>`;
   ptExecRelogio(); exFotoPrev();
+}
+function ptExecAba(a){ PTA.exAba=a; ptExecDesenhar(); }
+function ptInfo(id){ ptExec(id,"info"); }
+/* aba Informações: tudo que o motoboy precisa saber do serviço, em um lugar só */
+function ptExecInfo(t){
+  const dh=x=>x?new Date(x).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+  const st={aceito:"✅ Aceito — ainda não iniciado",em_andamento:"🚦 Em andamento",concluido:"🏁 Concluído"}[t.status]||t.status;
+  const din=t.forma_pag==="dinheiro", {g,v}=PT_ESP(), n=t.paradas.length;
+  const pts=[{...t.retirada,_i:0,_tipo:"🏁 Retirada"},...t.paradas.map((p,i)=>({...p,_i:i+1,_tipo:"📦 "+(n>1?"Entrega "+(i+1):"Entrega")}))];
+  const lin=(a,b)=>`<div class="ex-if"><span>${a}</span><b>${b}</b></div>`;
+  return `<div class="ex-info">
+    <div class="ex-if-top"><b>Serviço #${t.numero}</b><span>${st}</span></div>
+    <div class="ex-if-val"><span>Você recebe</span><b>${brl(Number(t.valor)+Number(t.espera_valor||0))}</b>${Number(t.espera_valor)>0?`<small>frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})</small>`:""}</div>
+    <div class="ex-if-box">
+      ${lin("Pagamento",din?"💵 Em dinheiro, direto de quem enviou":"PIX — quem enviou paga ao terminar o serviço")}
+      ${t.quem_enviou?lin("🏪 Quem enviou",esc(t.quem_enviou)):""}
+      ${lin("Veículo",(VEIC_ICO[t.veiculo]||"")+" "+esc(CAD_VEIC[t.veiculo]||t.veiculo||""))}
+      ${t.km?lin("Distância",fmtKm(t.km)):""}
+      ${t.minutos?lin("Tempo estimado","cerca de "+t.minutos+" min"):""}
+      ${lin("Entregas",String(n))}
+      ${t.agendado_para?lin("📅 Agendado para",dh(t.agendado_para)):""}
+      ${lin("Soltado em",dh(t.criado_em))}
+      ${t.iniciado_em?lin("Iniciado em",dh(t.iniciado_em)):""}
+      ${t.concluido_em?lin("Concluído em",dh(t.concluido_em)):""}
+    </div>
+    <div class="ex-if-h">Observações de quem enviou</div>
+    <div class="ex-if-obs ${t.obs?"":"vazio"}">${t.obs?esc(t.obs).replace(/\n/g,"<br>"):"Nenhuma observação."}</div>
+    <div class="ex-if-h">Endereços</div>
+    ${pts.map(p=>`<div class="ex-if-end"><div style="flex:1"><b>${p._tipo}${p.feito_em?" ✓":""}</b><div class="small">${esc(p.e)}</div></div>${p.la?`<a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=${t.veiculo==="moto"?"two-wheeler":"driving"}">Ir ↗</a>`:""}</div>`).join("")}
+    <div class="ex-if-h">Regras</div>
+    <div class="small muted" style="line-height:1.5">⏱ Espera: grátis até ${g} min; depois ${brl(v)} por minuto, somado ao seu repasse.<br>📍 A empresa acompanha você pelo mapa durante o serviço.<br>💬 Dúvidas? Use <b>Conversar</b> com quem enviou.</div>
+  </div>`;
 }
 function ptExecAcoes(t,p){
   if(!p.chegou_em) return `<button class="btn pt-big pt-go" onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`;
@@ -5391,7 +5432,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="5143b5bca4";
+<script>(function(){var V="3b54541f37";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
