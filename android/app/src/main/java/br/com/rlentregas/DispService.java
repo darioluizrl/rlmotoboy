@@ -45,7 +45,9 @@ import java.util.Set;
 public class DispService extends Service implements LocationListener {
 
     static final String PREFS = "sp_disp";
-    static final String CANAL_FIXO = "sp_disponivel";
+    static final String CANAL_FIXO = "sp_disponivel2";   // canal novo, silencioso (o antigo podia aparecer na tela)
+    static final String CANAL_FIXO_VELHO = "sp_disponivel";
+    private String ultimoFixo = "";
     static final String CANAL_SERV = "sp_servicos4";      // canal novo: o som só muda em canal novo
     static final String CANAL_MSG = "sp_mensagens1";
     static final String CANAL_SERV_VELHO3 = "sp_servicos3";
@@ -260,10 +262,13 @@ public class DispService extends Service implements LocationListener {
     private Notification avisoFixo(String t, String txt) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CANAL_FIXO) : new Notification.Builder(this);
         return b.setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle(t).setContentText(txt)
-                .setOngoing(true).setContentIntent(abrirApp()).build();
+                .setOngoing(true).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_LOW).setShowWhen(false)
+                .setContentIntent(abrirApp()).build();
     }
 
     private void atualizarFixo(String t, String txt) {
+        if ((t + "|" + txt).equals(ultimoFixo)) return;   // só mexe na notificação quando o texto muda
+        ultimoFixo = t + "|" + txt;
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) nm.notify(ID_FIXO, avisoFixo(t, txt));
     }
@@ -291,6 +296,7 @@ public class DispService extends Service implements LocationListener {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
         NotificationChannel fixo = new NotificationChannel(CANAL_FIXO, "Disponível", NotificationManager.IMPORTANCE_LOW);
+        fixo.setSound(null, null); fixo.enableVibration(false); fixo.setShowBadge(false);
         fixo.setDescription("Aviso fixo enquanto você está disponível para receber serviços");
         nm.createNotificationChannel(fixo);
         NotificationChannel serv = new NotificationChannel(CANAL_SERV, "Novos serviços", NotificationManager.IMPORTANCE_HIGH);
@@ -312,6 +318,7 @@ public class DispService extends Service implements LocationListener {
             new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         nm.createNotificationChannel(msg);
+        nm.deleteNotificationChannel(CANAL_FIXO_VELHO);
         nm.deleteNotificationChannel(CANAL_SERV_VELHO3);
         nm.deleteNotificationChannel(CANAL_SERV_VELHO);
         nm.deleteNotificationChannel(CANAL_SERV_VELHO2);
