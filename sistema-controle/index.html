@@ -530,7 +530,14 @@ body.so-portal #login{background:#f6f4f1}
   body.so-portal .pt-aba.on{background:transparent;color:var(--brand)}
   body.so-portal #loginBox{padding-bottom:84px}
 }
-.rel-abas{display:flex;gap:6px;margin:10px 0}.rel-abas button{flex:1;padding:10px 4px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;font-size:13px;cursor:pointer}.rel-abas button.on{background:#E8590C;border-color:#E8590C;color:#fff}.rel-per{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.rel-per button{padding:5px 11px;border:1px solid var(--line);border-radius:99px;background:#fff;font-size:12px;cursor:pointer}.rel-per button.on{background:#222;color:#fff;border-color:#222}.rel-tot{display:flex;justify-content:space-between;align-items:baseline;background:#faf7f2;border-radius:12px;padding:10px 12px;margin-bottom:8px}.rel-tot b{font-size:20px}.rel-it{border-top:1px solid var(--line);padding:9px 0;font-size:13px}.rel-it:first-child{border-top:0}
+.rel-btn{display:flex;align-items:center;justify-content:space-between;width:100%;background:#fff;border:1px solid #ece9e4;border-radius:16px;padding:12px 16px;font-weight:700;font-size:14px;cursor:pointer;color:#1d1d1f}.rel-btn span{font-weight:600;font-size:12px;color:#8a8f98}.rel-btn em{font-style:normal;background:#fff2d6;color:#9a6200;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:800;margin-left:6px}
+.rel-dk{background:#16181d;color:#f3f3f3;border-radius:24px;padding:16px}.rel-hd{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:16px;margin-bottom:12px}.rel-hd button{background:#23262d;border:0;color:#cfd3da;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.rel-seg{display:flex;background:#23262d;border-radius:14px;padding:4px;margin-bottom:12px}.rel-seg button{flex:1;padding:9px 2px;border:0;border-radius:11px;background:transparent;color:#9aa0aa;font-weight:700;font-size:13px;cursor:pointer}.rel-seg button.on{background:#E8590C;color:#fff}
+.rel-dk .rel-per{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.rel-dk .rel-per button{padding:5px 11px;border:1px solid #343841;border-radius:99px;background:transparent;color:#9aa0aa;font-size:12px;cursor:pointer}.rel-dk .rel-per button.on{background:#f3f3f3;color:#16181d;border-color:#f3f3f3}
+.rel-sub{font-size:12px;color:#9aa0aa}.rel-big{font-size:32px;font-weight:800;letter-spacing:-1px;color:#fff;margin:2px 0 8px}
+.rel-bar{height:8px;border-radius:9px;background:#2b2f37;overflow:hidden;display:flex;margin:4px 0 8px}.rel-bar i{display:block;height:100%}.rel-lg{display:flex;justify-content:space-between;font-size:12px;color:#9aa0aa;margin-bottom:12px}
+.rel-it{background:#1f2228;border-radius:16px;padding:12px;margin-bottom:8px}.rel-it .rr{display:flex;justify-content:space-between;gap:8px}.rel-it .rr b{font-size:14px}.rel-it .rm{color:#9aa0aa;font-size:12px;margin-top:2px}
+.rel-pl{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 9px;margin-top:6px}.rel-pl.ok{background:#12351f;color:#5fe39a}.rel-pl.wa{background:#3d2f0b;color:#ffc857}.rel-pl.pe{background:#2b2f37;color:#cfd3da}.rel-pl.tx{background:#3d1612;color:#ff8d80}.rel-pl.bd{background:#3d1612;color:#ff8d80}
 .pt-ganhos{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid #ece9e4;border-radius:22px;padding:16px 18px}
 .pt-ganhos span{display:block;font-size:12px;font-weight:600;color:var(--muted)}.pt-ganhos b{display:block;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .pt-gn{text-align:right}.pt-gn b{font-size:18px;letter-spacing:-.01em}
@@ -2357,26 +2364,31 @@ async function ptRelatorio(recarregar){
 }
 function ptRelAba(a){ PTA.rel.aba=a; ptRelDesenhar(); }
 function ptRelPer(d){ PTA.rel.per=d; ptRelDesenhar(); }
+function ptRelAbrir(v){ PTA.rel.aberto=v; ptRelDesenhar(); }
 function ptRelDesenhar(){
   const box=$("#prRel"); if(!box||!PTA.rel) return; const R=PTA.rel, D=R.dados||[];
   const corte=R.per>0?Date.now()-R.per*864e5:0, hoje=gsDia(new Date());
   const noPer=d=>!d?false:(R.per===1?gsDia(new Date(d))===hoje:new Date(d).getTime()>=corte);
+  const soma=a=>a.reduce((t,x)=>t+Number(x.valor||0),0);
+  const falta=D.filter(x=>(x.tipo==="taxa")||(x.tipo==="servico"&&!x.recebido_em));
+  if(!R.aberto){ box.innerHTML=`<button class="rel-btn" onclick="ptRelAbrir(true)"><div>📊 Relatório${falta.length?`<em>${brl(soma(falta))} a receber</em>`:""}</div><span>abrir ▾</span></button>`; return; }
   const feitos=D.filter(x=>noPer(x.data));
   const receb=D.filter(x=>x.tipo==="servico"&&x.recebido_em&&noPer(x.recebido_em));
-  const falta=D.filter(x=>(x.tipo==="taxa")||(x.tipo==="servico"&&!x.recebido_em));
-  const L=R.aba==="feitos"?feitos:R.aba==="receb"?receb:falta, soma=a=>a.reduce((t,x)=>t+Number(x.valor||0),0);
+  const L=R.aba==="feitos"?feitos:R.aba==="receb"?receb:falta;
   const dt=d=>d?new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"}):"";
-  const sit=x=>x.tipo==="taxa"?'<span class="tag warn">🚫 Taxa de deslocamento · aguardando</span>':x.recebido_em?'<span class="tag ok">✅ Recebido '+dt(x.recebido_em)+'</span>':x.nao_recebi_em?'<span class="tag bad">⚠️ Marcado como não recebi</span>':x.pago_em?'<span class="tag warn">💸 Empresa informou pagamento · confira</span>':'<span class="tag">⏳ Aguardando pagamento</span>';
-  const item=x=>`<div class="rel-it"><div style="display:flex;justify-content:space-between;gap:8px"><b>${x.tipo==="taxa"?"Taxa · cancelado":"Serviço"} #${x.numero}</b><b>${brl(x.valor)}</b></div>
-    <div class="muted small">${dt(x.data)} · ${esc(x.quem||"")}${x.tipo==="servico"&&x.km?" · "+String(Number(x.km).toFixed(1)).replace(".",",")+" km":""}</div>
-    ${x.tipo==="servico"?`<div class="small">🏁 ${esc(x.de||"")}<br>📦 ${esc(x.para||"")}${x.paradas>1?" (+"+(x.paradas-1)+")":""}</div>`:""}
-    <div style="margin-top:4px">${R.aba==="feitos"||R.aba==="falta"?sit(x):""}</div></div>`;
-  const tit={feitos:"Serviços feitos",receb:"Já recebido",falta:"Falta receber"}[R.aba];
-  box.innerHTML=`<div class="pt-card"><b>📊 Relatório</b>
-    <div class="rel-abas"><button class="${R.aba==="feitos"?"on":""}" onclick="ptRelAba('feitos')">✅ Feitos</button><button class="${R.aba==="receb"?"on":""}" onclick="ptRelAba('receb')">💰 Recebidos</button><button class="${R.aba==="falta"?"on":""}" onclick="ptRelAba('falta')">⏳ A receber${falta.length?" ("+falta.length+")":""}</button></div>
+  const sit=x=>x.tipo==="taxa"?'<span class="rel-pl tx">🚫 Taxa de deslocamento · aguardando</span>':x.recebido_em?'<span class="rel-pl ok">✅ Recebido '+dt(x.recebido_em)+'</span>':x.nao_recebi_em?'<span class="rel-pl bd">⚠️ Marcado como não recebi</span>':x.pago_em?'<span class="rel-pl wa">💸 Empresa informou pagamento · confira</span>':'<span class="rel-pl pe">⏳ Aguardando pagamento</span>';
+  const item=x=>`<div class="rel-it"><div class="rr"><b>${x.tipo==="taxa"?"Taxa · cancelado":"Serviço"} #${x.numero}</b><b>${brl(x.valor)}</b></div>
+    <div class="rm">${dt(x.data)} · ${esc(x.quem||"")}${x.tipo==="servico"&&x.km?" · "+String(Number(x.km).toFixed(1)).replace(".",",")+" km":""}</div>
+    ${x.tipo==="servico"?`<div class="rm">🏁 ${esc(x.de||"")}<br>📦 ${esc(x.para||"")}${x.paradas>1?" (+"+(x.paradas-1)+")":""}</div>`:""}
+    ${R.aba==="receb"?"":sit(x)}</div>`;
+  const tit={feitos:"Total de serviços feitos",receb:"Total já recebido",falta:"Total que falta receber"}[R.aba];
+  const rf=soma(feitos.filter(x=>x.tipo==="servico"&&x.recebido_em)), af=soma(feitos)-rf, pr=soma(feitos)>0?Math.round(rf/soma(feitos)*100):0;
+  box.innerHTML=`<div class="rel-dk"><div class="rel-hd"><span>📊 Relatório</span><button onclick="ptRelAbrir(false)">fechar ▴</button></div>
+    <div class="rel-seg"><button class="${R.aba==="feitos"?"on":""}" onclick="ptRelAba('feitos')">Feitos</button><button class="${R.aba==="receb"?"on":""}" onclick="ptRelAba('receb')">Recebidos</button><button class="${R.aba==="falta"?"on":""}" onclick="ptRelAba('falta')">A receber${falta.length?" · "+falta.length:""}</button></div>
     ${R.aba==="falta"?"":`<div class="rel-per">${[[1,"Hoje"],[7,"7 dias"],[30,"30 dias"],[400,"Tudo"]].map(([d,n])=>`<button class="${R.per===d?"on":""}" onclick="ptRelPer(${d})">${n}</button>`).join("")}</div>`}
-    <div class="rel-tot"><span>${tit}: <b>${L.length}</b></span><b>${brl(soma(L))}</b></div>
-    ${L.length?L.map(item).join(""):'<div class="muted small" style="padding:8px 0">Nada por aqui neste período.</div>'}</div>`;
+    <div class="rel-sub">${tit} · ${L.length} ${L.length===1?"item":"itens"}</div><div class="rel-big">${brl(soma(L))}</div>
+    ${R.aba==="feitos"&&soma(feitos)>0?`<div class="rel-bar"><i style="width:${pr}%;background:#2fd17a"></i><i style="width:${100-pr}%;background:#ffb020"></i></div><div class="rel-lg"><span>🟢 Recebido ${brl(rf)}</span><span>🟠 A receber ${brl(af)}</span></div>`:""}
+    ${L.length?L.map(item).join(""):'<div class="rel-sub" style="padding:8px 0">Nada por aqui neste período.</div>'}</div>`;
 }
 /* "Ganhos de hoje": soma dos serviços que o motoboy concluiu hoje (mesmos dados de "Meus trabalhos") */
 function ptGanhos(){
