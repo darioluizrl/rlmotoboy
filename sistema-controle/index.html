@@ -503,6 +503,9 @@ body.so-portal #login{background:#f6f4f1}
   body.so-portal .pt-aba.on{background:transparent;color:var(--brand)}
   body.so-portal #loginBox{padding-bottom:84px}
 }
+.pt-ganhos{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid #ece9e4;border-radius:22px;padding:16px 18px}
+.pt-ganhos span{display:block;font-size:12px;font-weight:600;color:var(--muted)}.pt-ganhos b{display:block;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.pt-gn{text-align:right}.pt-gn b{font-size:18px;letter-spacing:-.01em}
 /* C — soltar serviço: cartões limpos, veículo grande, botão principal */
 .pt-env{gap:16px}.pt-card{border-radius:22px;border-color:#ece9e4;padding:20px;gap:10px}
 .pt-in,.pt-card input,.pt-card select,.pt-card textarea{background:#f6f7f9;border:1px solid transparent;border-radius:14px}
@@ -551,6 +554,7 @@ body.so-portal #login{background:#f6f4f1}
       <button class="btn out" onclick="openMov('saida')">+ Saída</button>
     </div>
     <div class="cards" id="kpis"></div>
+    <div class="panel" id="pnMapaBox" style="display:none"><div class="panel-h">🗺 Mapa ao vivo <span class="muted small" id="pnMapaInfo" style="font-weight:500"></span><span class="spacer"></span><button class="btn sm sec" onclick="show('operacional')">Abrir mapa completo</button></div><div id="pnMapa" style="height:300px"></div></div>
     <div class="grid2">
       <div class="panel">
         <div class="panel-h">Em andamento <span class="muted small" id="andCount"></span></div>
@@ -1956,7 +1960,7 @@ function ptHa(t){ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000))
 function ptReceberTela(){
   const c=$("#ptConteudo");
   c.innerHTML=`<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
-    <div id="prTrab"></div><div id="prGps"></div><div id="prLista"></div></div>`;
+    <div id="prGanhos"></div><div id="prTrab"></div><div id="prGps"></div><div id="prLista"></div></div>`;
   ptTrabalhos();
   if(!PT.p.disponivel){ ptDispTela(); return; }
   if(PTA.watch!==null){ ptGpsTxt(); ptDesenharLista(); } else ptGpsLigar();
@@ -2068,11 +2072,18 @@ function ptNaoRecebi(id){
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Voltar</button><button class="btn" style="background:var(--bad)" onclick="ptNaoRecebi2('${id}')">Avisar a administração</button></div>`);
 }
 async function ptNaoRecebi2(id){ const r=await sbc.rpc("servico_nao_recebi",{p_id:id,p_obs:val("nrObs")}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Aviso enviado para a administração"); ptTrabalhos(); if(typeof ptBuscar==="function") ptBuscar(); }
+/* "Ganhos de hoje": soma dos serviços que o motoboy concluiu hoje (mesmos dados de "Meus trabalhos") */
+function ptGanhos(){
+  const g=$("#prGanhos"); if(!g) return; const hoje=gsDia(new Date());
+  const L=(PTA.trab||[]).filter(t=>t.minha==="escolhida"&&t.status==="concluido"&&t.concluido_em&&gsDia(new Date(t.concluido_em))===hoje);
+  const v=t=>Number(t.valor||0)+Number(t.espera_valor||0), tot=L.reduce((a,t)=>a+v(t),0), rec=L.filter(t=>!t.recebido_em).reduce((a,t)=>a+v(t),0);
+  g.innerHTML=`<div class="pt-ganhos"><div style="flex:1"><span>Ganhos de hoje</span><b>${brl(tot)}</b></div><div class="pt-gn"><b>${L.length}</b><span>${L.length===1?"entrega":"entregas"}</span></div>${rec>0?`<div class="pt-gn"><b>${brl(rec)}</b><span>a receber</span></div>`:""}</div>`;
+}
 async function ptTrabalhos(){
   const box=$("#prTrab"); if(!box) return;
   const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; }
   const L=(r.data||[]).filter(t=>t.minha==="escolhida"&&(["aceito","em_andamento"].includes(t.status)||t.status==="concluido"&&(!t.recebido_em||Date.now()-new Date(t.concluido_em)<24*3600e3)) || t.minha==="recusada"&&Date.now()-new Date(t.criado_em)<6*3600e3);
-  PTA.trab=r.data||[];
+  PTA.trab=r.data||[]; ptGanhos();
   const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&t.status==="em_andamento");
   if(andamento) ptRastLigar(andamento.id); else ptRastDesligar();
   if(PTA.execId && $("#exBox")) ptExecDesenhar();
@@ -2854,8 +2865,29 @@ function pickEnt(id, st){
     const ent=await resolveEnt("pkEnt"); if(!ent||!ent.id){ $("#pkOk").disabled=false; return; } closeModal(); await setStatus(id, st, ent); });
 }
 
+/* ---------- Painel do dia: mapa ao vivo compacto (mesmos dados do mapa do Operacional) ---------- */
+const PM={map:null,mk:null,t:null,busy:0};
+const PM_COR={livre:"#0f9d58",escolhido:"#2563eb",em_servico:"#e8590c"};
+async function pnMapa(){
+  const pn=$("#pnMapaBox"); if(!pn) return;
+  if(!window.RL_CENTRAL||!SB||!["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; }
+  pn.style.display=""; if(PM.busy) return; PM.busy=1; clearTimeout(PM.t);
+  try{
+    await mmLeaflet();
+    if(window.L&&!PM.map){ PM.map=L.map("pnMapa",{zoomControl:false,attributionControl:false}).setView([-23.55,-46.63],11);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(PM.map); PM.mk=L.layerGroup().addTo(PM.map); }
+    setTimeout(()=>PM.map&&PM.map.invalidateSize(),200);
+    const r=await sbc.rpc("adm_motoboys"); if(r.error) throw r.error;
+    const T=(r.data||[]).filter(m=>m.lat!=null&&m.lon!=null), pts=[]; PM.mk.clearLayers();
+    T.forEach(m=>{ L.circleMarker([m.lat,m.lon],{radius:9,color:"#fff",weight:3,fillColor:PM_COR[m.situacao]||"#9ca3af",fillOpacity:1}).bindTooltip(esc(m.nome||"")).addTo(PM.mk); pts.push([m.lat,m.lon]); });
+    if(pts.length) PM.map.fitBounds(pts,{padding:[30,30],maxZoom:14});
+    const li=T.filter(m=>m.situacao==="livre").length, sv=T.filter(m=>m.situacao==="em_servico").length;
+    $("#pnMapaInfo").innerHTML=`· <span style="color:#0f9d58">● ${li} livre${li===1?"":"s"}</span> <span style="color:#e8590c">● ${sv} em serviço</span>`;
+  }catch(e){ const i=$("#pnMapaInfo"); if(i) i.textContent="· sem conexão com o mapa"; }
+  finally{ PM.busy=0; PM.t=setTimeout(()=>{ if($("#v-painel").classList.contains("on")&&document.visibilityState!=="hidden") pnMapa(); },15000); }
+}
 function renderPainel(){
-  const d=new Date();
+  const d=new Date(); try{ pnMapa(); }catch(e){}
   $("#hojeTxt").textContent = d.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const hoje = S.movs.filter(m=>m.data===today() && m.status!=="Cancelada");
   const ent = hoje.filter(m=>m.tipo==="entrada").length, sai = hoje.filter(m=>m.tipo==="saida").length;
