@@ -719,9 +719,14 @@ body.so-portal #login{background:#f6f4f1}
             <div><span class="l">🏍️ Acima disso</span><span>R$</span><input type="number" step="0.01" id="stKm"><span class="muted small">por km rodado (conta o km total, nunca menos que a 2ª faixa)</span></div>
             <div><span class="l">📍 Ponto extra</span><span>+ R$</span><input type="number" step="0.01" id="stPonto"><span class="muted small">por ponto, do C em diante</span></div>
           </div>
+          <div style="font-weight:700;margin:14px 0 6px">🚗 Carro de passeio <span class="muted small" style="font-weight:500">— tabela própria</span></div>
+          <div class="sp-tabcfg">
+            <div><span class="l">🚗 Até</span><input type="number" step="0.1" id="stCAte"><span>km →</span><span>R$</span><input type="number" step="0.01" id="stCVal"></div>
+            <div><span class="l">🚗 Acima disso</span><span>R$</span><input type="number" step="0.01" id="stCKm"><span class="muted small">por km rodado (conta do 1º ao último km)</span></div>
+            <div><span class="l">📍 Parada extra</span><span>+ R$</span><input type="number" step="0.01" id="stCPonto"><span class="muted small">por parada, a partir do 3º endereço</span></div>
+          </div>
           <div style="font-weight:700;margin:14px 0 6px">Outros veículos <span class="muted small" style="font-weight:500">— valor da moto multiplicado</span></div>
           <div class="sp-fatores">
-            <label>🚗 Carro ×<input type="number" step="0.1" id="stFCarro"></label>
             <label>🚐 Utilitário ×<input type="number" step="0.1" id="stFUtil"></label>
             <label>🚚 Caminhão ×<input type="number" step="0.1" id="stFCam"></label>
           </div>
@@ -1840,12 +1845,17 @@ function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button"
 function ptSujo(){ const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
   if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r) r.innerHTML=`<div class="pt-vazio">Endereços alterados — toque em <b>Calcular valor</b> de novo.</div>`; }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
-const SP_TAB_PADRAO={faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{moto:1,carro:1.8,utilitario:2.5,caminhao:4}};
-function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_TAB_PADRAO,...t,fator:{...SP_TAB_PADRAO.fator,...(t.fator||{}),moto:1}}; }
+const SP_CARRO_PADRAO={ate_km:23,valor:70,por_km:3,ponto_extra:5};
+const SP_TAB_PADRAO={carro_tab:SP_CARRO_PADRAO,faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{moto:1,carro:1.8,utilitario:2.5,caminhao:4}};
+function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_TAB_PADRAO,...t,carro_tab:{...SP_CARRO_PADRAO,...(t.carro_tab||{})},fator:{...SP_TAB_PADRAO.fator,...(t.fator||{}),moto:1}}; }
+/* carro de passeio tem tabela própria: valor fixo até N km; acima, km total × valor/km; parada extra própria */
+function spBaseCarro(kc,C){ return kc<=C.ate_km?C.valor:Math.max(C.valor,kc*C.por_km); }
 function spBase(kc,T){ return kc<=T.faixa1_km?T.faixa1_valor:kc<=T.faixa2_km?T.faixa2_valor:Math.max(T.faixa2_valor,kc*T.por_km_acima); }
-function spPreco(km,nParadas,v,t){ const T=spTab(t), kc=kmCobrado(km); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
+function spPreco(km,nParadas,v,t){ const T=spTab(t), kc=kmCobrado(km); if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
 const brN=n=>String(n).replace(".",",");
-function spDetalhe(km,nParadas,v){ const T=spTab(), kc=kmCobrado(km), base=spBase(kc,T), f=T.fator[v]||1, ext=Math.max((nParadas||1)-1,0);
+function spDetalhe(km,nParadas,v){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
+  if(v==="carro"){ const C=T.carro_tab; return [[`Distância ${kc<=C.ate_km?`até ${brN(C.ate_km)} km`:`${kc} km × ${brl(C.por_km)}`} · carro`, Math.ceil(spBaseCarro(kc,C))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(C.ponto_extra)}`, C.ponto_extra*ext]]:[])]; }
+  const base=spBase(kc,T), f=T.fator[v]||1;
   const faixa=kc<=T.faixa1_km?`até ${brN(T.faixa1_km)} km`:kc<=T.faixa2_km?`de ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km`:`${kc} km × ${brl(T.por_km_acima)}`;
   return [[`Distância ${faixa}`+(f!==1?` · ${PT_NOME_V[v]||v} (×${brN(f)})`:""), Math.ceil(base*f)], ...(ext?[[`${ext} ponto${ext>1?"s":""} extra${ext>1?"s":""} (do C em diante) × ${brl(T.ponto_extra)}`, T.ponto_extra*ext]]:[])]; }
 const PT_NOME_V={moto:"moto",carro:"carro",utilitario:"utilitário",caminhao:"caminhão"};
@@ -3712,13 +3722,13 @@ async function spTabCarregar(){
   let t=null; try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","tabela_oficial").maybeSingle(); t=r.data&&r.data.valor; }catch(e){}
   const T=spTab(t||{}); SPTC.T=T;
   $("#stF1Km").value=T.faixa1_km; $("#stF1V").value=T.faixa1_valor; $("#stF2Km").value=T.faixa2_km; $("#stF2V").value=T.faixa2_valor;
-  $("#stKm").value=T.por_km_acima; $("#stPonto").value=T.ponto_extra; $("#stFCarro").value=T.fator.carro; $("#stFUtil").value=T.fator.utilitario; $("#stFCam").value=T.fator.caminhao;
+  $("#stKm").value=T.por_km_acima; $("#stPonto").value=T.ponto_extra; $("#stCAte").value=T.carro_tab.ate_km; $("#stCVal").value=T.carro_tab.valor; $("#stCKm").value=T.carro_tab.por_km; $("#stCPonto").value=T.carro_tab.ponto_extra; $("#stFUtil").value=T.fator.utilitario; $("#stFCam").value=T.fator.caminhao;
   if(!SPTC.ouvindo){ SPTC.ouvindo=true; $("#spTabCard").addEventListener("input",spTabEx); }
   spTabEx();
 }
 const SPTC={};
 function spTabLer(){ const n=id=>Number(String($("#"+id).value).replace(",","."))||0;
-  return {faixa1_km:n("stF1Km"),faixa1_valor:n("stF1V"),faixa2_km:n("stF2Km"),faixa2_valor:n("stF2V"),por_km_acima:n("stKm"),ponto_extra:n("stPonto"),fator:{carro:n("stFCarro"),utilitario:n("stFUtil"),caminhao:n("stFCam")}}; }
+  return {faixa1_km:n("stF1Km"),faixa1_valor:n("stF1V"),faixa2_km:n("stF2Km"),faixa2_valor:n("stF2V"),por_km_acima:n("stKm"),ponto_extra:n("stPonto"),carro_tab:{ate_km:n("stCAte"),valor:n("stCVal"),por_km:n("stCKm"),ponto_extra:n("stCPonto")},fator:{carro:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.carro)||1.8,utilitario:n("stFUtil"),caminhao:n("stFCam")}}; }
 function spTabEx(){ const t=spTabLer(), kms=[3,6,10,16,20,30,50], vs=[["moto","🏍️ Moto"],["carro","🚗 Carro"],["utilitario","🚐 Utilitário"],["caminhao","🚚 Caminhão"]];
   $("#stEx").innerHTML=`<thead><tr><th></th>${kms.map(k=>`<th>${k} km</th>`).join("")}</tr></thead><tbody>${vs.map(([v,l])=>`<tr><td><b>${l}</b></td>${kms.map(k=>`<td>${brl(spPreco(k,1,v,t))}</td>`).join("")}</tr>`).join("")}</tbody>`; }
 async function spTabSalvar(){
