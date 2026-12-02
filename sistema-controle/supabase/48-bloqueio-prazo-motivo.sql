@@ -1,0 +1,5 @@
+-- Bloqueio com prazo (1/3/7 dias ou sem prazo) e motivo; admins também bloqueiam/desbloqueiam/excluem cadastros.
+-- Aplicado como migrations "bloqueio_com_prazo_e_motivo" e "excluir_cadastro".
+-- perfis: bloqueado_ate, bloqueio_motivo, bloqueado_em, bloqueado_por
+-- funções: bloquear_cadastro(user,dias,motivo), desbloquear_cadastro(user), expirar_bloqueios(), excluir_cadastro(user), _alvo_cadastro(user)
+-- expirar_bloqueios() roda quando o usuário abre o app e quando a lista de cadastros carrega (não há pg_cron).

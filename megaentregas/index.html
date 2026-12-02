@@ -1370,6 +1370,7 @@ async function portal(session){
   PT.uid=session.user.id; PT.email=session.user.email; document.body.classList.add("so-portal"); $("#login").classList.remove("sp-fundo");
   $("#login").classList.add("show"); const box=$("#loginBox"); box.style.maxWidth="680px";
   box.innerHTML=`<div style="padding:40px;text-align:center" class="muted">Carregando seu cadastro…</div>`;
+  try{ await sbc.rpc("expirar_bloqueios"); }catch(e){}
   const {data:p,error}=await sbc.from("perfis").select("*").eq("user_id",PT.uid).maybeSingle();
   if(error){ box.innerHTML=`<div style="padding:30px">${esc(error.message)}</div>`; return null; }
   PT.p=p;
@@ -1394,7 +1395,8 @@ function portalTela(){
   if(p.status==="recusado") banner=`<div class="eco" style="background:var(--bad-l);color:var(--bad)"><b>Cadastro recusado:</b> ${esc(p.motivo||"")}<br><span class="small">Corrija os dados ou troque o documento e clique em “Enviar para análise de novo”.</span></div>`;
   const pend=p.status==="aprovado"?[...ptFaltaCampos(p),...faltam]:[];
   if(p.status==="aprovado") banner=`<div class="eco"><b>✓ Cadastro aprovado — Verificado Soltou, Pegou</b></div>`+(pend.length?`<div class="eco" style="background:var(--warn-l);color:var(--warn);margin-top:8px">Você já pode usar o sistema. Quando puder, complete: <b>${pend.map(esc).join(", ")}</b>.${ptFaltaCampos(p).length?`<div style="margin-top:8px"><button class="btn sm" onclick="ptCompletar()">Completar dados</button></div>`:""}</div>`:"");
-  if(p.status==="bloqueado") banner=`<div class="eco" style="background:var(--bad-l);color:var(--bad)"><b>Cadastro bloqueado.</b> Fale com o suporte do Soltou, Pegou.</div>`;
+  if(p.status==="bloqueado"){ const ate=p.bloqueado_ate?new Date(p.bloqueado_ate):null, dias=ate?Math.max(1,Math.ceil((ate-Date.now())/864e5)):0;
+    banner=`<div class="eco" style="background:var(--bad-l);color:var(--bad)"><b>🚫 Cadastro bloqueado${ate?" até "+ate.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+` (falta${dias>1?"m":""} ${dias} dia${dias>1?"s":""})`:" sem prazo"}.</b>${p.bloqueio_motivo?`<br>Motivo: ${esc(p.bloqueio_motivo)}`:""}<br><span class="small">${ate?"Depois desse prazo o acesso volta sozinho. ":""}Dúvidas? Fale com o suporte do Soltou, Pegou.</span></div>`; }
   const linhas=[["Tipo",tipoTxt(p)],[p.pessoa==="pj"?"Razão social":"Nome",p.nome],[p.pessoa==="pj"?"CNPJ":"CPF",fmtDoc(p.documento)],["WhatsApp",fmtTel(p.telefone)],["Cidade",p.cidade||"—"]];
   if(ptRecebe(p)) linhas.push(["Veículo",(CAD_VEIC[p.veiculo]||"")+(p.modelo?" · "+p.modelo:"")],["Placa",fmtPlaca(p.placa)],["Validade da CNH",dataBR(p.cnh_validade)]);
   const alvo=$("#ptConteudo")&&p.status==="aprovado"?$("#ptConteudo"):null;
@@ -2492,6 +2494,7 @@ const CAD={filtro:""};
 async function renderCadastros(){
   const pn=$("#cadPanel"); if(!pn) return;
   if(!SB || !window.RL_CENTRAL || !["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; } pn.style.display="";
+  try{ await sbc.rpc("expirar_bloqueios"); }catch(e){}
   const [cv,pf,dc,mb]=await Promise.all([
     sbc.from("convites").select("*").order("criado_em",{ascending:false}),
     sbc.from("perfis").select("*").order("criado_em",{ascending:false}),
@@ -2520,11 +2523,26 @@ async function renderCadastros(){
     <div class="tbl-wrap">${lista.length?`<table><tr><th>Nome</th><th>Tipo</th><th>Veículo</th><th>WhatsApp</th><th>Docs</th><th>O que falta</th><th>Situação</th><th>Liberado por</th></tr>${lista.map(p=>`<tr class="clic" onclick="cadAbrir('${p.user_id}')">
       <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}</div>${cadAcoesHtml(p)}</td><td>${ptEnvia(p)&&ptRecebe(p)?"Envia e recebe":ptRecebe(p)?"Recebe":"Envia"}${p.pessoa==="pj"?" · PJ":""}</td>
       <td>${ptRecebe(p)?esc((CAD_VEIC[p.veiculo]||"")+" "+fmtPlaca(p.placa)):"—"}</td><td>${esc(fmtTel(p.telefone))}</td>
-      <td>${ndocs(p.user_id)}/${cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td>${cadFaltaHtml(p)}</td><td><span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span><div class="muted small">desde ${dataBR(p.atualizado_em)}</div></td><td class="small">${cadLiberouHtml(p)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>`;
+      <td>${ndocs(p.user_id)}/${cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td>${cadFaltaHtml(p)}</td><td><span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span><div class="muted small">desde ${dataBR(p.atualizado_em)}</div>${cadBloqInfo(p)}</td><td class="small">${cadLiberouHtml(p)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>`;
 }
 /* bloquear / excluir direto na lista (só o dono) */
-function cadAcoesHtml(p){ if(S.papel!=="dono"||p.equipe||p.user_id===S.uid) return "";
-  return `<div class="cad-acs" onclick="event.stopPropagation()">${p.status==="bloqueado"?`<button class="btn sm in" onclick="cadBloqLista('${p.user_id}',false)">✅ Desbloquear</button>`:`<button class="btn sm sec" onclick="cadBloqLista('${p.user_id}',true)">🚫 Bloquear</button>`}<button class="btn sm sec" style="color:var(--bad)" onclick="cadExcluir('${p.user_id}')">🗑 Excluir</button></div>`; }
+function cadAcoesHtml(p){ if(!["dono","admin"].includes(S.papel)||p.equipe||p.user_id===S.uid) return "";
+  return `<div class="cad-acs" onclick="event.stopPropagation()">${p.status==="bloqueado"?`<button class="btn sm in" onclick="cadBloqLista('${p.user_id}',false)">✅ Desbloquear</button>`:`<button class="btn sm sec" onclick="cadBloqAbrir('${p.user_id}')">🚫 Bloquear</button>`}<button class="btn sm sec" style="color:var(--bad)" onclick="cadExcluir('${p.user_id}')">🗑 Excluir</button></div>`; }
+/* bloquear com prazo (1, 3 ou 7 dias) e motivo */
+function cadBloqInfo(p){ if(p.status!=="bloqueado") return "";
+  const ate=p.bloqueado_ate?new Date(p.bloqueado_ate):null;
+  return `<div class="small" style="color:var(--bad);margin-top:3px">🚫 ${ate?"até "+ate.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"sem prazo"}${p.bloqueio_motivo?" · "+esc(p.bloqueio_motivo):""}</div>`; }
+function cadBloqAbrir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{}; CAD.blqDias=1;
+  openModal(`<div class="modal-h">🚫 Bloquear ${esc(p.nome||"")}</div><div class="modal-b" style="grid-template-columns:1fr">
+    <div><label>Por quanto tempo? *</label><div class="chips" id="blqDias">${[[1,"1 dia"],[3,"3 dias"],[7,"7 dias"],[0,"Sem prazo"]].map(([d,l])=>`<button type="button" data-d="${d}" class="${d===1?"on":""}" onclick="CAD.blqDias=${d};document.querySelectorAll('#blqDias button').forEach(b=>b.classList.toggle('on',b.dataset.d==='${d}'))">${l}</button>`).join("")}</div>
+      <div class="muted small" style="margin-top:4px">Passado o prazo, o acesso volta sozinho. “Sem prazo” fica bloqueado até você desbloquear.</div></div>
+    <div><label>Motivo do bloqueio * <span class="muted small">(a pessoa vê este texto)</span></label><textarea id="blqMot" rows="3" maxlength="500" placeholder="Ex.: atraso repetido na entrega · não respondeu o cliente"></textarea></div>
+    <p class="small" id="blqErr" style="margin:0;color:var(--bad)"></p></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" style="background:var(--bad)" id="blqB" onclick="cadBloqConfirmar('${uid}')">Bloquear</button></div>`); }
+async function cadBloqConfirmar(uid){ const m=($("#blqMot").value||"").trim(); if(m.length<3){ $("#blqErr").textContent="Escreva o motivo do bloqueio."; $("#blqMot").focus(); return; }
+  $("#blqB").disabled=true; const r=await sbc.rpc("bloquear_cadastro",{p_user:uid,p_dias:CAD.blqDias||null,p_motivo:m});
+  if(r.error){ $("#blqErr").textContent=r.error.message; $("#blqB").disabled=false; return; }
+  closeModal(); toast(CAD.blqDias?`Bloqueado por ${CAD.blqDias} dia${CAD.blqDias>1?"s":""}`:"Bloqueado sem prazo"); renderCadastros(); }
 async function cadBloqLista(uid,bloquear){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{};
   if(!confirm(bloquear?`Bloquear ${p.nome||"este cadastro"}?\n\nA pessoa perde o acesso na hora. Os serviços e o histórico continuam guardados. Você pode desbloquear quando quiser.`:`Desbloquear ${p.nome||"este cadastro"}?\n\nA pessoa volta a usar o sistema.`)) return;
   const r=bloquear?await sbc.rpc("bloquear_usuario",{p_user:uid}):await sbc.rpc("desbloquear_cadastro",{p_user:uid});
@@ -2608,9 +2626,8 @@ async function cadAbrir(uid){
     </div><div class="modal-f" style="flex-wrap:wrap"><a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/55${soNum(p.telefone)}">WhatsApp</a><div class="spacer"></div>
       <button class="btn sec" onclick="closeModal()">Fechar</button>
       ${p.status==="pendente"||p.status==="recusado"?`<button class="btn out" style="background:var(--bad)" onclick="cadDecidir('${uid}',false)">Recusar</button><button class="btn in" onclick="cadDecidir('${uid}',true)">Aprovar</button>`:""}
-      ${S.papel==="dono"&&p.status!=="bloqueado"&&!p.equipe?`<button class="btn sec" style="color:var(--bad)" onclick="cadBloq('${uid}',true)">Bloquear</button>`:""}${S.papel==="dono"&&!p.equipe?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();cadExcluir('${uid}')">🗑 Excluir</button>`:""}
-      ${S.papel==="dono"&&p.status==="bloqueado"?`<button class="btn in" onclick="cadBloq('${uid}',false)">Desbloquear</button>`:""}
-      ${S.papel!=="dono"&&p.status==="bloqueado"?`<span class="muted small">Bloqueado pela RL — só a RL libera.</span>`:""}</div>`;
+      ${["dono","admin"].includes(S.papel)&&p.status!=="bloqueado"&&!p.equipe?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();cadBloqAbrir('${uid}')">🚫 Bloquear</button>`:""}${["dono","admin"].includes(S.papel)&&!p.equipe?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();cadExcluir('${uid}')">🗑 Excluir</button>`:""}
+      ${["dono","admin"].includes(S.papel)&&p.status==="bloqueado"?`<button class="btn in" onclick="cadBloq('${uid}',false)">Desbloquear</button>`:""}</div>`;
 }
 async function cadUso(uid){
   const e=$("#cadUsoE").checked, r=$("#cadUsoR").checked; if(!e&&!r){ toast("Marque pelo menos uma opção"); return; }
@@ -5225,7 +5242,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="0e0b9f3079";
+<script>(function(){var V="583f75ac35";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
