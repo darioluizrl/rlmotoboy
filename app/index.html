@@ -183,6 +183,7 @@ body:not(.perfil-central) .so-central{display:none!important}
 .cfg-card h3{margin:0 0 4px;font-size:15px}.cfg-card .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .cfg-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 body.perfil-orc #nav button:not([data-v="orcamentos"]):not([data-v="operacional"]){display:none}
+.cad-acs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.cad-acs .btn{padding:4px 9px;font-size:12px}
 .sup-badge{background:#e03131;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:4px}
 .sup-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:12px}@media(max-width:820px){.sup-grid{grid-template-columns:1fr}}
 .sup-item{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}.sup-item:hover,.sup-item.on{background:var(--brand-l)}.sup-item b{display:flex;gap:6px;align-items:center}.sup-item small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2516,10 +2517,23 @@ async function renderCadastros(){
     <div style="padding:4px 16px 4px" class="row"><div class="spacer"></div>
       <select style="width:auto" onchange="CAD.filtro=this.value;renderCadastros()">${[["","Todos"],["pendente","Aguardando aprovação"],["faltando","Com algo faltando"],["aprovado","Aprovados"],["recusado","Recusados"],["bloqueado","Bloqueados"]].map(([k,l])=>`<option value="${k}" ${CAD.filtro===k?"selected":""}>${l}</option>`).join("")}</select></div>
     <div class="tbl-wrap">${lista.length?`<table><tr><th>Nome</th><th>Tipo</th><th>Veículo</th><th>WhatsApp</th><th>Docs</th><th>O que falta</th><th>Situação</th><th>Liberado por</th></tr>${lista.map(p=>`<tr class="clic" onclick="cadAbrir('${p.user_id}')">
-      <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}</div></td><td>${ptEnvia(p)&&ptRecebe(p)?"Envia e recebe":ptRecebe(p)?"Recebe":"Envia"}${p.pessoa==="pj"?" · PJ":""}</td>
+      <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}</div>${cadAcoesHtml(p)}</td><td>${ptEnvia(p)&&ptRecebe(p)?"Envia e recebe":ptRecebe(p)?"Recebe":"Envia"}${p.pessoa==="pj"?" · PJ":""}</td>
       <td>${ptRecebe(p)?esc((CAD_VEIC[p.veiculo]||"")+" "+fmtPlaca(p.placa)):"—"}</td><td>${esc(fmtTel(p.telefone))}</td>
       <td>${ndocs(p.user_id)}/${cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td>${cadFaltaHtml(p)}</td><td><span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span><div class="muted small">desde ${dataBR(p.atualizado_em)}</div></td><td class="small">${cadLiberouHtml(p)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>`;
 }
+/* bloquear / excluir direto na lista (só o dono) */
+function cadAcoesHtml(p){ if(S.papel!=="dono"||p.equipe||p.user_id===S.uid) return "";
+  return `<div class="cad-acs" onclick="event.stopPropagation()">${p.status==="bloqueado"?`<button class="btn sm in" onclick="cadBloqLista('${p.user_id}',false)">✅ Desbloquear</button>`:`<button class="btn sm sec" onclick="cadBloqLista('${p.user_id}',true)">🚫 Bloquear</button>`}<button class="btn sm sec" style="color:var(--bad)" onclick="cadExcluir('${p.user_id}')">🗑 Excluir</button></div>`; }
+async function cadBloqLista(uid,bloquear){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{};
+  if(!confirm(bloquear?`Bloquear ${p.nome||"este cadastro"}?\n\nA pessoa perde o acesso na hora. Os serviços e o histórico continuam guardados. Você pode desbloquear quando quiser.`:`Desbloquear ${p.nome||"este cadastro"}?\n\nA pessoa volta a usar o sistema.`)) return;
+  const r=bloquear?await sbc.rpc("bloquear_usuario",{p_user:uid}):await sbc.rpc("desbloquear_cadastro",{p_user:uid});
+  if(r.error){ toast(r.error.message); return; } toast(bloquear?"Bloqueado":"Desbloqueado"); renderCadastros(); }
+async function cadExcluir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{};
+  if(!confirm(`EXCLUIR ${p.nome||"este cadastro"} para sempre?\n\nApaga o cadastro, os documentos enviados e o login da pessoa. Não dá para desfazer.\n\nSe ela já tem serviços ou conversas, o sistema não deixa excluir: nesse caso use Bloquear.`)) return;
+  const d=await sbc.from("documentos").select("caminho").eq("user_id",uid); const cams=(d.data||[]).map(x=>x.caminho);
+  const r=await sbc.rpc("excluir_cadastro",{p_user:uid}); if(r.error){ toast(r.error.message); return; }
+  if(cams.length){ try{ await sbc.storage.from("documentos").remove(cams); }catch(e){} }
+  toast("Cadastro excluído"); renderCadastros(); }
 /* o que falta em cada cadastro (campos e documentos obrigatórios) */
 function cadFaltando(p){
   if(p&&p.equipe) return [];
@@ -2593,7 +2607,7 @@ async function cadAbrir(uid){
     </div><div class="modal-f" style="flex-wrap:wrap"><a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/55${soNum(p.telefone)}">WhatsApp</a><div class="spacer"></div>
       <button class="btn sec" onclick="closeModal()">Fechar</button>
       ${p.status==="pendente"||p.status==="recusado"?`<button class="btn out" style="background:var(--bad)" onclick="cadDecidir('${uid}',false)">Recusar</button><button class="btn in" onclick="cadDecidir('${uid}',true)">Aprovar</button>`:""}
-      ${S.papel==="dono"&&p.status==="aprovado"?`<button class="btn sec" style="color:var(--bad)" onclick="cadBloq('${uid}',true)">Bloquear</button>`:""}
+      ${S.papel==="dono"&&p.status!=="bloqueado"&&!p.equipe?`<button class="btn sec" style="color:var(--bad)" onclick="cadBloq('${uid}',true)">Bloquear</button>`:""}${S.papel==="dono"&&!p.equipe?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();cadExcluir('${uid}')">🗑 Excluir</button>`:""}
       ${S.papel==="dono"&&p.status==="bloqueado"?`<button class="btn in" onclick="cadBloq('${uid}',false)">Desbloquear</button>`:""}
       ${S.papel!=="dono"&&p.status==="bloqueado"?`<span class="muted small">Bloqueado pela RL — só a RL libera.</span>`:""}</div>`;
 }
@@ -5210,7 +5224,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="9e0cf50d04";
+<script>(function(){var V="80cc997a4f";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
