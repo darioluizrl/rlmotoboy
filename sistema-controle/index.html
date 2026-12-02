@@ -176,6 +176,10 @@ body:not(.perfil-dono) .so-dono{display:none!important}
 body:not(.perfil-central) .so-central{display:none!important}
 .cfg-tabs{display:flex;gap:6px;margin-bottom:12px}.cfg-tabs .on{background:var(--ink,#16181d);color:#fff}
 .cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.cfg-larga{grid-column:1/-1}.cfg-vr{display:grid;grid-template-columns:minmax(120px,1.2fr) 1fr 1fr;gap:8px;align-items:end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.cfg-vn{font-weight:700;padding-bottom:10px}
+.cfg-card .row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}.cfg-sub{margin-top:14px;font-weight:700;font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+.cfg-perm{display:flex;gap:12px;align-items:flex-start;margin:0;font-size:15px;cursor:pointer}.cfg-perm input{width:22px;height:22px;margin-top:2px;flex:none}
+@media(max-width:560px){.cfg-vr{grid-template-columns:1fr 1fr}.cfg-vn{grid-column:1/-1;padding-bottom:0}}
 .cfg-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
 .cfg-card h3{margin:0 0 4px;font-size:15px}.cfg-card .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .cfg-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -551,7 +555,7 @@ body.so-portal #login{background:#f6f4f1}
     <button data-v="relatorios">Relatórios</button>
     <button data-v="central" class="so-central">🛰 Soltou, Pegou</button>
     <button data-v="suporte" class="so-central">💬 Suporte <span id="supBadge" class="sup-badge" style="display:none"></span></button>
-    <button data-v="config" class="so-dono">⚙ Configuração</button>
+    <button data-v="config" class="so-dono">⚙ Configurações gerais</button>
   </nav>
   <div id="userBar" style="display:flex;gap:8px;align-items:center;color:#cbd5e1;font-size:12.5px"></div>
 </header>
@@ -841,10 +845,10 @@ body.so-portal #login{background:#f6f4f1}
 
   <!-- CONFIGURAÇÃO (só a RL) -->
   <section class="view" id="v-config">
-    <div class="row" style="margin-bottom:12px"><div><h2>⚙ Configuração</h2><p class="sub" style="margin:0">Só o dono vê esta tela. Aqui você adiciona, muda o perfil, bloqueia e remove qualquer usuário, e ajusta as regras do sistema.</p></div></div>
-    <div class="cfg-tabs"><button class="btn sec on" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários</button><button class="btn sec" id="cfgTR" onclick="cfgAba('regras')">📏 Regras do sistema</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button></div>
+    <div class="row" style="margin-bottom:12px"><div><h2>⚙ Configurações gerais</h2><p class="sub" style="margin:0">Só o dono vê esta tela. Aqui você muda o raio de busca de cada tipo de veículo, o que os administradores podem fazer, os créditos, e gerencia os usuários.</p></div></div>
+    <div class="cfg-tabs"><button class="btn sec on" id="cfgTR" onclick="cfgAba('regras')">🎛 Geral</button><button class="btn sec" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários e perfis</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button></div>
     <div id="cfgCred" style="display:none"></div>
-    <div id="cfgUsu">
+    <div id="cfgUsu" style="display:none">
       <div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
         <select id="cfgFil" style="width:auto" onchange="cfgDesenhar()"></select>
         <input class="search" id="cfgBusca" placeholder="Buscar nome ou e-mail…" oninput="cfgDesenhar()">
@@ -856,7 +860,7 @@ body.so-portal #login{background:#f6f4f1}
       <div class="panel"><div class="tbl-wrap" id="cfgTab"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
       <p class="muted small">Empresas, pessoas, motoboys e motoristas entram por <b>convite</b> (aba Motoboys e motoristas → Convites e cadastros). <b>Remover</b> tira o acesso e guarda o histórico; dá para restaurar depois.</p>
     </div>
-    <div id="cfgReg" style="display:none"><div class="cfg-grid" id="cfgRegBox"><p class="muted small">Carregando…</p></div></div>
+    <div id="cfgReg"><div class="cfg-grid" id="cfgRegBox"><p class="muted small">Carregando…</p></div></div>
   </section>
 
   <!-- RELATÓRIOS -->
@@ -2111,10 +2115,10 @@ async function chatCarregar(){
   box.scrollTop=box.scrollHeight;
 }
 function ptFase(s){
-  const d=PTA.dist||{}, m=(Date.now()-new Date(s.criado_em))/60000;
+  const d=PTA.dist||{}, m=(Date.now()-new Date(s.criado_em))/60000, pv=(d.por_veiculo||{})[s.veiculo]||{};
   if(m>=Number(d.minutos_para_todos??10)) return "📢 aberto para todos";
-  if(m>=Number(d.minutos_ate_ampliar??5)) return `📡 até ${String(d.raio_maximo_km??10).replace(".",",")} km`;
-  return `📡 até ${String(d.raio_inicial_km??3).replace(".",",")} km`;
+  if(m>=Number(d.minutos_ate_ampliar??5)) return `📡 até ${String(pv.raio_maximo_km??d.raio_maximo_km??10).replace(".",",")} km`;
+  return `📡 até ${String(pv.raio_inicial_km??d.raio_inicial_km??3).replace(".",",")} km`;
 }
 async function ptCancelar(id){ const r=await sbc.rpc("servico_cancelar",{p_id:id}); if(r.error){ toast(r.error.message); return; } toast("Serviço cancelado"); ptMeus(); }
 function ptHa(t){ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000)); return m<1?"agora":m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:dataBR(t); }
@@ -2817,7 +2821,7 @@ async function ctAbrir(id){
 
 /* ================= CONFIGURAÇÃO (só a RL / perfil "dono") ================= */
 const CFG_PAPEL={dono:"Dono (você)",admin:"Administrador",funcionario:"Funcionário",orcamento:"Orçamentos e operacional",contratante:"Empresa / pessoa (solta serviço)",prestador:"Motoboy / motorista"};
-const CFGU={lista:[],aba:"usu",regras:{}};
+const CFGU={lista:[],aba:"regras",regras:{}};
 function cfgAba(a){ CFGU.aba=a; $("#cfgUsu").style.display=a==="usu"?"":"none"; $("#cfgReg").style.display=a==="regras"?"":"none"; $("#cfgCred").style.display=a==="cred"?"":"none";
   $("#cfgTU").classList.toggle("on",a==="usu"); $("#cfgTR").classList.toggle("on",a==="regras"); $("#cfgTC").classList.toggle("on",a==="cred"); if(a==="regras") cfgRegras(); if(a==="cred") credCarregar(); }
 function cfgGrupo(u){
@@ -2966,8 +2970,6 @@ function cfgNovaSenha(id,nome){
 }
 /* regras do sistema */
 const CFG_REGRAS=[
-  ["distribuicao","📡 Distribuição dos serviços","Como o serviço é avisado aos motoboys e motoristas.",[
-    ["raio_inicial_km","Raio inicial (km)",0.5],["minutos_ate_ampliar","Minutos até ampliar",1],["raio_maximo_km","Raio máximo (km)",0.5],["minutos_para_todos","Minutos até abrir para todos",1],["max_candidatos","Máximo de candidatos",1]]],
   ["espera","⏱ Tempo de espera","Cobrado do cliente e repassado ao motoboy.",[
     ["minutos_gratis","Minutos grátis",1],["valor_minuto","R$ por minuto depois",0.01]]],
   ["creditos","💳 Créditos","Plano: R$ 0,75 de quem solta + R$ 0,75 de quem pega, por O.S. (1 crédito = R$ 0,75).",[
@@ -2978,7 +2980,42 @@ async function cfgRegras(){
   (r.data||[]).forEach(x=>CFGU.regras[x.chave]=x);
   $("#cfgRegBox").innerHTML=CFG_REGRAS.map(([k,t,d,campos])=>{ const x=CFGU.regras[k]||{valor:{}};
     return `<div class="cfg-card"><h3>${t}</h3><div class="muted small">${d}</div><div class="row2">${campos.map(([c,l,st])=>`<div><label>${l}</label><input type="number" step="${st}" min="0" id="cfg_${k}_${c}" value="${x.valor[c]??""}"></div>`).join("")}</div>
-      <div class="row" style="margin-top:10px"><span class="muted small">${x.atualizado_em?"Alterado em "+dataBR(x.atualizado_em):""}</span><div class="spacer"></div><button class="btn sm" onclick="cfgSalvarRegra('${k}')">Salvar</button></div></div>`; }).join("")+cfgVeicCard();
+      <div class="row" style="margin-top:10px"><span class="muted small">${x.atualizado_em?"Alterado em "+dataBR(x.atualizado_em):""}</span><div class="spacer"></div><button class="btn sm" onclick="cfgSalvarRegra('${k}')">Salvar</button></div></div>`; }).join("");
+  $("#cfgRegBox").innerHTML=cfgDistCard()+cfgVeicCard()+cfgPermCard()+$("#cfgRegBox").innerHTML;
+}
+function cfgDistCard(){ const x=CFGU.regras.distribuicao||{valor:{}}, v=x.valor||{}, pv=v.por_veiculo||{}, L=(CFGU.regras.veiculos&&CFGU.regras.veiculos.valor)||VEICL||{moto:true};
+  const n=(id,l,st,val)=>`<div><label>${l}</label><input type="number" step="${st}" min="0" id="cfgD_${id}" value="${val??""}"></div>`;
+  const lin=Object.keys(CAD_VEIC).map(k=>{ const a=pv[k]||{};
+    return `<div class="cfg-vr"><div class="cfg-vn">${VEIC_ICO[k]} ${esc(CAD_VEIC[k])}${L[k]?"":` <span class="muted small">(não liberado)</span>`}</div>${n(k+"_i","Raio inicial (km)",0.5,a.raio_inicial_km??v.raio_inicial_km??3)}${n(k+"_m","Raio máximo (km)",0.5,a.raio_maximo_km??v.raio_maximo_km??10)}</div>`; }).join("");
+  return `<div class="cfg-card cfg-larga"><h3>📡 Raio de busca por tipo de veículo</h3>
+    <div class="muted small">Até quantos km da retirada o serviço aparece para cada tipo. O <b>raio inicial</b> vale nos primeiros minutos; depois o serviço é ampliado para o <b>raio máximo</b>, e por fim abre para todos.</div>
+    ${lin}
+    <div class="cfg-sub">Tempos e limites</div>
+    <div class="row3">${n("min_ampliar","Minutos até ampliar",1,v.minutos_ate_ampliar)}${n("min_todos","Minutos até abrir para todos",1,v.minutos_para_todos)}${n("max_cand","Máximo de interessados por serviço",1,v.max_candidatos)}</div>
+    <div class="cfg-sub">Serviços agendados</div>
+    <div class="row3">${n("ag_min","Minutos no raio inicial",1,v.agendado_minutos??2)}${n("ag_i","Raio inicial (km)",1,v.agendado_raio_inicial_km??50)}${n("ag_m","Raio máximo (km)",1,v.agendado_raio_max_km??100)}</div>
+    <div class="row" style="margin-top:12px"><span class="muted small">${x.atualizado_em?"Alterado em "+dataBR(x.atualizado_em):""}</span><div class="spacer"></div><button class="btn sm" onclick="cfgSalvarDist()">Salvar raios e tempos</button></div></div>`; }
+async function cfgSalvarDist(){
+  const g=id=>Number(String($("#cfgD_"+id).value).replace(",",".")), v={}, pv={};
+  for(const k of Object.keys(CAD_VEIC)){ const i=g(k+"_i"), m=g(k+"_m");
+    if(!(i>=0.5)||!(m>=0.5)){ toast("Preencha os raios de "+CAD_VEIC[k]); return; }
+    if(m<i){ toast(CAD_VEIC[k]+": o raio máximo precisa ser maior ou igual ao inicial"); return; }
+    pv[k]={raio_inicial_km:i,raio_maximo_km:m}; }
+  Object.assign(v,{raio_inicial_km:pv.moto.raio_inicial_km,raio_maximo_km:pv.moto.raio_maximo_km,minutos_ate_ampliar:g("min_ampliar"),minutos_para_todos:g("min_todos"),max_candidatos:g("max_cand"),agendado_minutos:g("ag_min"),agendado_raio_inicial_km:g("ag_i"),agendado_raio_max_km:g("ag_m"),por_veiculo:pv});
+  if([v.minutos_ate_ampliar,v.minutos_para_todos,v.max_candidatos,v.agendado_minutos,v.agendado_raio_inicial_km,v.agendado_raio_max_km].some(x=>!(x>0))){ toast("Preencha todos os tempos e limites"); return; }
+  if(v.minutos_para_todos<v.minutos_ate_ampliar){ toast("'Abrir para todos' precisa ser depois de 'ampliar'"); return; }
+  const r=await sbc.rpc("cfg_salvar",{p_chave:"distribuicao",p_valor:v}); if(r.error){ toast(r.error.message); return; }
+  toast("Raios e tempos salvos ✅"); cfgRegras();
+}
+function cfgPermCard(){ const x=CFGU.regras.permissoes||{valor:{admin_bloquear:true,admin_excluir:true}}, v=x.valor||{};
+  const ck=(id,t,d)=>`<label class="cfg-perm"><input type="checkbox" id="cfgP_${id}" ${v[id]!==false?"checked":""}><span><b>${t}</b><br><span class="muted small">${d}</span></span></label>`;
+  return `<div class="cfg-card"><h3>🔐 O que os administradores podem fazer</h3><div class="muted small">Você, como dono, sempre pode tudo. Desmarque para tirar a permissão dos administradores.</div>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px">${ck("admin_bloquear","Bloquear e desbloquear cadastros","Com prazo de 1, 3 ou 7 dias e motivo.")}${ck("admin_excluir","Excluir cadastros","Só cadastros sem serviços nem conversas no histórico.")}</div>
+    <div class="row" style="margin-top:12px"><span class="muted small">${x.atualizado_em?"Alterado em "+dataBR(x.atualizado_em):""}</span><div class="spacer"></div><button class="btn sm" onclick="cfgSalvarPerm()">Salvar</button></div></div>`; }
+async function cfgSalvarPerm(){
+  const v={admin_bloquear:$("#cfgP_admin_bloquear").checked,admin_excluir:$("#cfgP_admin_excluir").checked};
+  const r=await sbc.rpc("cfg_salvar",{p_chave:"permissoes",p_valor:v}); if(r.error){ toast(r.error.message); return; }
+  toast("Permissões salvas ✅"); cfgRegras();
 }
 function cfgVeicCard(){ const x=CFGU.regras.veiculos||{valor:{moto:true}};
   return `<div class="cfg-card"><h3>🚦 Veículos liberados</h3><div class="muted small">Só os tipos marcados aparecem no cadastro, para soltar serviço e na lista dos motoboys e motoristas. Para começar só com motoboy, deixe só Moto.</div>
@@ -3015,7 +3052,7 @@ function render(){
   if(v==="v-movs") renderMovs();
   if(v==="v-orcamentos"){ renderOrcamentos(); renderCfg(); if(SB && !render._usu){ render._usu=1; renderUsuarios(); } }
   if(v==="v-clientes"){ renderRanking(); renderClientes(); }
-  if(v==="v-config" && S.papel==="dono" && !render._cfg){ render._cfg=1; cfgCarregar(); }
+  if(v==="v-config" && S.papel==="dono" && !render._cfg){ render._cfg=1; cfgCarregar(); cfgAba(CFGU.aba||"regras"); }
   if(v==="v-central" && document.body.classList.contains("perfil-central") && !render._ct){ render._ct=1; ctCarregar(); }
   if(v==="v-equipe"){ renderEquipe(); if(SB && window.RL_CENTRAL && ["admin","dono"].includes(S.papel) && !render._cad){ render._cad=1; renderCadastros(); setTimeout(()=>{render._cad=0;},15000); } }
   if(v==="v-suporte") supLista();
