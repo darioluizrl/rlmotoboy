@@ -1128,6 +1128,10 @@ async function sbIniciarSessao(session){
     telaLogin("aguardando", session.user.email); return null;
   }
   S.papel=me.papel; S.uid=session.user.id; S.papelReal=me.papel;
+  /* equipe que estava no modo "soltar/pegar serviço" volta para ele se a página recarregar (WebView do celular recarrega ao voltar do segundo plano) */
+  if(window.RL_CENTRAL && ["dono","admin"].includes(me.papel) && lsGet("rl_modo_moto")==="1" && location.hash!=="#suporte"){
+    try{ const pf=await sbc.from("perfis").select("user_id").eq("user_id",session.user.id).maybeSingle();
+      if(pf.data){ PT.adm=true; const ab=lsGet("rl_modo_aba"); if(ab) PTA.aba=ab; return await portal(session); } }catch(e){} }
   if(window.RL_CENTRAL && me.papel==="dono"){
     let verAdm=false; try{ verAdm=sessionStorage.getItem("rl_ver_adm")==="1"; }catch(e){}
     if(verAdm){ S.papel="admin"; document.body.classList.add("ver-adm");
@@ -1185,7 +1189,7 @@ function emailCadastrar(){
     delete $("#ov").dataset.travado; closeModal(); toast("E-mail cadastrado ✅ Da próxima vez entre com "+a);
     const ub=$("#userBar span"); if(ub) ub.textContent="👤 "+a; };
 }
-async function sbSair(){ try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
+async function sbSair(){ lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="400px";
   const CT_=!!window.RL_CENTRAL;
@@ -1356,7 +1360,7 @@ function verComoAdm(on){ try{ if(on) sessionStorage.setItem("rl_ver_adm","1"); e
 /* dono/admin: abre o app de motoboy/empresa com o próprio login (cadastro de teste já aprovado) */
 async function verComoMotoboy(){
   const {data}=await sbc.auth.getSession(); if(!data||!data.session){ toast("Entre de novo"); return; }
-  PT.adm=true;
+  PT.adm=true; lsSet("rl_modo_moto","1");
   const {data:p}=await sbc.from("perfis").select("user_id").eq("user_id",data.session.user.id).maybeSingle();
   if(!p){ equipeVeiculo(true); return; }
   await portal(data.session);
@@ -1376,7 +1380,7 @@ async function equipeVeiculo2(primeira){
   const v=(document.querySelector('.eq-veic:not(.sec)')||{dataset:{}}).dataset.v||"moto";
   const r=await sbc.rpc("equipe_meu_perfil",{p_veiculo:v}); if(r.error){ toast(r.error.message); return; }
   closeModal(); toast(primeira?"Pronto! Você já pode soltar e pegar serviços":"Veículo salvo");
-  const {data}=await sbc.auth.getSession(); PTA.aba=null; await portal(data.session);
+  lsSet("rl_modo_moto","1"); const {data}=await sbc.auth.getSession(); PTA.aba=null; await portal(data.session);
 }
 async function portal(session){
   veicLib();
@@ -1395,7 +1399,7 @@ async function portal(session){
 }
 function portalTopo(){
   return `<div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)"><img src="${LOGO_ME}" style="width:46px;height:46px;border-radius:12px">
-    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}${PT.adm?`<button class="btn sm sec pt-sup-btn" onclick="location.hash='suporte';location.reload()" title="Conversas de suporte">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:PT.p&&PT.p.status!=="bloqueado"?`<button class="btn sm sec pt-sup-btn" onclick="supAbrir()" title="Falar com a administração">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
+    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="lsSet('rl_modo_moto','');location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}${PT.adm?`<button class="btn sm sec pt-sup-btn" onclick="lsSet('rl_modo_moto','');location.hash='suporte';location.reload()" title="Conversas de suporte">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:PT.p&&PT.p.status!=="bloqueado"?`<button class="btn sm sec pt-sup-btn" onclick="supAbrir()" title="Falar com a administração">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
 }
 function portalTela(){
   const p=PT.p, box=$("#loginBox"), edit=(p.status==="pendente"||p.status==="recusado");
@@ -1673,7 +1677,7 @@ async function ptApp(){
   spSaldoAtualizar();
 }
 function ptAba(a){
-  PTA.aba=a; document.querySelectorAll(".pt-aba").forEach(b=>b.classList.toggle("on",b.dataset.a===a));
+  PTA.aba=a; if(PT.adm) lsSet("rl_modo_aba",a); document.querySelectorAll(".pt-aba").forEach(b=>b.classList.toggle("on",b.dataset.a===a));
   if(a!=="receber" && !PT.p.disponivel) ptPararGps();
   $("#loginBox").style.maxWidth=a==="gestao"?"1240px":"980px";
   if(a==="enviar") ptEnviarTela(); else if(a==="gestao") ptGestaoTela(); else if(a==="receber") ptReceberTela(); else portalTela();
@@ -5302,7 +5306,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="9715b20e1c";
+<script>(function(){var V="058d65b0bd";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
