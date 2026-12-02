@@ -5385,7 +5385,7 @@ function credDesenhar(){
   const semSaldo=CRD.lista.filter(x=>!x.isento&&Number(x.saldo)<1).length, grat=CRD.lista.filter(x=>x.isento).length;
   $("#cfgCred").innerHTML=`
   <div class="card cred-topo ${C.cobrar?"on":""}"><div style="flex:1;min-width:240px"><b style="font-size:16px">Cobrança de créditos: ${C.cobrar?"🟢 LIGADA":"⚪ DESLIGADA"}</b>
-      <div class="muted small" style="margin-top:4px">1 crédito = ${brl(C.valor_credito)} · por O.S.: ${credFmt(C.creditos_envia)} de quem solta (ao soltar, volta se cancelar) e ${credFmt(C.creditos_pega)} de quem pega (ao concluir) · recarga mínima ${brl(10)}.<br>${C.cobrar?"Quem não é gratuito e está sem saldo não consegue soltar nem pegar serviço.":"Com a cobrança desligada ninguém é cobrado nem bloqueado. Ligue quando todos estiverem prontos."}</div></div>
+      <div class="muted small" style="margin-top:4px">1 crédito = ${brl(C.valor_credito)} · por O.S.: ${credFmt(C.creditos_envia)} de quem solta e ${credFmt(C.creditos_pega)} de quem pega, ambos descontados quando o motoboy retira a carga (cancelado antes da retirada não desconta nada) · recarga mínima ${brl(10)}.<br>${C.cobrar?"Quem não é gratuito e está sem saldo não consegue soltar nem pegar serviço.":"Com a cobrança desligada ninguém é cobrado nem bloqueado. Ligue quando todos estiverem prontos."}</div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="small" style="display:flex;align-items:center;gap:6px;margin:0">🎁 Boas-vindas<input id="crBV" type="number" min="0" step="1" value="${Number(C.boas_vindas)||0}" style="width:70px">créditos</label><button class="btn sm sec" onclick="credSalvarCfg()">Salvar</button>
       <button class="btn ${C.cobrar?"sec":""}" onclick="credCobrar(${!C.cobrar})">${C.cobrar?"Desligar cobrança":"Ligar cobrança"}</button></div></div>
   <div class="sp-ds-kpis" style="margin:12px 0">${[["Recebido em recargas (mês)",brl(CRD.res.recebido||0)],["Créditos vendidos (mês)",credFmt(CRD.res.creditos_vendidos)],["Créditos usados (mês)",credFmt(CRD.res.usados)],["Cortesias (mês)",credFmt(CRD.res.cortesia)],["Sem saldo",semSaldo],["Uso gratuito",grat]].map(([l,v])=>`<div class="card"><div class="muted small">${l}</div><b>${v}</b></div>`).join("")}</div>
@@ -5403,7 +5403,7 @@ async function credSalvarCfg(extra){ const C=CRD.cfg, v={valor_credito:C.valor_c
 function credCobrar(on){
   if(!on){ credSalvarCfg({cobrar:false}); return; }
   const sem=CRD.lista.filter(x=>!x.isento&&Number(x.saldo)<1).length;
-  openModal(`<div class="modal-h">Ligar a cobrança de créditos?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">A partir de agora cada O.S. desconta os créditos de quem solta e de quem pega.</p>
+  openModal(`<div class="modal-h">Ligar a cobrança de créditos?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">A partir de agora cada O.S. desconta os créditos de quem solta e de quem pega, no momento em que o motoboy retira a carga. Quem estiver marcado como gratuito não paga; quem não for gratuito e estiver sem saldo não consegue soltar nem pegar serviço.</p>
     ${sem?`<p style="margin:0;color:#c92a2a"><b>${sem} cadastro${sem>1?"s":""} sem saldo</b> vai${sem>1?"ão":""} parar de soltar/pegar serviço até recarregar (ou até você marcar como grátis).</p>`:""}</div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="closeModal();credSalvarCfg({cobrar:true})">Ligar cobrança</button></div>`);
 }
