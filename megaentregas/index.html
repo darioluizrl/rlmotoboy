@@ -2194,11 +2194,11 @@ function ptFase(s){
 }
 function ptCancelar(id,status,num){
   const aviso=status==="em_andamento"?"O motoboy já saiu para a entrega. Ele será avisado do cancelamento.":status==="aceito"?"O motoboy escolhido será avisado do cancelamento.":"Ninguém foi escolhido ainda.";
-  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>
+  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>${status==="aberto"?"":`<p class="sm" style="margin:8px 0 0;color:var(--bad)"><b>Atenção:</b> se o motoboy já estiver no local de retirada ou já tiver retirado a carga, será cobrada a <b>taxa de deslocamento de R$ 15,00</b> (paga ao motoboy) e os créditos de quem enviou e de quem pegou serão descontados.</p>`}
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: cliente desistiu"></textarea></div></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Não cancelar</button><button class="btn" style="background:var(--bad)" onclick="ptCancelar2('${id}')">Sim, cancelar serviço</button></div>`);
 }
-async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
+async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast(r.data==="taxa"?"Serviço cancelado · taxa de deslocamento de R$ 15,00 aplicada":"Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
 function ptDesistirAceito(id,num){
   openModal(`<div class="modal-h">Desistir do serviço #${num}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">O serviço volta para a lista e quem enviou será avisado.</p>
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: problema com a moto"></textarea></div></div>
@@ -5435,7 +5435,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="c0de9eec2f";
+<script>(function(){var V="653ef78c61";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

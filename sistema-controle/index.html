@@ -2190,11 +2190,11 @@ function ptFase(s){
 }
 function ptCancelar(id,status,num){
   const aviso=status==="em_andamento"?"O motoboy já saiu para a entrega. Ele será avisado do cancelamento.":status==="aceito"?"O motoboy escolhido será avisado do cancelamento.":"Ninguém foi escolhido ainda.";
-  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>
+  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>${status==="aberto"?"":`<p class="sm" style="margin:8px 0 0;color:var(--bad)"><b>Atenção:</b> se o motoboy já estiver no local de retirada ou já tiver retirado a carga, será cobrada a <b>taxa de deslocamento de R$ 15,00</b> (paga ao motoboy) e os créditos de quem enviou e de quem pegou serão descontados.</p>`}
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: cliente desistiu"></textarea></div></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Não cancelar</button><button class="btn" style="background:var(--bad)" onclick="ptCancelar2('${id}')">Sim, cancelar serviço</button></div>`);
 }
-async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
+async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast(r.data==="taxa"?"Serviço cancelado · taxa de deslocamento de R$ 15,00 aplicada":"Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
 function ptDesistirAceito(id,num){
   openModal(`<div class="modal-h">Desistir do serviço #${num}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">O serviço volta para a lista e quem enviou será avisado.</p>
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: problema com a moto"></textarea></div></div>
