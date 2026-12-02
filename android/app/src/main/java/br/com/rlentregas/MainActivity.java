@@ -135,6 +135,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 pedirAvisos();
                 DispService.ligar(MainActivity.this, url, chave, token);
+                web.postDelayed(MainActivity.this::pedirSemRestricaoBateria, 2500);
             });
             return true;
         }
@@ -159,6 +160,18 @@ public class MainActivity extends Activity {
 
     private volatile String urlAtual = "";
     private boolean paginaInterna() { return hostInterno(Uri.parse(urlAtual == null ? "" : urlAtual)); }
+
+    /** Uma vez só: pede para o Android não restringir o app na bateria (sem isso a localização para com a tela apagada). */
+    private void pedirSemRestricaoBateria() {
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("sp_disp_cfg", MODE_PRIVATE);
+            if (sp.getBoolean("bat_pedido", false)) return;
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm == null || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+            sp.edit().putBoolean("bat_pedido", true).apply();
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {}
+    }
 
     /** Android 13+: pede permissão para mostrar os avisos de serviço novo. */
     private void pedirAvisos() {

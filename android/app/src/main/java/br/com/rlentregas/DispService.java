@@ -20,6 +20,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -59,6 +60,8 @@ public class DispService extends Service implements LocationListener {
     private final Set<String> vistos = new HashSet<>();
     private final Set<String> meusVistos = new HashSet<>();
     private boolean primeiraBusca = true;
+    private long avUlt = -1;                       // último aviso (mensagem etc.) já visto
+    private PowerManager.WakeLock wl;              // mantém o processador acordado com a tela apagada
 
     /** Liga (ou atualiza o token) a partir da página do app. */
     static void ligar(Context c, String url, String chave, String token) {
@@ -96,6 +99,10 @@ public class DispService extends Service implements LocationListener {
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID_FIXO, fixa, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         else startForeground(ID_FIXO, fixa);
         if (url == null || chave == null || token == null) { pararTudo(); return START_NOT_STICKY; }
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && (wl == null || !wl.isHeld())) { wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "soltoupegou:disp"); wl.setReferenceCounted(false); wl.acquire(); }
+        } catch (Exception ignored) {}
         ligarGps();
         h.removeCallbacksAndMessages(null);
         h.post(this::ciclo);
@@ -112,16 +119,17 @@ public class DispService extends Service implements LocationListener {
         Looper lp = fio.getLooper();
         try {
             if (fina && lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15_000, 25, this, lp);
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15_000, 0, this, lp);
         } catch (Exception ignored) {}
         try {
             if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 20_000, 50, this, lp);
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 20_000, 0, this, lp);
         } catch (Exception ignored) {}
         try {
             Location a = fina ? lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) : null;
             Location b = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-            ultima = melhor(a, b);
+            Location c = lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
+            ultima = melhor(melhor(a, b), c);
         } catch (Exception ignored) {}
     }
 
@@ -152,21 +160,46 @@ public class DispService extends Service implements LocationListener {
                 }
             }
         } catch (Exception ignored) {}
+        try { ciclarAvisos(); } catch (Exception ignored) {}
         h.postDelayed(this::ciclo, INTERVALO_MS);
     }
 
+    /** Mensagens do chat, suporte, interessado novo, pagamento… Não depende de localização: roda a cada ciclo. */
+    private void ciclarAvisos() throws Exception {
+        JSONObject b = new JSONObject();
+        b.put("p_token", token); b.put("p_depois", avUlt);
+        JSONObject r = chamar("avisos_ping", b);
+        if (r == null || !r.optBoolean("ok", false)) return;
+        long ult = r.optLong("ult", avUlt);
+        JSONArray it = r.optJSONArray("itens");
+        if (avUlt >= 0 && it != null && !appNaFrente) {
+            for (int i = 0; i < it.length(); i++) {
+                JSONObject a = it.optJSONObject(i); if (a == null) continue;
+                if ("escolhido".equals(a.optString("tipo"))) continue;   // esse já é avisado por tratarMeus
+                avisar(3000 + (int) (a.optLong("id") % 100000), a.optString("titulo"), a.optString("texto"));
+            }
+        }
+        avUlt = Math.max(avUlt, ult);
+    }
+
     private JSONObject ping(double lat, double lon) {
+        try {
+            JSONObject b = new JSONObject();
+            b.put("p_token", token); b.put("p_lat", lat); b.put("p_lon", lon);
+            return chamar("disp_ping", b);
+        } catch (Exception e) { return null; }
+    }
+
+    private JSONObject chamar(String rpc, JSONObject b) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/disp_ping").openConnection();
+            c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/" + rpc).openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(15_000); c.setReadTimeout(20_000);
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("apikey", chave);
             if (chave.startsWith("eyJ")) c.setRequestProperty("Authorization", "Bearer " + chave);
-            JSONObject b = new JSONObject();
-            b.put("p_token", token); b.put("p_lat", lat); b.put("p_lon", lon);
             try (OutputStream o = c.getOutputStream()) { o.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
             if (c.getResponseCode() != 200) return null;
             try (InputStream in = c.getInputStream()) {
@@ -280,6 +313,7 @@ public class DispService extends Service implements LocationListener {
     public void onDestroy() {
         try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
         if (h != null) h.removeCallbacksAndMessages(null);
+        try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception ignored) {}
         if (fio != null) fio.quitSafely();
         super.onDestroy();
     }
