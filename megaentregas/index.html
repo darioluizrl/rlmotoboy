@@ -2097,7 +2097,7 @@ function ptMeuAbrir(id){
       `:""}
     </div>
     <div class="modal-f" style="flex-wrap:wrap;gap:8px">
-      ${s.status==="aberto"?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${s.id}')">Cancelar serviço</button>${n?`<button class="btn in" onclick="closeModal();ptCandidatos('${s.id}',${s.numero})">🙋 Ver ${n} interessado${n>1?"s":""} e escolher</button>`:""}`:""}
+      ${["aberto","aceito","em_andamento"].includes(s.status)?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${s.id}','${s.status}',${s.numero})">Cancelar serviço</button>`:""}${s.status==="aberto"?`${n?`<button class="btn in" onclick="closeModal();ptCandidatos('${s.id}',${s.numero})">🙋 Ver ${n} interessado${n>1?"s":""} e escolher</button>`:""}`:""}
       ${s.status==="em_andamento"&&s.rastreio_ver?`<a class="btn in" target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(s.rastreio_ver)}">📍 Ao vivo</a>`:""}
       ${["em_andamento","concluido"].includes(s.status)&&s.rastreio_ver?`<button class="btn sec" onclick="closeModal();ptLinksCliente('${s.id}')">📲 Link para o cliente</button>`:""}
       ${s.status==="concluido"?`<button class="btn sec" onclick="closeModal();ptComprovante('${s.id}')">🧾 Comprovante de entrega</button>`:""}
@@ -2174,7 +2174,19 @@ function ptFase(s){
   if(m>=Number(d.minutos_ate_ampliar??5)) return `📡 até ${String(pv.raio_maximo_km??d.raio_maximo_km??10).replace(".",",")} km`;
   return `📡 até ${String(pv.raio_inicial_km??d.raio_inicial_km??3).replace(".",",")} km`;
 }
-async function ptCancelar(id){ const r=await sbc.rpc("servico_cancelar",{p_id:id}); if(r.error){ toast(r.error.message); return; } toast("Serviço cancelado"); ptMeus(); }
+function ptCancelar(id,status,num){
+  const aviso=status==="em_andamento"?"O motoboy já saiu para a entrega. Ele será avisado do cancelamento.":status==="aceito"?"O motoboy escolhido será avisado do cancelamento.":"Ninguém foi escolhido ainda.";
+  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>
+    <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: cliente desistiu"></textarea></div></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Não cancelar</button><button class="btn" style="background:var(--bad)" onclick="ptCancelar2('${id}')">Sim, cancelar serviço</button></div>`);
+}
+async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
+function ptDesistirAceito(id,num){
+  openModal(`<div class="modal-h">Desistir do serviço #${num}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">O serviço volta para a lista e quem enviou será avisado.</p>
+    <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: problema com a moto"></textarea></div></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Voltar</button><button class="btn" style="background:var(--bad)" onclick="ptDesistirAceito2('${id}')">Sim, desistir</button></div>`);
+}
+async function ptDesistirAceito2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_desistir_aceito",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast("Você desistiu do serviço. Ele voltou para a lista."); await ptTrabalhos(); ptBuscar(); }
 function ptHa(t){ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000)); return m<1?"agora":m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:dataBR(t); }
 /* ---------- quem RECEBE: serviços perto (precisa da localização) ---------- */
 function ptReceberTela(){
@@ -2339,7 +2351,8 @@ async function ptTrabalhos(){
         ${t.quem_enviou?`<div class="small" style="font-weight:600">🏪 ${esc(t.quem_enviou)}</div>`:""}
         <div class="small">🏁 ${esc(t.retirada.e)}<br>📦 ${esc(ult.e||"")}${t.paradas.length>1?` <span class="muted">(+${t.paradas.length-1} entrega${t.paradas.length>2?"s":""})</span>`:""}</div><div class="prv-1" data-prv="${t.id}">${PRV[t.id]?prvLinha(PRV[t.id]):""}</div><div class="muted small">Quem enviou: <b>${esc(t.quem_enviou||"")}</b> · ${t.agendado_para?"📅 "+new Date(t.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"⚡ Agora"}</div></div>
         <div style="display:flex;flex-direction:column;gap:6px">${t.status==="aceito"?`<button class="btn pt-quero" onclick="ptIniciar('${t.id}')">▶ Iniciar serviço</button>`:`<button class="btn pt-quero" onclick="ptExec('${t.id}')">🚦 Continuar serviço</button>`}
-        <button class="btn sec" onclick="ptChat('${t.id}','Serviço #${t.numero}')">💬 Conversar</button></div></div>`
+        <button class="btn sec" onclick="ptChat('${t.id}','Serviço #${t.numero}')">💬 Conversar</button>
+        ${t.status==="aceito"?`<button class="btn sec" style="color:var(--bad)" onclick="ptDesistirAceito('${t.id}',${t.numero})">Desistir</button>`:`<div class="muted small" style="max-width:120px">Para cancelar, fale com quem enviou pelo chat.</div>`}</div></div>`
       : `<div class="pt-trab"><div style="flex:1"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"";
 }
 /* ---------- execução do serviço (quem pegou) ---------- */
@@ -2876,7 +2889,7 @@ async function ctAbrir(id){
       ${x.status==="concluido"?`<div class="pg-box"><b>💸 Pagamento</b><div class="small">${x.recebido_em?"✅ Baixa feita "+ptHa(x.recebido_em):x.nao_recebi_em?"⚠️ Motoboy/motorista informou que NÃO recebeu "+ptHa(x.nao_recebi_em)+(x.nao_recebi_obs?` — “${esc(x.nao_recebi_obs)}”`:""):x.pago_em?"⏳ Empresa informou pagamento "+ptHa(x.pago_em)+", sem baixa ainda":"💸 Empresa ainda não informou pagamento"}</div>
         <div class="row" style="gap:8px;flex-wrap:wrap">${x.pag_comprovante?`<button class="btn sm sec" onclick="pagVerComp('${esc(x.pag_comprovante)}')">🧾 Ver comprovante</button>`:""}${x.recebido_em?"":`<button class="btn sm" onclick="ctPagConfirmar('${x.id}',${x.numero})">✅ Confirmar pagamento (admin)</button>`}</div></div>`:""}
       <div><b>Interessados</b><div id="ctCands" class="small muted">Carregando…</div></div></div>
-    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button>${x.quem_pegou?`<button class="btn" onclick="ptChat('${x.id}','Serviço #${x.numero} — conversa')">💬 Ver conversa</button>`:""}</div>`);
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button>${["aberto","aceito","em_andamento"].includes(x.status)?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${x.id}','${x.status}',${x.numero})">Cancelar serviço</button>`:""}${x.quem_pegou?`<button class="btn" onclick="ptChat('${x.id}','Serviço #${x.numero} — conversa')">💬 Ver conversa</button>`:""}</div>`);
   if(["aceito","em_andamento","concluido"].includes(x.status)) mpCarregar(x.id);
   if(x.status!=="cancelado") prvCarregar([x.id]);
   const r=await sbc.rpc("servico_candidatos",{p_id:id}); const b=$("#ctCands"); if(!b) return;
@@ -5361,7 +5374,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="6593687de6";
+<script>(function(){var V="325d4811e2";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
