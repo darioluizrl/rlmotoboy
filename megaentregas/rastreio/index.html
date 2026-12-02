@@ -320,13 +320,27 @@ async function clAtualizar(){
   else if(r.antes>0) st=`<div class="st on">🏍 A caminho${r.antes>1?" · "+r.antes+" entregas antes da sua":" · 1 entrega antes da sua"}<small>${prev?"Previsão às "+hora(r.prev)+(min>1?" (em ~"+min+" min)":""):""}</small></div>`;
   else st=`<div class="st ${semSinal?"ag":"on"}">${semSinal?"Sem sinal do entregador há "+Math.round(seg/60)+" min":"🏍 A caminho da sua entrega"}<small>${prev?"Chega "+(min>1?"em ~"+min+" min · ":"")+"previsão "+hora(r.prev):""}</small></div>`;
   $("#stBox").innerHTML=st;
-  $("#info").innerHTML=`<b>Entrega ${r.total>1?r.ponto+" de "+r.total:""} · pedido #${esc(r.numero)}</b><div class="sm" style="margin-top:4px">📦 ${esc(r.endereco)}</div>${r.entregador?`<div class="sm muted" style="margin-top:4px">Entregador: ${esc(r.entregador)}</div>`:""}<div id="foto"></div>`;
+  $("#info").innerHTML=`<b>Entrega ${r.total>1?r.ponto+" de "+r.total:""} · pedido #${esc(r.numero)}</b><div class="sm" style="margin-top:4px">📦 ${esc(r.endereco)}</div>${r.entregador?`<div class="sm muted" style="margin-top:4px">Entregador: ${esc(r.entregador)}</div>`:""}<div id="foto"></div><div class="sm muted" style="margin-top:8px">🔵 rota até você · 🟠 caminho que o entregador já percorreu</div>`;
   if(r.feito_em&&r.tem_foto&&!cfoto){ cfoto=true; clFoto(); }
   if(r.la!=null && !cdest){ cdest=true; L.marker([r.la,r.lo],{icon:pin("#0f9d58","📦")}).addTo(cmap).bindPopup("Sua entrega"); cmap.setView([r.la,r.lo],15); }
   if(r.lat!=null){
     if(!cmk) cmk=L.marker([r.lat,r.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(cmap).bindPopup("Entregador"); else cmk.setLatLng([r.lat,r.lon]);
     if(r.la!=null && !clAtualizar._fit){ clAtualizar._fit=1; cmap.fitBounds([[r.la,r.lo],[r.lat,r.lon]],{padding:[40,40],maxZoom:16}); }
   } else if(cmk){ cmap.removeLayer(cmk); cmk=null; }
+  clPercurso(r).catch(()=>{});
+}
+let clCam=null, clRotaK=null;
+/* percurso: caminho já feito (laranja) + rota pelas ruas do entregador até o endereço do cliente (azul) */
+async function clPercurso(r){
+  if(!clCam) clCam=L.layerGroup().addTo(cmap);
+  const tr=(r.trilha||[]).map(x=>[x[0],x[1]]);
+  const dest=r.la!=null?[r.la,r.lo]:null, pos=r.lat!=null?[r.lat,r.lon]:null;
+  let plan=null;
+  if(pos&&dest){ const k=Math.round(pos[0]*1000)+","+Math.round(pos[1]*1000)+">"+dest[0]+","+dest[1];
+    if(rotaC[k]===undefined) rotaC[k]=(await rotaLinha([pos,dest]))||false; plan=rotaC[k]; clRotaK=k; }
+  clCam.clearLayers();
+  if(plan||(pos&&dest)) L.polyline(plan||[pos,dest],{color:"#2563eb",weight:5,opacity:.75,dashArray:plan?null:"8 8"}).addTo(clCam);
+  if(tr.length>1) L.polyline(tr,{color:"#e8590c",weight:4,opacity:.9}).addTo(clCam);
 }
 async function clFoto(){
   try{
