@@ -57,10 +57,11 @@ jobs:
       - name: Publicar o APK no site (pasta download)
         run: |
           mkdir -p download
-          cp android/app/build/outputs/apk/release/app-release.apk download/megaentregas.apk
+          cp android/app/build/outputs/apk/release/app-release.apk download/soltoupegou.apk
+          cp android/app/build/outputs/apk/release/app-release.apk download/megaentregas.apk   # nome antigo: links já enviados continuam funcionando
           echo "{\"versao\":\"1.0.${{ github.run_number }}\",\"data\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > download/versao.json
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add download/megaentregas.apk download/versao.json
+          git add download/soltoupegou.apk download/megaentregas.apk download/versao.json
           git commit -m "APK Soltou, Pegou 1.0.${{ github.run_number }} [skip ci]" || exit 0
           git pull --rebase origin main && git push

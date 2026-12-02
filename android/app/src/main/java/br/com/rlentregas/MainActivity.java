@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
         public void baixarAtualizacao() {
             if (!paginaInterna()) return;
             runOnUiThread(() -> {
-                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/megaentregas.apk"))); } catch (Exception e) { }
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/soltoupegou.apk"))); } catch (Exception e) { }
             });
         }
     }
