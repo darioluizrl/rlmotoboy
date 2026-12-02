@@ -46,7 +46,9 @@ public class DispService extends Service implements LocationListener {
 
     static final String PREFS = "sp_disp";
     static final String CANAL_FIXO = "sp_disponivel";
-    static final String CANAL_SERV = "sp_servicos3";      // canal novo: o som só muda em canal novo
+    static final String CANAL_SERV = "sp_servicos4";      // canal novo: o som só muda em canal novo
+    static final String CANAL_MSG = "sp_mensagens1";
+    static final String CANAL_SERV_VELHO3 = "sp_servicos3";
     static final String CANAL_SERV_VELHO = "sp_servicos";
     static final String CANAL_SERV_VELHO2 = "sp_servicos2";
     static final int ID_FIXO = 1;
@@ -177,7 +179,8 @@ public class DispService extends Service implements LocationListener {
             for (int i = 0; i < it.length(); i++) {
                 JSONObject a = it.optJSONObject(i); if (a == null) continue;
                 if ("escolhido".equals(a.optString("tipo"))) continue;   // esse já é avisado por tratarMeus
-                avisar(3000 + (int) (a.optLong("id") % 100000), a.optString("titulo"), a.optString("texto"));
+                boolean msg = "chat".equals(a.optString("tipo")) || "suporte".equals(a.optString("tipo"));
+                avisar(3000 + (int) (a.optLong("id") % 100000), a.optString("titulo"), a.optString("texto"), false, msg ? CANAL_MSG : CANAL_SERV);
             }
         }
         avUlt = Math.max(avUlt, ult);
@@ -265,13 +268,14 @@ public class DispService extends Service implements LocationListener {
         if (nm != null) nm.notify(ID_FIXO, avisoFixo(t, txt));
     }
 
-    private void avisar(int id, String t, String txt) { avisar(id, t, txt, false); }
+    private void avisar(int id, String t, String txt) { avisar(id, t, txt, false, CANAL_SERV); }
+    private void avisar(int id, String t, String txt, boolean insistente) { avisar(id, t, txt, insistente, CANAL_SERV); }
 
     /** insistente: o som repete até a pessoa abrir ou dispensar o aviso (serviço novo perto); some sozinho em 45 s. */
-    private void avisar(int id, String t, String txt, boolean insistente) {
+    private void avisar(int id, String t, String txt, boolean insistente, String canal) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CANAL_SERV) : new Notification.Builder(this);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, canal) : new Notification.Builder(this);
         b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(t).setContentText(txt)
          .setStyle(new Notification.BigTextStyle().bigText(txt))
          .setAutoCancel(true).setContentIntent(abrirApp());
@@ -295,10 +299,20 @@ public class DispService extends Service implements LocationListener {
         serv.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 600});
         serv.enableLights(true);
         serv.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        serv.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/buzina"),
+        serv.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/alerta"),
             new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         nm.createNotificationChannel(serv);
+        NotificationChannel msg = new NotificationChannel(CANAL_MSG, "Mensagens", NotificationManager.IMPORTANCE_HIGH);
+        msg.setDescription("Mensagens do chat do serviço e do suporte");
+        msg.enableVibration(true);
+        msg.setVibrationPattern(new long[]{0, 300, 200, 300});
+        msg.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        msg.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/campainha"),
+            new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        nm.createNotificationChannel(msg);
+        nm.deleteNotificationChannel(CANAL_SERV_VELHO3);
         nm.deleteNotificationChannel(CANAL_SERV_VELHO);
         nm.deleteNotificationChannel(CANAL_SERV_VELHO2);
     }
