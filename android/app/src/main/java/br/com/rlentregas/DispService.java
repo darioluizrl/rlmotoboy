@@ -46,8 +46,9 @@ public class DispService extends Service implements LocationListener {
 
     static final String PREFS = "sp_disp";
     static final String CANAL_FIXO = "sp_disponivel";
-    static final String CANAL_SERV = "sp_servicos2";      // canal novo: o som só muda em canal novo
+    static final String CANAL_SERV = "sp_servicos3";      // canal novo: o som só muda em canal novo
     static final String CANAL_SERV_VELHO = "sp_servicos";
+    static final String CANAL_SERV_VELHO2 = "sp_servicos2";
     static final int ID_FIXO = 1;
     static final long INTERVALO_MS = 30_000;      // procura serviços a cada 30 s
     static volatile boolean appNaFrente = false;   // a tela do app já mostra a lista; não precisa avisar
@@ -294,11 +295,12 @@ public class DispService extends Service implements LocationListener {
         serv.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 600});
         serv.enableLights(true);
         serv.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        serv.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION),
+        serv.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/buzina"),
             new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         nm.createNotificationChannel(serv);
         nm.deleteNotificationChannel(CANAL_SERV_VELHO);
+        nm.deleteNotificationChannel(CANAL_SERV_VELHO2);
     }
 
     private void pararTudo() {
