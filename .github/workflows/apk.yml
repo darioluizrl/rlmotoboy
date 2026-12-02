@@ -43,7 +43,7 @@ jobs:
         run: |
           echo "$KS" | base64 -d > "$RUNNER_TEMP/rl.keystore"
           export RL_KEYSTORE_FILE="$RUNNER_TEMP/rl.keystore"
-          cd android && gradle assembleRelease --no-daemon --stacktrace
+          cd android && gradle assembleRelease bundleRelease --no-daemon --stacktrace
           rm -f "$RUNNER_TEMP/rl.keystore"
 
       - name: Conferir a assinatura (tem que ser a chave registrada no Google)
@@ -53,6 +53,13 @@ jobs:
           "$SIGNER" verify --print-certs "$APK" | tee certs.txt
           grep -qi "SHA-256 digest: c077e258bf5acb952178ea37d37160d0aac666cec14c90fc51d2562848a5f147" certs.txt \
             || { echo "::error::O APK não está assinado com a chave registrada"; exit 1; }
+
+      - name: Guardar o AAB para a Play Store
+        uses: actions/upload-artifact@v4
+        with:
+          name: soltoupegou-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
 
       - name: Publicar o APK no site (pasta download)
         run: |
