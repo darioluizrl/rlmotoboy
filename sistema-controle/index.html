@@ -1186,7 +1186,7 @@ function emailCadastrar(){
     delete $("#ov").dataset.travado; closeModal(); toast("E-mail cadastrado ✅ Da próxima vez entre com "+a);
     const ub=$("#userBar span"); if(ub) ub.textContent="👤 "+a; };
 }
-async function sbSair(){ lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
+async function sbSair(){ if(typeof ptEmServico==="function"&&ptEmServico()&&!PT.adm){ toast(PT_MSG_SERVICO); return; } lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="400px";
   const CT_=!!window.RL_CENTRAL;
@@ -2208,7 +2208,18 @@ async function ptAjustesSalvar(){
   const r=await sbc.rpc("meus_ajustes",{p_quer:l}); if(r.error){ toast(r.error.message); return; }
   PT.p.quer_veiculos=l; closeModal(); toast("Ajustes salvos"); ptDispTela(); if(PT.p.disponivel) ptBuscar();
 }
+async function ptGuardaCarregar(){ try{ if(typeof PT==="undefined"||!PT.uid||typeof sbc==="undefined"||!sbc||document.visibilityState!=="visible") return; const r=await sbc.rpc("meus_trabalhos"); if(r.error||!r.data) return; PTA.trab=r.data; ptGuarda(); }catch(e){} }
+setInterval(ptGuardaCarregar,60000); window.addEventListener("load",()=>setTimeout(ptGuardaCarregar,4000));
+/* Quem está com serviço aceito/em andamento não pode sair do app, ficar indisponível nem fechar: a empresa acompanha pelo mapa */
+function ptEmServico(){ return (PTA.trab||[]).some(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)); }
+function ptGuarda(){
+  const on=ptEmServico(); PTA.guarda=on;
+  try{ if(window.SPNativo&&SPNativo.segurar) SPNativo.segurar(on); }catch(e){}
+  if(on&&!PTA.beforeUnl){ PTA.beforeUnl=e=>{ if(PTA.guarda){ e.preventDefault(); e.returnValue=""; return ""; } }; window.addEventListener("beforeunload",PTA.beforeUnl); }
+}
+const PT_MSG_SERVICO="Você está com um serviço em andamento. Termine ou desista do serviço antes de sair ou ficar indisponível.";
 async function ptDispTrocar(){
+  if(PT.p.disponivel && ptEmServico()){ toast(PT_MSG_SERVICO); return; }
   const ligar=!PT.p.disponivel, sw=document.querySelector(".pt-sw"); if(sw) sw.disabled=true;
   if(ligar){
     if(!("geolocation" in navigator)){ ptDispTela("Este aparelho não permite localização."); return; }
@@ -2309,7 +2320,7 @@ async function ptTrabalhos(){
   const box=$("#prTrab"); if(!box) return;
   const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; }
   const L=(r.data||[]).filter(t=>t.minha==="escolhida"&&(["aceito","em_andamento"].includes(t.status)||t.status==="concluido"&&(!t.recebido_em||Date.now()-new Date(t.concluido_em)<24*3600e3)) || t.minha==="recusada"&&Date.now()-new Date(t.criado_em)<6*3600e3);
-  PTA.trab=r.data||[]; ptGanhos();
+  PTA.trab=r.data||[]; ptGuarda(); ptGanhos();
   { const eid=PTA.trab.filter(t=>t.minha==="escolhida"&&t.status==="aceito").map(t=>t.id); if(PTA.escV&&eid.some(i=>!PTA.escV.has(i))) ptSom(); PTA.escV=new Set(eid); }
   const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&t.status==="em_andamento");
   if(andamento) ptRastLigar(andamento.id); else ptRastDesligar();
@@ -2317,7 +2328,8 @@ async function ptTrabalhos(){
   setTimeout(()=>prvCarregar(PTA.trab.filter(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)).map(t=>t.id)),50);
   const atr=PTA.trab.filter(t=>t.minha==="escolhida"&&t.status==="concluido"&&!t.recebido_em&&!t.nao_recebi_em&&Date.now()-new Date(t.concluido_em)>48*3600e3);
   const ban=atr.length?`<div class="pg-alerta"><b>🔒 Você está sem receber serviços novos</b><div class="small" style="margin-top:4px">Tem ${atr.length} serviço${atr.length>1?"s":""} concluído${atr.length>1?"s":""} há mais de 48 horas sem baixa do pagamento. Toque em <b>"Recebi o pagamento"</b> ou <b>"Não recebi"</b> abaixo para liberar.</div></div>`:"";
-  box.innerHTML=(L.length||ban)?ban+`<div class="pt-card"><b>📋 Meus trabalhos</b>${L.map(t=>{ const ult=t.paradas[t.paradas.length-1]||{};
+  const emS=ptEmServico()?`<div class="pg-alerta" style="border-color:#E8590C"><b>🛵 Serviço em andamento</b><div class="small" style="margin-top:4px">Não saia nem feche o app enquanto estiver com um serviço: a empresa acompanha você pelo mapa. O botão Voltar só minimiza.</div></div>`:"";
+  box.innerHTML=(L.length||ban)?emS+ban+`<div class="pt-card"><b>📋 Meus trabalhos</b>${L.map(t=>{ const ult=t.paradas[t.paradas.length-1]||{};
     if(t.minha==="escolhida"&&t.status==="concluido") return ptTrabPag(t);
     return t.minha==="escolhida" ? `<div class="pt-trab ok"><div style="flex:1"><b>${t.status==="em_andamento"?"🚦 Em andamento":"✅ Você foi escolhido"} · #${t.numero} · ${brl(t.valor)}</b> ${fpTag(t)}
         ${t.quem_enviou?`<div class="small" style="font-weight:600">🏪 ${esc(t.quem_enviou)}</div>`:""}

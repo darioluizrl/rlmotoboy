@@ -29,6 +29,7 @@ import android.widget.Toast;
  * toda melhoria publicada no site chega no app sem precisar instalar um APK novo.
  */
 public class MainActivity extends Activity {
+    private volatile boolean segurarApp = false;
 
     /** Endereço fixo de entrada. A página /central/ decide para onde ir (teste ou oficial). */
     private static final String INICIO = "https://darioluizrl.github.io/rlmotoboy/central/";
@@ -141,6 +142,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void desligar() { if (paginaInterna()) DispService.desligar(MainActivity.this); }
+        /** Com serviço em andamento a página pede para o botão Voltar só minimizar (não fechar) o app. */
+        @JavascriptInterface
+        public void segurar(boolean sim) { if (paginaInterna()) segurarApp = sim; }
         @JavascriptInterface
         public boolean ligado() { return DispService.ligado(MainActivity.this); }
         /** Versão instalada do app (ex.: "1.0.9"): a página compara com a última publicada e avisa quando há APK novo. */
@@ -236,6 +240,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (segurarApp) { moveTaskToBack(true); return; }   // serviço em andamento: não fecha o app
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
