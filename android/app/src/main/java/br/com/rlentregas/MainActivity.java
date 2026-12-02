@@ -123,6 +123,19 @@ public class MainActivity extends Activity {
         public void desligar() { if (paginaInterna()) DispService.desligar(MainActivity.this); }
         @JavascriptInterface
         public boolean ligado() { return DispService.ligado(MainActivity.this); }
+        /** Versão instalada do app (ex.: "1.0.9"): a página compara com a última publicada e avisa quando há APK novo. */
+        @JavascriptInterface
+        public String versao() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+        }
+        /** Abre o download do APK novo no navegador do celular (depois é só tocar para instalar por cima). */
+        @JavascriptInterface
+        public void baixarAtualizacao() {
+            if (!paginaInterna()) return;
+            runOnUiThread(() -> {
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/megaentregas.apk"))); } catch (Exception e) { }
+            });
+        }
     }
 
     private volatile String urlAtual = "";

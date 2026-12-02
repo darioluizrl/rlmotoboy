@@ -2933,6 +2933,23 @@ function pickEnt(id, st){
     const ent=await resolveEnt("pkEnt"); if(!ent||!ent.id){ $("#pkOk").disabled=false; return; } closeModal(); await setStatus(id, st, ent); });
 }
 
+/* ---------- aviso de versão nova do app Android: a tela se atualiza sozinha, mas o APK não ---------- */
+const APK_URL="https://darioluizrl.github.io/rlmotoboy/download/";
+async function apkConferir(){
+  if(!window.SPNativo||document.getElementById("apkAviso")) return;
+  let atual=0; try{ atual=Number(String(SPNativo.versao()||"").split(".").pop())||0; }catch(e){}   // app antigo (1.0.8 ou menos) não informa a versão: conta como desatualizado
+  let r=null; try{ r=await (await fetch(APK_URL+"versao.json?t="+Date.now(),{cache:"no-store"})).json(); }catch(e){ return; }
+  const nova=Number(String(r&&r.versao||"").split(".").pop())||0; if(!nova||nova<=atual) return;
+  try{ if(sessionStorage.getItem("apk_depois")===String(nova)) return; }catch(e){}
+  const d=document.createElement("div"); d.id="apkAviso"; d.setAttribute("role","alert");
+  d.style.cssText="position:fixed;left:10px;right:10px;top:10px;z-index:10001;background:#16181d;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;font-size:14px";
+  d.innerHTML=`<div style="flex:1"><b>⬆ Nova versão do app (${esc(r.versao)})</b><div style="opacity:.8;font-size:12.5px;margin-top:2px">${SPNativo.baixarAtualizacao?"Baixe e instale por cima, sem desinstalar.":"Abra o Chrome e entre em soltoupegou.com.br/baixar."}</div></div>${SPNativo.baixarAtualizacao?`<button class="btn" id="apkIr" style="white-space:nowrap">Atualizar</button>`:""}<button class="btn sec" id="apkDepois" style="white-space:nowrap">Depois</button>`;
+  document.body.appendChild(d);
+  const ir=$("#apkIr"); if(ir) ir.onclick=()=>{ try{ SPNativo.baixarAtualizacao(); }catch(e){} };
+  $("#apkDepois").onclick=()=>{ try{ sessionStorage.setItem("apk_depois",String(nova)); }catch(e){} d.remove(); };
+}
+window.addEventListener("load",()=>setTimeout(apkConferir,2500));
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") setTimeout(apkConferir,800); });
 /* ---------- Painel do dia: mapa ao vivo compacto (mesmos dados do mapa do Operacional) ---------- */
 const PM={map:null,mk:null,t:null,busy:0};
 const PM_COR={livre:"#0f9d58",escolhido:"#2563eb",em_servico:"#e8590c"};
