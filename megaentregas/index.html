@@ -184,6 +184,10 @@ body:not(.perfil-central) .so-central{display:none!important}
 .cfg-card h3{margin:0 0 4px;font-size:15px}.cfg-card .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .cfg-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 body.perfil-orc #nav button:not([data-v="orcamentos"]):not([data-v="operacional"]){display:none}
+.sup-badge{background:#e03131;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:4px}
+.sup-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:12px}@media(max-width:820px){.sup-grid{grid-template-columns:1fr}}
+.sup-item{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}.sup-item:hover,.sup-item.on{background:var(--brand-l)}.sup-item b{display:flex;gap:6px;align-items:center}.sup-item small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt-sup-btn{position:relative}.pt-sup-btn .sup-badge{position:absolute;top:-6px;right:-6px;margin:0}
 #acBox{position:fixed;z-index:200;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);overflow:hidden;display:none;max-height:300px;overflow-y:auto}
 #acBox .ai{padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid #f1f2f4;display:flex;gap:8px;align-items:flex-start}
 #acBox .ai:last-child{border-bottom:0}
@@ -262,7 +266,7 @@ textarea{resize:vertical;min-height:60px}
 .pt-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}
 .pt-passo{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;margin-top:6px}
 .pt-passo span{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px}
-.pt-in{font-size:15px;padding:11px 12px}.pt-par{display:flex;gap:6px;margin-bottom:6px}.pt-par input{flex:1}
+.pt-in{font-size:15px;padding:11px 12px}.pt-par{display:block;margin-bottom:8px}.pt-parl{display:flex;gap:6px}.pt-parl input{flex:1}.pt-ext{display:flex;gap:6px;margin:6px 0 2px}.pt-ext input{flex:1;min-width:0;font-size:14px;padding:9px 10px}.pt-ext .pt-xn{flex:.9}.pt-ext .pt-xn.bad,.pt-in.bad{border-color:var(--bad)!important;background:#fff5f5}
 .pt-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
 .pt-seg button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;font-weight:700;cursor:pointer;font-size:13.5px}
 .pt-seg button.on{border-color:var(--brand);background:var(--brand-l);color:var(--brand)}
@@ -542,6 +546,7 @@ body.so-portal #login{background:#f6f4f1}
     <button data-v="financeiro">Financeiro</button>
     <button data-v="relatorios">Relatórios</button>
     <button data-v="central" class="so-central">🛰 Soltou, Pegou</button>
+    <button data-v="suporte" class="so-central">💬 Suporte <span id="supBadge" class="sup-badge" style="display:none"></span></button>
     <button data-v="config" class="so-dono">⚙ Configuração</button>
   </nav>
   <div id="userBar" style="display:flex;gap:8px;align-items:center;color:#cbd5e1;font-size:12.5px"></div>
@@ -812,6 +817,13 @@ body.so-portal #login{background:#f6f4f1}
   </section>
 
   <!-- CENTRAL: serviços soltos na Central, candidatos e conversas (administradores) -->
+  <section class="view" id="v-suporte">
+    <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><div><h2>💬 Suporte — conversas com motoboys e empresas</h2><p class="sub" style="margin:0">Quem escreve pelo botão “Suporte” do app aparece aqui. Responda direto.</p></div><div class="spacer"></div><button class="btn sec" onclick="supLista()">Atualizar</button></div>
+    <div class="sup-grid"><div class="panel"><div id="supLista"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
+    <div class="panel"><div class="panel-h" id="supTit">Escolha uma conversa</div><div class="chat-msgs" id="supMsgs" style="height:46vh"></div>
+      <form class="chat-form" id="supF" style="display:none"><textarea id="supT" rows="1" maxlength="1000" placeholder="Responder…"></textarea><button class="btn">Enviar</button></form></div></div>
+  </section>
+
   <section class="view" id="v-central">
     <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><div><h2>🛰 Soltou, Pegou — serviços</h2><p class="sub" style="margin:0">Tudo que foi solto no Soltou, Pegou: quem enviou, quem pegou, interessados e a conversa de cada serviço.</p></div>
       <div class="spacer"></div>
@@ -940,13 +952,13 @@ function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.appe
 function notice(msg){ const n=$("#notice"); n.textContent=msg||""; n.classList.toggle("show",!!msg); }
 
 /* ---------- navegação ---------- */
-const VIEWS = ["painel","dashboard","movs","orcamentos","operacional","clientes","equipe","financeiro","relatorios","central","config"];
+const VIEWS = ["painel","dashboard","movs","orcamentos","operacional","clientes","equipe","financeiro","relatorios","central","suporte","config"];
 function show(v){
   if(!VIEWS.includes(v)) v="painel";
   if(S.papel==="orcamento" && v!=="operacional") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
-  if(v==="central" && !document.body.classList.contains("perfil-central")) v="painel";
+  if((v==="central"||v==="suporte") && !document.body.classList.contains("perfil-central")) v="painel";
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on", el.id==="v-"+v));
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
   render();
@@ -1368,7 +1380,7 @@ async function portal(session){
 }
 function portalTopo(){
   return `<div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)"><img src="${LOGO_ME}" style="width:46px;height:46px;border-radius:12px">
-    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
+    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}${PT.adm?`<button class="btn sm sec pt-sup-btn" onclick="location.hash='suporte';location.reload()" title="Conversas de suporte">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:PT.p&&PT.p.status!=="bloqueado"?`<button class="btn sm sec pt-sup-btn" onclick="supAbrir()" title="Falar com a administração">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
 }
 function portalTela(){
   const p=PT.p, box=$("#loginBox"), edit=(p.status==="pendente"||p.status==="recusado");
@@ -1589,6 +1601,45 @@ function ptUsoMudou(){ const mb=$("#ptMarcaBox"), en=$("#ptEnv"); if(mb&&en) mb.
   const r=$("#ptRec"), b=$("#ptVeiBox"); if(!r||!b) return; const on=r.checked;
   b.style.display=on?"contents":"none"; ["ptVei","ptPla"].forEach(id=>{ const el=$("#"+id); if(el) el.required=on; }); }
 
+
+/* ================= CHAT COM A ADMINISTRAÇÃO ================= */
+const SUP={ult:0,uid:null,t:null,cb:null};
+function supMsgHtml(m,meuAdmin){ const meu=!!m.de_admin===meuAdmin; const h=new Date(m.criado_em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  return `<div class="chat-b ${meu?"eu":""}${m.de_admin?" rl":""}"><div class="chat-n">${meu?"Você":m.de_admin?"🛡 Administração":"Usuário"}</div>${esc(m.texto).replace(/\n/g,"<br>")}<div class="chat-h">${h}</div></div>`; }
+async function supCarregar(user,box,meuAdmin){
+  const r=await sbc.rpc("suporte_listar",{p_user:user||null,p_depois:SUP.ult}); if(r.error){ box.innerHTML=`<p style="color:var(--bad);padding:10px">${esc(r.error.message)}</p>`; return; }
+  const n=r.data||[]; if(!SUP.ult) box.innerHTML=n.length?"":`<p class="muted small" style="text-align:center;padding:14px">Nenhuma mensagem ainda. ${meuAdmin?"":"Escreva abaixo: a administração responde por aqui."}</p>`;
+  if(!n.length) return; if(box.querySelector("p.muted")) box.innerHTML="";
+  n.forEach(m=>{ SUP.ult=Math.max(SUP.ult,m.id); box.insertAdjacentHTML("beforeend",supMsgHtml(m,meuAdmin)); }); box.scrollTop=box.scrollHeight; supBadge(); }
+function supFechar(){ clearInterval(SUP.t); SUP.t=null; }
+/* usuário (motoboy/empresa) */
+function supAbrir(){ supFechar(); SUP.ult=0;
+  openModal(`<div class="modal-h">💬 Falar com a administração</div><div class="chat-info">Dúvida, problema com um serviço ou cadastro? Escreva aqui. A equipe responde nesta tela.</div>
+    <div class="chat-msgs" id="supMsgsU"><p class="muted small" style="text-align:center">Carregando…</p></div>
+    <form class="chat-form" id="supFU"><textarea id="supTU" rows="1" maxlength="1000" placeholder="Escreva sua mensagem…"></textarea><button class="btn">Enviar</button></form>
+    <div class="modal-f"><button class="btn sec" onclick="supFechar();closeModal()">Fechar</button></div>`);
+  $("#modal").style.maxWidth="560px"; const box=$("#supMsgsU");
+  $("#supFU").onsubmit=async e=>{ e.preventDefault(); const t=$("#supTU").value.trim(); if(!t) return; $("#supTU").value="";
+    const r=await sbc.rpc("suporte_enviar",{p_texto:t}); if(r.error){ toast(r.error.message); $("#supTU").value=t; return; } supCarregar(null,box,false); };
+  $("#supTU").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#supFU").requestSubmit(); } });
+  supCarregar(null,box,false); SUP.t=setInterval(()=>{ if(!$("#supMsgsU")){ supFechar(); return; } supCarregar(null,$("#supMsgsU"),false); },6000); }
+/* administração */
+async function supLista(){ const box=$("#supLista"); if(!box) return; const r=await sbc.rpc("suporte_conversas");
+  if(r.error){ box.innerHTML=`<p style="color:var(--bad);padding:12px">${esc(r.error.message)}</p>`; return; }
+  const L=r.data||[]; supBadge();
+  box.innerHTML=L.length?L.map(c=>`<div class="sup-item ${SUP.uid===c.user_id?"on":""}" onclick="supConversa('${c.user_id}')"><b>${esc(c.nome||"Sem nome")}${c.nao_lidas>0?`<span class="sup-badge">${c.nao_lidas}</span>`:""}</b><small>${esc((c.tipo==="prestador"?"🏍 ":"📦 "))}${esc(c.ultima_admin?"Você: ":"")}${esc(c.ultima||"")}</small><small>${new Date(c.ultima_em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</small></div>`).join(""):`<p class="muted small" style="padding:14px 16px">Nenhuma conversa ainda.</p>`;
+  if(!SUP.cb){ SUP.cb=setInterval(()=>{ if(document.querySelector("#v-suporte.on")){ supLista(); if(SUP.uid) supCarregar(SUP.uid,$("#supMsgs"),true); } },8000); } }
+async function supConversa(uid){ SUP.uid=uid; SUP.ult=0; const box=$("#supMsgs"); box.innerHTML=""; $("#supF").style.display="flex";
+  const el=[...document.querySelectorAll(".sup-item")].find(x=>(x.getAttribute("onclick")||"").includes(uid)); $("#supTit").textContent=el?el.querySelector("b").childNodes[0].textContent:"Conversa";
+  $("#supF").onsubmit=async e=>{ e.preventDefault(); const t=$("#supT").value.trim(); if(!t||!SUP.uid) return; $("#supT").value="";
+    const r=await sbc.rpc("suporte_enviar",{p_texto:t,p_user:SUP.uid}); if(r.error){ toast(r.error.message); $("#supT").value=t; return; } supCarregar(SUP.uid,box,true); };
+  $("#supT").onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#supF").requestSubmit(); } };
+  await supCarregar(uid,box,true); supLista(); }
+async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{ const r=await sbc.rpc("suporte_nao_lidas"); const n=+r.data||0;
+  [["supBadge"],["supBadgeU"]].forEach(([id])=>{ const b=document.getElementById(id); if(b){ b.textContent=n; b.style.display=n>0?"":"none"; } }); }catch(e){} }
+setInterval(()=>{ if(document.visibilityState==="visible"&&(document.getElementById("supBadge")||document.getElementById("supBadgeU"))) supBadge(); },45000);
+window.addEventListener("load",()=>setTimeout(supBadge,3500));
+
 /* ================= APP DA CENTRAL (cadastro aprovado) ================= */
 const PTA={aba:null, rota:null, veic:"moto", quando:"agora", watch:null, pos:null, ultBusca:0, timer:null, lista:[], meus:[], cred:{valor_credito:0.75,creditos_envia:1,creditos_pega:1}};
 const PT_FATOR={moto:1, carro:1.8, utilitario:2.5, caminhao:4};
@@ -1691,7 +1742,8 @@ function ptEnviarTela(){
   c.innerHTML=`<div class="pt-env">
     <div class="pt-card">
       <div class="pt-passo"><span>1</span> Onde retirar?</div>
-      <input class="ac pt-in" id="peRet" placeholder="Endereço de retirada (rua, número, bairro)" autocomplete="off" oninput="ptSujo()">
+      <input class="ac pt-in" id="peRet" placeholder="Endereço de retirada (rua, bairro, cidade)" autocomplete="off" oninput="ptSujo()">
+      ${ptExtra("peRetX")}
       <div class="pt-passo"><span>2</span> Para onde levar?</div>
       <div id="peParadas"></div>
       <button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button>
@@ -1711,10 +1763,17 @@ function ptEnviarTela(){
   <div class="pt-card" style="margin:0 20px 20px"><div class="row"><b>Meus serviços</b><div class="spacer"></div><button class="btn sm sec" onclick="ptMeus()">Atualizar</button></div><div id="peMeus" class="small muted" style="margin-top:8px">Carregando…</div></div>`;
   ptAddParada(); ptMeus();
 }
+/* número (obrigatório), bloco e apartamento de cada endereço */
+function ptExtra(id){ return `<div class="pt-ext"${id?` id="${id}"`:""}><input class="pt-xn" placeholder="Nº *" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad')"><input class="pt-xb" placeholder="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" maxlength="12" autocomplete="off"></div>`; }
+function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), v=c=>((ext.querySelector(c)||{}).value||"").trim();
+  const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa"), temNum=/\d/.test(q)||!!num;
+  let geo=q; if(q&&!/\d/.test(q)&&num){ const p=q.split(","); geo=p[0].trim()+", "+num+(p.length>1?", "+p.slice(1).join(",").trim():""); }
+  const nome=geo+(bl?" · Bloco "+bl:"")+(ap?" · Apto "+ap:"");
+  return {q,num,bl,ap,temNum,geo,nome,inp,ext}; }
 function ptAddParada(){
   const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=20){ toast("Máximo de 20 entregas"); return; }
   const d=document.createElement("div"); d.className="pt-par";
-  d.innerHTML=`<input class="ac pt-in" placeholder="Endereço de entrega${n?" "+(n+1):""}" autocomplete="off" oninput="ptSujo()">${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.remove();ptSujo()">✕</button>`:""}`;
+  d.innerHTML=`<div class="pt-parl"><input class="ac pt-in" placeholder="Endereço de entrega${n?" "+(n+1):""} (rua, bairro, cidade)" autocomplete="off" oninput="ptSujo()">${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptSujo()">✕</button>`:""}</div>${ptExtra()}`;
   box.appendChild(d); ptSujo();
 }
 function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota) ptMostrarRes(); }
@@ -1734,12 +1793,16 @@ const PT_NOME_V={moto:"moto",carro:"carro",utilitario:"utilitário",caminhao:"ca
 const ptSugestao=(km,v,n)=>spPreco(km,n||1,v);
 async function ptCalcular(){
   const err=$("#peErr"); err.textContent="";
-  const ret=val("peRet"), dests=[...document.querySelectorAll("#peParadas .pt-in")].map(i=>i.value.trim()).filter(Boolean);
-  if(ret.length<5){ err.textContent="Digite o endereço de retirada."; return; }
-  if(!dests.length){ err.textContent="Digite pelo menos um endereço de entrega."; return; }
+  const L0=ptLerEnd($("#peRet"),$("#peRetX")), LD=[...document.querySelectorAll("#peParadas .pt-par")].map(p=>ptLerEnd(p.querySelector(".pt-in"),p.querySelector(".pt-ext"))).filter(x=>x.q);
+  document.querySelectorAll(".pt-xn.bad,.pt-in.bad").forEach(e=>e.classList.remove("bad"));
+  if(L0.q.length<5){ err.textContent="Digite o endereço de retirada."; return; }
+  if(!LD.length){ err.textContent="Digite pelo menos um endereço de entrega."; return; }
+  const sem=[L0,...LD].find(x=>!x.temNum);
+  if(sem){ const k=sem===L0?"de retirada":"da entrega"+(LD.length>1?" "+(LD.indexOf(sem)+1):""); sem.ext.querySelector(".pt-xn").classList.add("bad"); sem.ext.querySelector(".pt-xn").focus(); err.textContent="Falta o número do endereço "+k+". Preencha o campo Nº."; return; }
+  const ret=L0.geo, dests=LD.map(x=>x.geo), nomesTxt=[L0.nome,...LD.map(x=>x.nome)];
   const b=$("#peCalc"); b.disabled=true; b.textContent="Calculando…";
   try{
-    let pts=await Promise.all([ret,...dests].map(geocode)), nomes=[ret,...dests], otim=null;
+    let pts=await Promise.all([ret,...dests].map(geocode)), nomes=nomesTxt.slice(), otim=null;
     if(dests.length>=2 && PTA.otim!==false){
       b.textContent="Organizando a rota…";
       let D; try{ D=(await matriz(pts)).dist; }catch(e){ D=null; }
@@ -2228,7 +2291,7 @@ function ptExecAcoes(t,p){
     :`<label>Nome de quem recebeu *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Nome completo">
       <label>RG de quem recebeu *</label><input class="pt-in" id="exRg" maxlength="16" placeholder="Ex.: 12.345.678-9">
       <label>Foto da entrega *</label>
-      <input type="file" id="exFoto" accept="image/*" capture="environment" style="display:none" onchange="exFotoEscolhida(this)">
+      <input type="file" id="exFoto" accept="image/*" style="display:none" onchange="exFotoEscolhida(this)">
       <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('exFoto').click()">📷 Tirar foto da entrega</button>
       <div id="exFotoPrev"></div>
       <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:500"><input type="checkbox" id="exSemFoto" style="width:auto"> Não foi possível tirar a foto</label>
@@ -2908,6 +2971,7 @@ function render(){
   if(v==="v-config" && S.papel==="dono" && !render._cfg){ render._cfg=1; cfgCarregar(); }
   if(v==="v-central" && document.body.classList.contains("perfil-central") && !render._ct){ render._ct=1; ctCarregar(); }
   if(v==="v-equipe"){ renderEquipe(); if(SB && window.RL_CENTRAL && ["admin","dono"].includes(S.papel) && !render._cad){ render._cad=1; renderCadastros(); setTimeout(()=>{render._cad=0;},15000); } }
+  if(v==="v-suporte") supLista();
   if(v==="v-relatorios") renderRelatorios();
   if(v==="v-operacional"){ renderOperacional(); if(document.body.classList.contains("perfil-central")) mmIniciar(); }
   if(v==="v-financeiro") renderFinanceiro();
@@ -3379,7 +3443,10 @@ async function buscaMapbox(q, limit, auto, regional){
     const bx=regional?REGIAO:ESTADO; u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
     const j=await mbFetch(u.toString(),"geo");
     return (j.features||[]).map(f=>{ const p=f.properties||{}, c=f.geometry.coordinates;
-      return {lon:+c[0], lat:+c[1], nome:p.full_address||[p.name,p.place_formatted].filter(Boolean).join(", "), titulo:p.name||"", sub:p.place_formatted||""}; });
+      const cx=p.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
+      let nome=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(", ");
+      if(bairro && !new RegExp(bairro.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(nome)){ const pp=nome.split(","); nome=pp[0]+", "+bairro+(pp.length>1?","+pp.slice(1).join(","):""); }
+      return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro}; });
   }
   const mcp=await getMcp(); if(!mcp) throw {code:"no_mcp"};
   const input={q:q.slice(0,200),country:["BR"],language:"pt",auto_complete:!!auto,types:["address","street","poi","place","neighborhood","postcode","locality"],
@@ -5144,7 +5211,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="40419f3502";
+<script>(function(){var V="676f63188f";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

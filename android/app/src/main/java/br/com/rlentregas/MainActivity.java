@@ -14,6 +14,8 @@ import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
+import android.provider.MediaStore;
+import java.io.File;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -39,6 +41,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> arquivoCallback;
+    private Uri fotoUri;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigem;
 
@@ -84,15 +87,31 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCAL);
             }
-            // envio de documentos do cadastro (foto, PDF)
+            // envio de documentos e fotos: câmera na hora + galeria/arquivos
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (arquivoCallback != null) arquivoCallback.onReceiveValue(null);
-                arquivoCallback = cb;
+                arquivoCallback = cb; fotoUri = null;
                 try {
                     Intent i = p.createIntent();
                     i.addCategory(Intent.CATEGORY_OPENABLE);
-                    startActivityForResult(Intent.createChooser(i, "Escolher arquivo"), REQ_ARQUIVO);
+                    Intent escolha = Intent.createChooser(i, "Câmera ou arquivo");
+                    boolean imagem = false;
+                    for (String t : p.getAcceptTypes()) if (t != null && t.startsWith("image")) imagem = true;
+                    if (imagem) {
+                        try {
+                            File f = new File(FotoProvider.dir(MainActivity.this), "foto-" + System.currentTimeMillis() + ".jpg");
+                            fotoUri = Uri.parse("content://" + FotoProvider.AUTH + "/" + f.getName());
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, fotoUri);
+                            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            cam.setClipData(android.content.ClipData.newRawUri("foto", fotoUri));
+                            if (cam.resolveActivity(getPackageManager()) != null)
+                                escolha.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                            else fotoUri = null;
+                        } catch (Exception e) { fotoUri = null; }
+                    }
+                    startActivityForResult(escolha, REQ_ARQUIVO);
                 } catch (ActivityNotFoundException e) {
                     arquivoCallback = null;
                     Toast.makeText(MainActivity.this, "Nenhum app para escolher arquivos", Toast.LENGTH_LONG).show();
@@ -185,6 +204,12 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, dados);
         if (req != REQ_ARQUIVO || arquivoCallback == null) return;
         Uri[] r = WebChromeClient.FileChooserParams.parseResult(res, dados);
+        // câmera: o app da câmera grava em fotoUri e não devolve dados
+        if (r == null && res == RESULT_OK && fotoUri != null) {
+            File f = new File(FotoProvider.dir(this), fotoUri.getLastPathSegment());
+            if (f.exists() && f.length() > 0) r = new Uri[]{Uri.fromFile(f)};
+        }
+        fotoUri = null;
         arquivoCallback.onReceiveValue(r);
         arquivoCallback = null;
     }
