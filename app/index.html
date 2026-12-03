@@ -3712,11 +3712,28 @@ async function buscaMapbox(q, limit, auto, regional){
     u.searchParams.set("proximity",px.lon+","+px.lat); u.searchParams.set("access_token",mbToken());
     const bx=regional?REGIAO:ESTADO; u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
     const j=await mbFetch(u.toString(),"geo");
-    return (j.features||[]).map(f=>{ const p=f.properties||{}, c=f.geometry.coordinates;
+    /* nome de empresa/comércio: a busca de endereços não acha, então consulta também os locais (Search Box) */
+    let pois=[];
+    if(!/\d/.test(q) || !(j.features||[]).length){
+      try{
+        const v=new URL("https://api.mapbox.com/search/searchbox/v1/forward");
+        v.searchParams.set("q",q.slice(0,200)); v.searchParams.set("country","br"); v.searchParams.set("language","pt");
+        v.searchParams.set("limit",String(Math.min(limit,5))); v.searchParams.set("types","poi");
+        v.searchParams.set("proximity",px.lon+","+px.lat); v.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
+        v.searchParams.set("access_token",mbToken());
+        const jp=await mbFetch(v.toString(),"geo");
+        pois=(jp.features||[]).filter(f=>f.geometry&&f.geometry.coordinates).map(f=>{ const p=f.properties||{}, c=f.geometry.coordinates, cx=p.context||{};
+          const bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
+          const end=p.full_address||[p.address,bairro,p.place_formatted].filter(Boolean).join(", ");
+          return {lon:+c[0], lat:+c[1], nome:(p.name?p.name+" — ":"")+end, titulo:p.name||"", sub:(bairro?bairro+(cidade?" · "+cidade:""):(p.place_formatted||end)), bairro, empresa:true}; });
+      }catch(e){}
+    }
+    const ends=(j.features||[]).map(f=>{ const p=f.properties||{}, c=f.geometry.coordinates;
       const cx=p.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
       let nome=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(", ");
       if(bairro && !new RegExp(bairro.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(nome)){ const pp=nome.split(","); nome=pp[0]+", "+bairro+(pp.length>1?","+pp.slice(1).join(","):""); }
       return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro}; });
+    return pois.concat(ends).slice(0,limit);
   }
   const mcp=await getMcp(); if(!mcp) throw {code:"no_mcp"};
   const input={q:q.slice(0,200),country:["BR"],language:"pt",auto_complete:!!auto,types:["address","street","poi","place","neighborhood","postcode","locality"],
@@ -5492,7 +5509,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="84847e3300";
+<script>(function(){var V="16a915ae96";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
