@@ -3646,7 +3646,10 @@ function parseGeo(r){
   const feats = p && typeof p==="object" ? (p.features || (p.results&&p.results.features) || null) : null;
   if(Array.isArray(feats)){
     feats.forEach(f=>{ const c=f.geometry&&f.geometry.coordinates; const pr=f.properties||{};
-      if(Array.isArray(c)) out.push({lon:+c[0],lat:+c[1],nome:pr.full_address||[pr.name,pr.place_formatted].filter(Boolean).join(", ")||pr.name||""}); });
+      if(Array.isArray(c)){ const cx=pr.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"";
+        let nome=pr.full_address||[pr.name,pr.place_formatted].filter(Boolean).join(", ")||pr.name||"";
+        if(bairro && !new RegExp(bairro.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(nome)){ const pp=nome.split(","); nome=pp[0]+", "+bairro+(pp.length>1?","+pp.slice(1).join(","):""); }
+        out.push({lon:+c[0],lat:+c[1],nome,bairro}); } });
     if(out.length) return out;
   }
   const txt = typeof p==="string" ? p : resText(r);
@@ -5479,7 +5482,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="223b1d8f2e";
+<script>(function(){var V="a38d390131";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

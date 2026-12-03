@@ -3642,7 +3642,10 @@ function parseGeo(r){
   const feats = p && typeof p==="object" ? (p.features || (p.results&&p.results.features) || null) : null;
   if(Array.isArray(feats)){
     feats.forEach(f=>{ const c=f.geometry&&f.geometry.coordinates; const pr=f.properties||{};
-      if(Array.isArray(c)) out.push({lon:+c[0],lat:+c[1],nome:pr.full_address||[pr.name,pr.place_formatted].filter(Boolean).join(", ")||pr.name||""}); });
+      if(Array.isArray(c)){ const cx=pr.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"";
+        let nome=pr.full_address||[pr.name,pr.place_formatted].filter(Boolean).join(", ")||pr.name||"";
+        if(bairro && !new RegExp(bairro.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(nome)){ const pp=nome.split(","); nome=pp[0]+", "+bairro+(pp.length>1?","+pp.slice(1).join(","):""); }
+        out.push({lon:+c[0],lat:+c[1],nome,bairro}); } });
     if(out.length) return out;
   }
   const txt = typeof p==="string" ? p : resText(r);
