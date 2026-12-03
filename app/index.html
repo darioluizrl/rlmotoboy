@@ -4150,6 +4150,8 @@ function openOrc(id){
     agData: o?.agData||"", agHora: o?.agHora||"" };
   OR.rast = o?.rastreio||null; OR._orc = o||null;
   OR.ptipo = rItem&&rItem.paradas&&rItem.paradas.length ? rItem.paradas.map(p=>p.tipo||"entrega") : OR.paradas.map(()=>"entrega");
+  OR.ocomp = {...(rItem?.origemComp||{})};
+  OR.pcomp = rItem&&rItem.paradas&&rItem.paradas.length ? rItem.paradas.map(p=>({...(p.comp||{})})) : OR.paradas.map(()=>({}));
   orcItens = its;
   const d0=o?.data||today();
   $("#modal").style.maxWidth="900px";
@@ -4198,7 +4200,7 @@ function openOrc(id){
       const r=OR.res;
       itens.push({descricao:(OR.desc||"Entrega").trim(), origem:OR.origem.trim(), destino: r ? resumoParadas(r.paradas)+(r.retorno?" | retorno":"") : resumoParadas(ends.map(x=>({end:x}))),
         origemPt: r&&r.origem&&r.origem.lat!=null ? {lat:r.origem.lat, lon:r.origem.lon} : (rItem0()?.origemPt||null),
-        paradas: r ? r.paradas.map(p=>({...p, tipo: OR.paradas.length>=2 ? orTipo(p.end) : "entrega"})) : null, otimizada: r ? !!r.otimizada : false, retorno: r ? !!r.retorno : OR.retorno,
+        paradas: r ? r.paradas.map(p=>({...p, tipo: OR.paradas.length>=2 ? orTipo(p.end) : "entrega", comp:{...orCompOf(p.end)}})) : null, origemComp:{...(OR.ocomp||{})}, otimizada: r ? !!r.otimizada : false, retorno: r ? !!r.retorno : OR.retorno,
         km: r ? r.km : 0, min: r ? (r.min||0) : 0, mapsUrl: r ? r.url : (OR.origem&&ends.length ? gmapsUrl(null,null,OR.origem.trim(),ends[ends.length-1]) : ""),
         qtd:1, valor:Number(OR.valor)||0, repasse: Number(OR.repasse) || (r&&r.km ? precoMotoboy(r.km) : 0), origemEnd:"", destinoEnd:""});
     }
@@ -4222,12 +4224,13 @@ function drawOrcRota(){
   if(r&&r.paradas) r.paradas.forEach(p=>{ if(OR.paradas.length>=2) p.tipo=orTipo(p.end); else delete p.tipo; });
   $("#oRota").innerHTML=`<div class="rt-list">
       <div class="rt-row"><span class="rt-n o">S</span><input id="orO" class="ac" autocomplete="off" value="${esc(OR.origem)}" placeholder="Saída (coleta / base)" oninput="OR.origem=this.value;orSujo()"><span></span></div>
+      ${orCompHTML("o",0,OR.ocomp)}
       ${OR.paradas.map((p,i)=>`<div class="rt-row"><span class="rt-n">${i+1}</span><input class="ac" autocomplete="off" value="${esc(p)}" placeholder="Endereço ${i+1} (rua, número, bairro, cidade)" oninput="OR.paradas[${i}]=this.value;orSujo()">
         ${OR.paradas.length>=2?`<select class="rt-tipo" title="O que fazer neste endereço" onchange="OR.ptipo[${i}]=this.value;if(OR.res)drawOrcRota()" style="width:auto;padding:6px 8px;font-size:12.5px">${Object.entries(PT_TIPO).map(([k,l])=>`<option value="${k}" ${(OR.ptipo[i]||"entrega")===k?"selected":""}>${l}</option>`).join("")}</select>`:""}
-        <span class="rt-btns"><button type="button" class="btn ghost sm" title="Subir" onclick="orMove(${i},-1)">↑</button><button type="button" class="btn ghost sm" title="Descer" onclick="orMove(${i},1)">↓</button><button type="button" class="btn ghost sm" title="Remover" onclick="orDel(${i})">✕</button></span></div>`).join("")}
+        <span class="rt-btns"><button type="button" class="btn ghost sm" title="Subir" onclick="orMove(${i},-1)">↑</button><button type="button" class="btn ghost sm" title="Descer" onclick="orMove(${i},1)">↓</button><button type="button" class="btn ghost sm" title="Remover" onclick="orDel(${i})">✕</button></span></div>${orCompHTML("p",i,OR.pcomp[i]||{})}`).join("")}
     </div>
     <div class="row" style="margin-top:8px;gap:14px">
-      <button type="button" class="btn sec sm" onclick="OR.paradas.push('');OR.ptipo.push('entrega');orSujo();drawOrcRota();const ins=document.querySelectorAll('#oRota .rt-row input');ins[ins.length-1].focus()">+ Adicionar endereço</button>
+      <button type="button" class="btn sec sm" onclick="OR.paradas.push('');OR.ptipo.push('entrega');OR.pcomp.push({});orSujo();drawOrcRota();const ins=document.querySelectorAll('#oRota .rt-row input');ins[ins.length-1].focus()">+ Adicionar endereço</button>
       <label class="ck" style="margin:0"><input type="checkbox" ${OR.otimizar?"checked":""} onchange="OR.otimizar=this.checked;orSujo()"> Roteirizar automaticamente (menor percurso)</label>
       <label class="ck" style="margin:0"><input type="checkbox" ${OR.retorno?"checked":""} onchange="OR.retorno=this.checked;orSujo()"> Voltar para a saída</label>
       <span class="spacer"></span><button type="button" class="btn" id="orCalc" onclick="orCalcular()">Calcular rota</button>
@@ -4241,6 +4244,12 @@ function drawOrcRota(){
     ${r?`<div class="row" style="margin-top:10px;justify-content:flex-end"><button type="button" class="btn in" onclick="gerarOS()">📋 Gerar O.S.</button></div>`:""}`;
   updTot();
 }
+/* complemento do endereço (nº, bloco, apto) para a O.S. sair completa */
+function orCompHTML(w,i,c){ c=c||{}; const f=(k,ph,wd)=>`<input value="${esc(c[k]||"")}" placeholder="${ph}" maxlength="30" style="width:${wd}px;padding:6px 8px;font-size:12.5px" oninput="orCompSet('${w}',${i},'${k}',this.value)">`;
+  return `<div class="rt-comp" style="display:flex;gap:6px;margin:-2px 0 8px 34px;align-items:center;flex-wrap:wrap"><span class="muted small">Complemento:</span>${f("num","Nº",70)}${f("bloco","Bloco",80)}${f("apto","Apto",80)}${f("ref","Referência (opcional)",170)}</div>`; }
+function orCompSet(w,i,k,v){ if(w==="o"){ OR.ocomp=OR.ocomp||{}; OR.ocomp[k]=v; } else { OR.pcomp=OR.pcomp||[]; OR.pcomp[i]=OR.pcomp[i]||{}; OR.pcomp[i][k]=v; } const ta=$("#osTxt"); if(ta) ta.value=osTexto(); }
+function orCompOf(end){ const k=String(end||"").trim(); const i=OR.paradas.findIndex(p=>String(p||"").trim()===k); return (i>=0&&OR.pcomp&&OR.pcomp[i])||{}; }
+function compTxt(c){ c=c||{}; return [c.num?"Nº "+String(c.num).trim():"", c.bloco?"Bloco "+String(c.bloco).trim():"", c.apto?"Apto "+String(c.apto).trim():"", c.ref?"Ref.: "+String(c.ref).trim():""].filter(Boolean).join(" · "); }
 function orTotal(){
   const sub=(Number(OR?.valor)||0)+orcItens.reduce((s,i)=>s+(Number(i.qtd)||0)*(Number(i.valor)||0),0);
   return Math.max(0, sub-(Number($("#oDesc")?.value)||0)+(Number($("#oTaxa")?.value)||0));
@@ -4406,14 +4415,15 @@ async function opsNatMapa(){
   }catch(e){ msg.textContent=mapboxErr(e)||"Não consegui gerar o mapa agora."; }
 }
 function osAgenda(d,h){ if(!d&&!h) return ""; return "*📅 AGENDADO: "+[d?fmtD(d):"",h?"às "+h:""].filter(Boolean).join(" ")+"*"; }
-function osMontar(origem, paradas, retorno, km, url, repasse, agenda){
-  const ent=(paradas||[]).map(x=>typeof x==="string"?{end:x,tipo:"entrega"}:{end:x.end,tipo:x.tipo||"entrega"}).map(x=>({...x,end:String(x.end||"").trim()})).filter(x=>x.end);
+function osMontar(origem, paradas, retorno, km, url, repasse, agenda, origemComp){
+  const ent=(paradas||[]).map(x=>typeof x==="string"?{end:x,tipo:"entrega"}:{end:x.end,tipo:x.tipo||"entrega",comp:x.comp}).map(x=>({...x,end:String(x.end||"").trim()})).filter(x=>x.end);
+  const cT=c=>{ const t=compTxt(c); return t?"\n"+t:""; };
   /* *texto* = negrito no WhatsApp; o WhatsApp não tem cor de texto, então o valor vai com o 🔴 */
   const L=["*RL MOTOBOY E ENTREGAS*"]; if(agenda) L.push(agenda);
   const misto=ent.some(e=>e.tipo!=="entrega");
-  L.push("","*RETIRA*",String(origem||"").trim(),"",misto?"*PARADAS*":"*ENTREGA*");
-  if(ent.length===1) L.push(ent[0].end);
-  else ent.forEach((e,i)=>L.push(misto?`${i+1}. *${PT_TIPO[e.tipo].toUpperCase()}* — ${e.end}`:`${i+1}. ${e.end}`));
+  L.push("","*RETIRA*",String(origem||"").trim()+cT(origemComp),"",misto?"*PARADAS*":"*ENTREGA*");
+  if(ent.length===1) L.push(ent[0].end+cT(ent[0].comp));
+  else ent.forEach((e,i)=>L.push((misto?`${i+1}. *${PT_TIPO[e.tipo].toUpperCase()}* — ${e.end}`:`${i+1}. ${e.end}`)+cT(e.comp)));
   if(retorno) L.push("(com retorno para a retirada)");
   const vMoto=Number(repasse)||precoMotoboy(km);
   const o=osOpc(); L.push("");
@@ -4428,12 +4438,12 @@ function osOpc(){ let o={}; try{ o=JSON.parse(localStorage.getItem("rl_os_opc")|
 function osOpcSet(k,v){ const o=osOpc(); o[k]=v; try{ localStorage.setItem("rl_os_opc",JSON.stringify(o)); }catch(e){} const ta=$("#osTxt"); if(ta) ta.value=osTexto(); }
 function osOpcHTML(){ const o=osOpc(); const c=(k,t)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin-right:16px;cursor:pointer"><input type="checkbox" ${o[k]?"checked":""} onchange="osOpcSet('${k}',this.checked)" style="width:auto"> ${t}</label>`;
   return `<div class="small" style="margin-bottom:6px"><b>Mostrar na O.S.:</b><br>${c("km","KM")}${c("valor","Valor do motoboy")}${c("link","Link da rota (mapa)")}</div>`; }
-function osTexto(){ const r=OR.res; return osMontar(OR.origem, r.paradas.map(p=>({end:p.end, tipo: OR.paradas.length>=2 ? orTipo(p.end) : "entrega"})), OR.retorno, r.km, r.url, OR.repasse, osAgenda($("#oAgData")?.value||OR.agData, $("#oAgHora")?.value||OR.agHora)); }
+function osTexto(){ const r=OR.res; return osMontar(OR.origem, r.paradas.map(p=>({end:p.end, tipo: OR.paradas.length>=2 ? orTipo(p.end) : "entrega", comp:orCompOf(p.end)})), OR.retorno, r.km, r.url, OR.repasse, osAgenda($("#oAgData")?.value||OR.agData, $("#oAgHora")?.value||OR.agHora), OR.ocomp); }
 /* O.S. a partir de um orçamento salvo (botão "Copiar O.S." na tela do orçamento) */
 function osDeOrc(o){
   const ri=(o.itens||[]).find(temRota); if(!ri||!ri.km) return null;
-  const par = ri.paradas&&ri.paradas.length ? ri.paradas.map(p=>({end:p.end,tipo:p.tipo||"entrega"})) : [ri.destino||""];
-  return osMontar(ri.origem, par, ri.retorno, ri.km, ri.mapsUrl, ri.repasse, osAgenda(o.agData, o.agHora));
+  const par = ri.paradas&&ri.paradas.length ? ri.paradas.map(p=>({end:p.end,tipo:p.tipo||"entrega",comp:p.comp})) : [ri.destino||""];
+  return osMontar(ri.origem, par, ri.retorno, ri.km, ri.mapsUrl, ri.repasse, osAgenda(o.agData, o.agHora), ri.origemComp);
 }
 async function copyOS(id){
   const o=S.orcamentos.find(x=>x.id===id); const t=o&&osDeOrc(o);
@@ -4457,8 +4467,8 @@ async function copiarOS(){
   toast(ok?"O.S. copiada — é só colar no WhatsApp":"Selecione o texto e copie");
 }
 function orSujo(){ if(OR.res){ OR.res=null; const o=$("#orOut"); if(o) o.innerHTML='<p class="muted small" style="margin:0">Endereços alterados — clique em <b>Calcular rota</b> de novo.</p>'; updTot(); } }
-function orMove(i,d){ const j=i+d; if(j<0||j>=OR.paradas.length) return; [OR.paradas[i],OR.paradas[j]]=[OR.paradas[j],OR.paradas[i]]; [OR.ptipo[i],OR.ptipo[j]]=[OR.ptipo[j],OR.ptipo[i]]; OR.res=null; drawOrcRota(); }
-function orDel(i){ OR.paradas.splice(i,1); OR.ptipo.splice(i,1); if(!OR.paradas.length){ OR.paradas.push(""); OR.ptipo=["entrega"]; } OR.res=null; drawOrcRota(); }
+function orMove(i,d){ const j=i+d; if(j<0||j>=OR.paradas.length) return; [OR.paradas[i],OR.paradas[j]]=[OR.paradas[j],OR.paradas[i]]; [OR.ptipo[i],OR.ptipo[j]]=[OR.ptipo[j],OR.ptipo[i]]; [OR.pcomp[i],OR.pcomp[j]]=[OR.pcomp[j],OR.pcomp[i]]; OR.res=null; drawOrcRota(); }
+function orDel(i){ OR.paradas.splice(i,1); OR.ptipo.splice(i,1); OR.pcomp.splice(i,1); if(!OR.paradas.length){ OR.paradas.push(""); OR.ptipo=["entrega"]; OR.pcomp=[{}]; } OR.res=null; drawOrcRota(); }
 /* tipo de cada parada (quando a rota tem 2 ou mais endereços além da saída) */
 const PT_TIPO={entrega:"Entrega", retirada:"Retirada", ambos:"Retirada e entrega"};
 function orTipo(end){ const k=String(end||"").trim(); const i=OR.paradas.findIndex(p=>String(p||"").trim()===k); return (i>=0&&OR.ptipo[i])||"entrega"; }
@@ -4467,7 +4477,8 @@ async function orCalcular(){
   try{
     OR.res=await calcRotaCore(OR.origem, OR.paradas, OR.otimizar, OR.retorno, t=>{ $("#orOut").innerHTML=`<p class="muted" style="margin:0">${t}</p>`; });
     { const tp={}; OR.paradas.forEach((p,i)=>{ tp[String(p||"").trim()]=OR.ptipo[i]||"entrega"; });
-      OR.paradas=OR.res.paradas.map(p=>p.end); OR.ptipo=OR.paradas.map(p=>tp[String(p||"").trim()]||"entrega"); }
+      const cp={}; OR.paradas.forEach((p,i)=>{ cp[String(p||"").trim()]=(OR.pcomp&&OR.pcomp[i])||{}; });
+      OR.paradas=OR.res.paradas.map(p=>p.end); OR.ptipo=OR.paradas.map(p=>tp[String(p||"").trim()]||"entrega"); OR.pcomp=OR.paradas.map(p=>cp[String(p||"").trim()]||{}); }
     OR.valor=precoCliente(OR.res.km);
     { const min=precoMotoboy(OR.res.km), at=Number(OR.repasse)||0; OR.repasse = at>min ? at : min; }
     drawOrcRota();
@@ -5481,7 +5492,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="89f8a4018e";
+<script>(function(){var V="84847e3300";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
