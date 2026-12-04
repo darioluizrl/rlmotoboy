@@ -3699,7 +3699,16 @@ function mbcLimpar(){ MBC.mem={e:{},hit:0,miss:0}; mbcSave(); }
 /* busca de endereços: só no estado de SP — primeiro a cidade de São Paulo e o ABC paulista, depois o resto do estado */
 const REGIAO={minLon:-46.83, minLat:-24.01, maxLon:-46.30, maxLat:-23.35};
 const ESTADO={minLon:-53.12, minLat:-25.32, maxLon:-44.15, maxLat:-19.77};
-const naRegiao = p => p.lon>=REGIAO.minLon && p.lon<=REGIAO.maxLon && p.lat>=REGIAO.minLat && p.lat<=REGIAO.maxLat;
+/* "região" = São Paulo + ABC; se a base do usuário fica fora dela (ex.: Itanhaém/litoral), a região passa a ser a área ao redor da base */
+function regiaoAtual(){
+  const la=S.config&&S.config.baseLat, lo=S.config&&S.config.baseLon;
+  if(la==null||lo==null) return REGIAO;
+  if(lo>=REGIAO.minLon&&lo<=REGIAO.maxLon&&la>=REGIAO.minLat&&la<=REGIAO.maxLat) return REGIAO;
+  return {minLon:lo-0.5, minLat:la-0.4, maxLon:lo+0.5, maxLat:la+0.4};
+}
+/* cidades paulistas fora de SP/ABC: se o endereço digitado cita uma delas, busca direto no estado (a busca "só na região" devolveria ruas de mesmo nome da capital) */
+const CIDADES_FORA=/\b(itanha[eé]m|peru[ií]be|mongagu[aá]|praia grande|s[aã]o vicente|santos|cubat[aã]o|guaruj[aá]|bertioga|itariri|miracatu|pedro de toledo|registro|iguape|campinas|sorocaba|jundia[ií]|santa [ií]sabel|bragan[cç]a|taubat[eé]|s[aã]o jos[eé] dos campos|ribeir[aã]o preto|piracicaba|jacare[ií])\b/i;
+const naRegiao = p => { const R=regiaoAtual(); return p.lon>=R.minLon && p.lon<=R.maxLon && p.lat>=R.minLat && p.lat<=R.maxLat; };
 const noEstado = p => p.lon>=ESTADO.minLon && p.lon<=ESTADO.maxLon && p.lat>=ESTADO.minLat && p.lat<=ESTADO.maxLat
   && !/-\s*(Minas Gerais|Rio de Janeiro|Paraná|Mato Grosso do Sul)\b|\b(MG|RJ|PR|MS),\s*\d{5}/i.test((p.nome||"")+" "+(p.sub||""));
 const proxBusca = () => (S.config.baseLat!=null && S.config.baseLon!=null) ? {lon:S.config.baseLon, lat:S.config.baseLat} : {lon:-46.57, lat:-23.64};
@@ -3711,7 +3720,7 @@ async function buscaMapbox(q, limit, auto, regional){
     u.searchParams.set("q",q.slice(0,200)); u.searchParams.set("country","br"); u.searchParams.set("language","pt");
     u.searchParams.set("limit",String(limit)); u.searchParams.set("autocomplete",auto?"true":"false");
     u.searchParams.set("proximity",px.lon+","+px.lat); u.searchParams.set("access_token",mbToken());
-    const bx=regional?REGIAO:ESTADO; u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
+    const bx=regional?regiaoAtual():ESTADO; u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
     const j=await mbFetch(u.toString(),"geo");
     /* nome de empresa/comércio: a busca de endereços não acha, então consulta também os locais (Search Box) */
     let pois=[];
@@ -3739,16 +3748,17 @@ async function buscaMapbox(q, limit, auto, regional){
   const mcp=await getMcp(); if(!mcp) throw {code:"no_mcp"};
   const input={q:q.slice(0,200),country:["BR"],language:"pt",auto_complete:!!auto,types:["address","street","poi","place","neighborhood","postcode","locality"],
     proximity:{longitude:px.lon,latitude:px.lat}};
-  { const bx=regional?REGIAO:ESTADO; input.bbox={minLongitude:bx.minLon,minLatitude:bx.minLat,maxLongitude:bx.maxLon,maxLatitude:bx.maxLat}; }
+  { const bx=regional?regiaoAtual():ESTADO; input.bbox={minLongitude:bx.minLon,minLatitude:bx.minLat,maxLongitude:bx.maxLon,maxLatitude:bx.maxLat}; }
   const r=await mcp.callTool("Mapbox","search_and_geocode_tool",input,{cache:{staleTime:7*864e5,gcTime:7*864e5}});
   return parseGeo(r).map(g=>{ const [t,...rest]=(g.nome||"").split(","); return {...g, titulo:t, sub:rest.join(",").trim()}; });
 }
 async function buscarEnd(q, limit, auto){
   q=q.replace(/\s+/g," ").trim();
   /* primeiro só na região (SP + ABC); o resto do estado só se a região não trouxer o suficiente: metade das chamadas */
-  const reg=await buscaMapbox(q,limit,auto,true).catch(e=>({erro:e}));
+  const direto=CIDADES_FORA.test(q);
+  const reg= direto ? [] : await buscaMapbox(q,limit,auto,true).catch(e=>({erro:e}));
   const nReg=Array.isArray(reg)?reg.filter(naRegiao).length:0;
-  const ger= (nReg>=Math.min(limit,3) || (!auto && nReg>=1)) ? [] : await buscaMapbox(q,limit,auto,false).catch(e=>({erro:e}));
+  const ger= (!direto && (nReg>=Math.min(limit,3) || (!auto && nReg>=1))) ? [] : await buscaMapbox(q,limit,auto,false).catch(e=>({erro:e}));
   const R=Array.isArray(reg)?reg:[], G=Array.isArray(ger)?ger:[];
   if(!R.length && !G.length && (reg.erro||ger.erro)) throw (reg.erro||ger.erro);
   const out=[], vistos=new Set();
@@ -5510,7 +5520,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="14c5099c65";
+<script>(function(){var V="cc49b7cb8e";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
