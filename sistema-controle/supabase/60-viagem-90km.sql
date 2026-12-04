@@ -2,3 +2,4 @@
 -- Aplicado no projeto glkltcsulanqsbzpwcdf como migration "viagem_acima_90km" (colunas servicos.viagem, servicos.prazo_ate; _preco_tabela e servico_soltar).
 -- Ajuste (migration "viagem_so_com_encaixe"): o R$ 1,00/km e o prazo das 18:00 só valem se a viagem for liberada como encaixe;
 -- sem encaixe vale a tabela normal. servicos_proximos e meus_trabalhos passaram a devolver viagem e prazo_ate.
+-- Viagem com mais de uma entrega (ponto extra) não pode ser encaixe (migration viagem_com_ponto_extra_sem_encaixe).

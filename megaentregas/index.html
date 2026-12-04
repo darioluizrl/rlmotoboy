@@ -1922,7 +1922,7 @@ async function ptCalcular(){
   b.disabled=false; b.textContent="Calcular valor";
 }
 function ptMostrarRes(){
-  const R=PTA.rota, nP=R.pts.length-1, ex=PTA.extra||0; PTA.encaixe=!!PTA.encaixeEsc; const sug=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe); R.base=sug; R.valor=sug+ex; R._veic=PTA.veic;
+  const R=PTA.rota, nP=R.pts.length-1, ex=PTA.extra||0; PTA.encaixe=ptEncBloq(R)?false:!!PTA.encaixeEsc; const sug=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe); R.base=sug; R.valor=sug+ex; R._veic=PTA.veic;
   const cr=PTA.cred, taxa=(cr.creditos_envia||0)*(cr.valor_credito||0);
   $("#peRes").innerHTML=`
     <div id="peViag">${ptViagBanner(R)}</div>
@@ -1945,8 +1945,8 @@ function ptMostrarRes(){
     <div class="chips" id="peFp"><button type="button" data-v="pix" class="${(PTA.fpag||"pix")==="pix"?"on":""}" onclick="ptFpSet('pix')">PIX</button><button type="button" data-v="dinheiro" class="${PTA.fpag==="dinheiro"?"on":""}" onclick="ptFpSet('dinheiro')">💵 Dinheiro</button></div>
     <div class="muted small" id="peFpH">${PTA.fpag==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."}</div>
     <label style="margin-top:12px">Aceita encaixe?</label>
-    <div class="chips" id="peEnc"><button type="button" data-v="0" class="${PTA.encaixe?"":"on"}" onclick="ptEncSet(0)">Não</button><button type="button" data-v="1" class="${PTA.encaixe?"on":""}" onclick="ptEncSet(1)">🔀 Sim, aceito</button></div>
-    <div class="muted small" id="peEncH">${PTA.encaixe?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."}</div>
+    <div class="chips" id="peEnc"><button type="button" data-v="0" class="${PTA.encaixe?"":"on"}" onclick="ptEncSet(0)">Não</button><button type="button" data-v="1" class="${PTA.encaixe?"on":""}" ${ptEncBloq(R)?"disabled style=\"opacity:.45\"":""} onclick="ptEncSet(1)">🔀 Sim, aceito</button></div>
+    <div class="muted small" id="peEncH">${ptEncBloq(R)?"Viagem com mais de uma entrega não pode ser encaixe.":PTA.encaixe?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."}</div>
     <button type="button" class="btn pt-big pt-go" id="peSoltar" onclick="ptSoltar()">✅ Soltar serviço</button>
     <p class="muted small" style="margin:6px 0 0;text-align:center">Os motoboys perto da retirada veem na hora.</p>`;
   ptTotal(); ptExtraAtual();
@@ -2014,7 +2014,9 @@ async function prvCarregar(ids){ ids=ids.filter(Boolean); if(!ids.length) return
   document.querySelectorAll("[data-prv]").forEach(el=>{ const x=PRV[el.dataset.prv]; if(x){ const t=el.dataset.bloco?prvBloco(x):prvLinha(x); el.innerHTML=t; el.style.display=t?"":"none"; } }); }
 /* forma de pagamento do serviço: por enquanto só PIX ou dinheiro */
 function fpTag(x){ return x&&x.forma_pag==="dinheiro"?`<span class="tag" style="background:#e8f6ec;color:#137a3a">💵 Dinheiro</span>`:`<span class="tag" style="background:#e9f0ff;color:#2457c5">PIX</span>`; }
-function ptViagBanner(R){ if(!R||!(R.km>SP_VIAGEM_KM)) return ""; const ref={agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null};
+/* viagem (acima de 90 km) com mais de uma entrega (ponto extra) não pode ser encaixe: o R$ 1,00/km não cobre o ponto extra */
+const ptEncBloq=R=>!!R&&R.km>SP_VIAGEM_KM&&R.pts.length>2;
+function ptViagBanner(R){ if(!R||!(R.km>SP_VIAGEM_KM)) return ""; if(ptEncBloq(R)) return `<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km) com mais de uma entrega: vale a tabela normal e <b>não pode ser encaixe</b>.</div>`; const ref={agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null};
   const d=ptPrazoViagem(ref), dia=d.toDateString()===new Date().toDateString()?"hoje":"no dia "+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   return PTA.encaixe?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem com encaixe</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>18:00</b> ${dia}.</div>`
     :`<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km). Valor pela tabela normal. Se você aceitar <b>encaixe</b> (abaixo), o valor vira <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e o motoboy pode entregar até as 18:00.</div>`; }
@@ -2022,7 +2024,7 @@ function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length
 /* viagem = acima de 90 km: entrega até as 18:00 do dia (do agendamento, se houver; se já passou das 17:30, no dia seguinte) */
 function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(18,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
 function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
-function ptEncSet(v){ PTA.encaixeEsc=!!v; PTA.encaixe=!!v; ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
+function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
 function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
@@ -5578,7 +5580,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="53301c9645";
+<script>(function(){var V="9c44be7972";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
