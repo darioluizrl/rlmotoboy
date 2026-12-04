@@ -272,6 +272,7 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}
 .pt-passo{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;margin-top:6px}
 .pt-passo span{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px}
+.sp-micw{position:relative;flex:1;min-width:0}.sp-micw>input{width:100%;box-sizing:border-box;padding-right:48px!important}.sp-mic{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:#fff0e6;color:#c94700;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.sp-mic:active{background:#ffd9bd}.sp-mic.on{background:#e03131;color:#fff;animation:spMic 1s infinite}@keyframes spMic{50%{box-shadow:0 0 0 8px rgba(224,49,49,.2)}}
 .pt-in{font-size:15px;padding:11px 12px}.pt-par{display:block;margin-bottom:8px}.pt-parl{display:flex;gap:6px}.pt-parl input{flex:1}.pt-ext{display:flex;gap:6px;margin:6px 0 2px}.pt-ext input{flex:1;min-width:0;font-size:14px;padding:9px 10px}.pt-ext .pt-xn{flex:.9}.pt-mv{flex:none;width:34px;border:1.5px solid #d9e1e8;background:#fff;border-radius:9px;font-size:13px;line-height:1;cursor:pointer;color:#475a6b;padding:0}.pt-mv:disabled{opacity:.3;cursor:default}.pt-mv:active:not(:disabled){background:#fff0e6;border-color:#ff5a00}.pt-ext .pt-xn.bad,.pt-in.bad{border-color:var(--bad)!important;background:#fff5f5}
 .pt-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
 .pt-seg button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;font-weight:700;cursor:pointer;font-size:13.5px}
@@ -4030,6 +4031,43 @@ document.addEventListener("keydown",e=>{
 $("#acBox").addEventListener("mousedown",e=>{ e.preventDefault(); const d=e.target.closest(".ai"); if(d) acEscolher(+d.dataset.i); });
 document.addEventListener("focusout",e=>{ if(e.target===ACP.el) setTimeout(()=>{ if(document.activeElement!==ACP.el) acFechar(); },120); });
 window.addEventListener("resize",acPos); document.addEventListener("scroll",()=>{ if($("#acBox").style.display==="block") acPos(); },true);
+/* ---------- falar o endereço (microfone, como no Google Maps) ---------- */
+const SPV={el:null,btn:null,rec:null};
+const SP_MIC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+function spVozOk(){ return !!(window.SPNativo&&window.SPNativo.falar)||!!(window.SpeechRecognition||window.webkitSpeechRecognition); }
+function spVozFim(){ if(SPV.btn) SPV.btn.classList.remove("on"); SPV.btn=null; }
+window.spFalou=function(txt,erro){
+  const el=SPV.el; spVozFim(); if(!el) return;
+  txt=String(txt||"").trim().replace(/[.。]+$/,"");
+  if(!txt){ toast(erro?"Não consegui abrir o microfone. Digite o endereço.":"Não ouvi nada. Toque no microfone e fale de novo."); return; }
+  txt=txt.charAt(0).toUpperCase()+txt.slice(1);
+  el.value=txt; el.focus(); el.dispatchEvent(new Event("input",{bubbles:true}));
+  toast("Ouvi: "+txt+". Escolha o endereço na lista.");
+};
+function spFalar(el,btn){
+  SPV.el=el;
+  if(window.SPNativo&&window.SPNativo.falar){ SPV.btn=btn; btn.classList.add("on"); if(!window.SPNativo.falar()){ spVozFim(); toast("Digite o endereço."); } return; }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR){ toast("Seu navegador não tem reconhecimento de voz. Digite o endereço."); return; }
+  if(SPV.rec){ try{ SPV.rec.stop(); }catch(e){} return; }
+  const r=new SR(); SPV.rec=r; SPV.btn=btn; btn.classList.add("on");
+  r.lang="pt-BR"; r.interimResults=false; r.maxAlternatives=1;
+  let ouviu=false;
+  r.onresult=e=>{ ouviu=true; window.spFalou(e.results[0][0].transcript,false); };
+  r.onerror=e=>{ ouviu=true; window.spFalou("",e.error==="not-allowed"||e.error==="service-not-allowed"); };
+  r.onend=()=>{ SPV.rec=null; if(!ouviu) window.spFalou("",false); spVozFim(); };
+  try{ r.start(); }catch(e){ SPV.rec=null; spVozFim(); }
+}
+function spMicInstalar(){
+  if(!spVozOk()) return;
+  document.querySelectorAll("input.ac.pt-in:not([data-mic])").forEach(el=>{
+    el.dataset.mic="1"; const w=document.createElement("div"); w.className="sp-micw";
+    el.parentNode.insertBefore(w,el); w.appendChild(el);
+    const b=document.createElement("button"); b.type="button"; b.className="sp-mic"; b.title="Falar o endereço"; b.setAttribute("aria-label","Falar o endereço"); b.innerHTML=SP_MIC;
+    b.addEventListener("click",()=>spFalar(el,b)); w.appendChild(b);
+  });
+}
+new MutationObserver(()=>spMicInstalar()).observe(document.body,{childList:true,subtree:true});
+
 
 /* ---------- rota com várias paradas e roteirização ---------- */
 let MOVROTA=null, RT=null;
@@ -5636,7 +5674,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="1d8c2b13e4";
+<script>(function(){var V="bfca068233";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

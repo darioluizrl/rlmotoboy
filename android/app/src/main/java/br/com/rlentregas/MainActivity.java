@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private static final int REQ_LOCAL = 10;
     private static final int REQ_ARQUIVO = 11;
     private static final int REQ_AVISOS = 12;
+    private static final int REQ_VOZ = 13;
 
     /** Comprovante compartilhado pelo app do banco: fica na memória até a página (logada) pegar e anexar ao serviço. */
     private static final int MAX_COMPROVANTE = 8 * 1024 * 1024;
@@ -162,6 +163,24 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void comprovanteLimpar() { if (paginaInterna()) { compDados = null; compMime = null; } }
+        /** Falar o endereço (como no Google Maps): abre o reconhecimento de voz do Android e devolve o texto para a página. */
+        @JavascriptInterface
+        public boolean falar() {
+            if (!paginaInterna()) return false;
+            runOnUiThread(() -> {
+                try {
+                    Intent v = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    v.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    v.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+                    v.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Fale o endereço (rua, número, bairro, cidade)");
+                    v.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                    startActivityForResult(v, REQ_VOZ);
+                } catch (Exception e) {
+                    web.evaluateJavascript("window.spFalou&&window.spFalou('',true)", null);
+                }
+            });
+            return true;
+        }
         @JavascriptInterface
         public void desligar() { if (paginaInterna()) DispService.desligar(MainActivity.this); }
         /** Com serviço em andamento a página pede para o botão Voltar só minimizar (não fechar) o app. */
@@ -270,6 +289,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent dados) {
         super.onActivityResult(req, res, dados);
+        if (req == REQ_VOZ) {
+            String t = "";
+            if (res == RESULT_OK && dados != null) {
+                java.util.ArrayList<String> l = dados.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (l != null && !l.isEmpty()) t = l.get(0);
+            }
+            if (paginaInterna()) web.evaluateJavascript("window.spFalou&&window.spFalou(" + org.json.JSONObject.quote(t) + ",false)", null);
+            return;
+        }
         if (req != REQ_ARQUIVO || arquivoCallback == null) return;
         Uri[] r = WebChromeClient.FileChooserParams.parseResult(res, dados);
         // câmera: o app da câmera grava em fotoUri e não devolve dados
