@@ -1434,6 +1434,7 @@ function portalTela(){
   if(p.status==="recusado") banner=`<div class="eco" style="background:var(--bad-l);color:var(--bad)"><b>Cadastro recusado:</b> ${esc(p.motivo||"")}<br><span class="small">Corrija os dados ou troque o documento e clique em “Enviar para análise de novo”.</span></div>`;
   const pend=p.status==="aprovado"?[...ptFaltaCampos(p),...faltam]:[];
   if(p.status==="aprovado") banner=`<div class="eco"><b>✓ Cadastro aprovado — Verificado Soltou, Pegou</b></div>`+(pend.length?`<div class="eco" style="background:var(--warn-l);color:var(--warn);margin-top:8px">Você já pode usar o sistema. Quando puder, complete: <b>${pend.map(esc).join(", ")}</b>.${ptFaltaCampos(p).length?`<div style="margin-top:8px"><button class="btn sm" onclick="ptCompletar()">Completar dados</button></div>`:""}</div>`:"");
+  if(p.status==="aprovado"&&!ptPixCompleto(p)) banner+=`<div class="eco" style="background:var(--bad-l);color:var(--bad);margin-top:8px"><b>💳 Falta o seu PIX completo</b> (chave, nome do titular e banco). Sem ele você não consegue soltar nem pegar serviços.<div style="margin-top:8px"><button class="btn sm" onclick="ptPixEditar()">Cadastrar PIX agora</button></div></div>`;
   if(p.status==="bloqueado"){ const ate=p.bloqueado_ate?new Date(p.bloqueado_ate):null, dias=ate?Math.max(1,Math.ceil((ate-Date.now())/864e5)):0;
     banner=`<div class="eco" style="background:var(--bad-l);color:var(--bad)"><b>🚫 Cadastro bloqueado${ate?" até "+ate.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+` (falta${dias>1?"m":""} ${dias} dia${dias>1?"s":""})`:" sem prazo"}.</b>${p.bloqueio_motivo?`<br>Motivo: ${esc(p.bloqueio_motivo)}`:""}<br><span class="small">${ate?"Depois desse prazo o acesso volta sozinho. ":""}Dúvidas? Fale com o suporte do Soltou, Pegou.</span></div>`; }
   const linhas=[["Tipo",tipoTxt(p)],[p.pessoa==="pj"?"Razão social":"Nome",p.nome],[p.pessoa==="pj"?"CNPJ":"CPF",fmtDoc(p.documento)],["WhatsApp",fmtTel(p.telefone)],["Cidade",p.cidade||"—"]];
@@ -1600,7 +1601,8 @@ async function copiarTxt(t,msg){ try{ await navigator.clipboard.writeText(t); to
 /* cadastro aprovado: completar depois o que faltou (só campos vazios) */
 function ptFaltaCampos(p){ const f=[]; if(!String(p.cidade||"").trim()) f.push("Cidade");
   if(ptRecebe(p)){ if(!p.veiculo) f.push("Veículo"); if(!String(p.placa||"").trim()) f.push("Placa"); if(!String(p.modelo||"").trim()) f.push("Modelo do veículo"); if(!p.cnh_validade) f.push("Validade da CNH"); }
-  if(ptRecebe(p)&&!String(p.pix_chave||"").trim()) f.push("Chave PIX"); return f; }
+  return f; }
+const ptPixCompleto=p=>!!(String(p.pix_chave||"").trim()&&String(p.pix_nome||"").trim().length>=5&&String(p.pix_nome||"").trim().includes(" ")&&String(p.pix_banco||"").trim().length>=2);
 function ptCompletar(){ const p=PT.p||{}, rec=ptRecebe(p);
   openModal(`<div class="modal-h">Completar meus dados</div><div class="modal-b">
     ${String(p.cidade||"").trim()?"":`<div class="full"><label>Cidade</label><input id="pcCid" placeholder="Ex.: São Bernardo do Campo"></div>`}
@@ -1608,7 +1610,7 @@ function ptCompletar(){ const p=PT.p||{}, rec=ptRecebe(p);
     ${rec&&!String(p.placa||"").trim()?`<div><label>Placa</label><input id="pcPla" style="text-transform:uppercase" placeholder="ABC-1D23"></div>`:""}
     ${rec&&!String(p.modelo||"").trim()?`<div><label>Modelo</label><input id="pcMod" placeholder="Ex.: CG 160"></div>`:""}
     ${rec&&!p.cnh_validade?`<div><label>Validade da CNH</label><input type="date" id="pcCnh"></div>`:""}
-    ${rec&&!String(p.pix_chave||"").trim()?`<p class="full small muted" style="margin:0">O PIX você cadastra no cartão “Meu PIX”, logo abaixo.</p>`:""}
+    ${false?`<p class="full small muted" style="margin:0">O PIX você cadastra no cartão “Meu PIX”, logo abaixo.</p>`:""}
     <p class="full small" id="pcErr" style="margin:0;color:var(--bad)"></p></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="pcBtn" onclick="ptCompletarSalvar()">Salvar</button></div>`); }
 async function ptCompletarSalvar(){ const g=id=>($("#"+id)?$("#"+id).value.trim():"");
@@ -1618,10 +1620,10 @@ async function ptCompletarSalvar(){ const g=id=>($("#"+id)?$("#"+id).value.trim(
   const {data}=await sbc.from("perfis").select("*").eq("user_id",PT.uid).maybeSingle(); if(data) PT.p=data;
   closeModal(); toast("Dados salvos"); portalTela(); }
 function ptPixCard(p){
-  const ok=p.pix_chave;
+  const ok=ptPixCompleto(p);
   return `<div class="pt-marca" ${ok?"":`style="border-color:var(--bad);background:#fff5f5"`}><b>💳 Meu PIX</b>
     ${ok?`<div class="small" style="margin:6px 0 10px;line-height:1.6">${esc(pixTipoTxt(p.pix_tipo))}: <b>${esc(pixFmt(p.pix_tipo,p.pix_chave))}</b><br>Titular: <b>${esc(p.pix_nome||"")}</b> · ${esc(p.pix_banco||"")}</div>`
-        :`<p class="small" style="color:var(--bad);margin:6px 0 10px">Você ainda não cadastrou o seu PIX. Ele é obrigatório para receber pelos serviços.</p>`}
+        :`<p class="small" style="color:var(--bad);margin:6px 0 10px">Falta o seu <b>PIX completo</b> (chave, nome do titular e banco). Ele é obrigatório para soltar e para pegar serviços.</p>`}
     <button class="btn sm ${ok?"sec":""}" onclick="ptPixEditar()">${ok?"Trocar PIX":"Cadastrar PIX"}</button></div>`;
 }
 function ptPixEditar(){ bancosFill(); const p=PT.p||{}; const v=k=>esc(p[k]||"");
@@ -2824,8 +2826,8 @@ function cadFaltando(p){
     if(!String(p.placa||"").trim()) f.push("Placa");
     if(!String(p.modelo||"").trim()) f.push("Modelo do veículo");
     if(!p.cnh_validade) f.push("Validade da CNH"); else if(new Date(p.cnh_validade+"T23:59:59")<new Date()) f.push("CNH vencida");
-    if(!String(p.pix_chave||"").trim()) f.push("Chave PIX"); else { if(!String(p.pix_nome||"").trim()) f.push("Titular do PIX"); if(!String(p.pix_banco||"").trim()) f.push("Banco do PIX"); }
   }
+  if(!String(p.pix_chave||"").trim()) f.push("Chave PIX"); else { if(!String(p.pix_nome||"").trim()) f.push("Titular do PIX"); if(!String(p.pix_banco||"").trim()) f.push("Banco do PIX"); }
   const tem=new Set((CAD.docs||[]).filter(d=>d.user_id===p.user_id).map(d=>d.tipo));
   cadDocsNecessarios(p).filter(x=>x[2]&&!tem.has(x[0])).forEach(x=>f.push(x[1].split(" (")[0]));
   return f;
@@ -5603,7 +5605,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="71da1aa92b";
+<script>(function(){var V="c8e6b6d45f";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

@@ -5,3 +5,4 @@
 -- Viagem com mais de uma entrega (ponto extra) não pode ser encaixe (migration viagem_com_ponto_extra_sem_encaixe).
 -- Excluir serviço cancelado da lista de quem soltou (migration servico_excluir_cancelado: coluna servicos.excluido_em + RPC servico_excluir).
 -- Convites: coluna convites.excluido_em (migration convites_excluir); painel tem 'Quem entrou' e 'Excluir' (exclusão lógica, ativo=false).
+-- PIX completo (chave, titular, banco) obrigatório para todos: migration pix_completo_obrigatorio_todos (_pix_completo; exigido em decidir_cadastro(aprovar), servico_soltar e servico_candidatar).
