@@ -1844,7 +1844,7 @@ function ptEnviarTela(){
     </div>
     <div class="pt-card pt-res" id="peRes"><div class="pt-vazio">📍 Preencha a retirada e a entrega e toque em <b>Calcular valor</b>.</div></div>
   </div>
-  <div class="pt-card" style="margin:0 20px 20px"><div class="row"><b>Meus serviços</b><div class="spacer"></div><button class="btn sm sec" onclick="ptMeus()">Atualizar</button></div><div id="peMeus" class="small muted" style="margin-top:8px">Carregando…</div></div>`;
+  <div class="pt-card" style="margin:0 20px 20px"><div class="row"><b>Meus serviços</b><div class="spacer"></div><button class="btn sm sec" onclick="ptRecibo()">🧾 Novo recibo</button><button class="btn sm sec" onclick="ptMeus()">Atualizar</button></div><div id="peMeus" class="small muted" style="margin-top:8px">Carregando…</div></div>`;
   ptAddParada(); ptMeus();
 }
 /* número (obrigatório), bloco e apartamento de cada endereço */
@@ -2190,6 +2190,7 @@ function ptMeuAbrir(id){
       ${s.status==="em_andamento"&&s.rastreio_ver?`<a class="btn in" target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(s.rastreio_ver)}">📍 Ao vivo</a>`:""}
       ${["em_andamento","concluido"].includes(s.status)&&s.rastreio_ver?`<button class="btn sec" onclick="closeModal();ptLinksCliente('${s.id}')">📲 Link para o cliente</button>`:""}
       ${s.status==="concluido"?`<button class="btn sec" onclick="closeModal();ptComprovante('${s.id}')">🧾 Comprovante de entrega</button>`:""}
+      ${s.status!=="cancelado"?`<button class="btn sec" onclick="closeModal();ptRecibo('${s.id}')">🧾 Recibo para o cliente</button>`:""}
       ${["aceito","em_andamento","concluido"].includes(s.status)?`<button class="btn" onclick="closeModal();ptChat('${s.id}','Serviço #${s.numero}')">💬 Conversar</button>`:""}
       <button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
   if(s.status==="concluido") ptPagCarregar(s.id);
@@ -4028,6 +4029,60 @@ document.addEventListener("keydown",e=>{
 $("#acBox").addEventListener("mousedown",e=>{ e.preventDefault(); const d=e.target.closest(".ai"); if(d) acEscolher(+d.dataset.i); });
 document.addEventListener("focusout",e=>{ if(e.target===ACP.el) setTimeout(()=>{ if(document.activeElement!==ACP.el) acFechar(); },120); });
 window.addEventListener("resize",acPos); document.addEventListener("scroll",()=>{ if($("#acBox").style.display==="block") acPos(); },true);
+
+/* ---------- recibo para o cliente de quem envia (nome e logo da empresa; valor livre) ---------- */
+const RCB={png:null,blob:null};
+function ptRecibo(id){
+  const s=id?(PTA.meus||[]).find(x=>x.id===id):null, p=PT.p||{};
+  const ult=s&&s.paradas&&s.paradas.length?String((s.paradas[s.paradas.length-1]||{}).e||""):"";
+  openModal(`<div class="modal-h">🧾 Recibo para o cliente${s?" · serviço #"+s.numero:""}</div><div class="modal-b" style="grid-template-columns:1fr;gap:10px">
+    <div class="small muted">O recibo sai com <b>${esc(p.marca_nome||p.nome||"o nome da sua empresa")}</b> e a sua logo${p.marca_logo?"":" (cadastre a logo em Minha marca para ela aparecer)"}. O valor é livre: coloque o que você cobra do seu cliente.</div>
+    <div><label class="small">Valor do recibo (R$)</label><input id="rcV" inputmode="decimal" placeholder="0,00" style="font-size:22px;font-weight:800" oninput="rcSujo()"></div>
+    <div><label class="small">Nome do cliente (opcional)</label><input id="rcC" maxlength="80" placeholder="Ex.: Maria Silva" oninput="rcSujo()"></div>
+    <div><label class="small">Referente a</label><input id="rcD" maxlength="120" value="${s?"Entrega":"Entrega"}" oninput="rcSujo()"></div>
+    <div><label class="small">Endereço de entrega (opcional)</label><input id="rcE" maxlength="160" value="${esc(ult.split(",").slice(0,3).join(",").trim())}" oninput="rcSujo()"></div>
+    <div><label class="small">Forma de pagamento</label><select id="rcF" onchange="rcSujo()"><option>PIX</option><option>Dinheiro</option><option>Cartão</option><option value="">Não informar</option></select></div>
+    <div id="rcPrev" style="text-align:center"></div></div>
+    <div class="modal-f" style="flex-wrap:wrap;gap:8px"><button class="btn sec" onclick="closeModal()">Fechar</button><div class="spacer"></div><button class="btn sec" onclick="rcGerar()">👁 Ver recibo</button><button class="btn sec" onclick="rcBaixar()">⬇ Baixar</button><button class="btn" onclick="rcEnviar()">💬 Enviar ao cliente</button></div>`);
+  RCB.num=s?s.numero:null; RCB.png=null; RCB.blob=null;
+}
+let rcT=null; function rcSujo(){ RCB.png=null; RCB.blob=null; const pv=$("#rcPrev"); if(pv) pv.innerHTML=""; }
+function rcNum(v){ v=String(v||"").trim().replace(/\s/g,"").replace(/^R\$/i,""); if(!v) return NaN; if(v.indexOf(",")>=0) v=v.replace(/\./g,"").replace(",","."); return Number(v); }
+function rcLogo(src){ return new Promise(ok=>{ if(!src) return ok(null); const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=src; }); }
+function rcQuebra(ctx,txt,max){ const ps=String(txt).split(" "), L=[]; let l=""; ps.forEach(w=>{ const t=l?l+" "+w:w; if(ctx.measureText(t).width>max&&l){ L.push(l); l=w; } else l=t; }); if(l) L.push(l); return L; }
+async function rcGerar(){
+  const v=rcNum($("#rcV").value); if(!(v>0)){ toast("Digite o valor do recibo"); return null; }
+  const p=PT.p||{}, nome=p.marca_nome||p.nome||"", cli=($("#rcC").value||"").trim(), ref=($("#rcD").value||"Entrega").trim(), end=($("#rcE").value||"").trim(), fp=$("#rcF").value;
+  const logo=await rcLogo(p.marca_logo);
+  const W=800, pad=56, cv=document.createElement("canvas"), ctx=cv.getContext("2d");
+  const linhas=[]; if(cli) linhas.push(["Cliente",cli]); linhas.push(["Referente a",ref]); if(end) linhas.push(["Entrega em",end]); if(fp) linhas.push(["Pagamento",fp]); linhas.push(["Data",new Date().toLocaleString("pt-BR",{dateStyle:"long",timeStyle:"short"})]);
+  ctx.font="500 26px system-ui,Arial,sans-serif"; const bl=linhas.map(([k,t])=>rcQuebra(ctx,t,W-pad*2-190));
+  const altL=bl.reduce((a,x)=>a+Math.max(1,x.length)*36+14,0);
+  const H=pad+130+40+120+40+altL+120; cv.width=W; cv.height=H;
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#ff6a1a"; ctx.fillRect(0,0,W,12);
+  let x=pad, y=pad+20;
+  if(logo){ const m=110, r=Math.min(m/logo.width,m/logo.height); const w=logo.width*r, hh=logo.height*r; ctx.drawImage(logo,x,y,w,hh); x+=w+22; }
+  ctx.fillStyle="#0d1b2a"; ctx.font="800 34px system-ui,Arial,sans-serif"; ctx.textBaseline="top";
+  const nl=rcQuebra(ctx,nome,W-x-pad); nl.slice(0,2).forEach((t,i)=>ctx.fillText(t,x,y+8+i*42));
+  y+=130; ctx.fillStyle="#5b6b7a"; ctx.font="700 22px system-ui,Arial,sans-serif"; ctx.fillText("RECIBO"+(RCB.num?" · SERVIÇO Nº "+RCB.num:""),pad,y); y+=40;
+  ctx.fillStyle="#c94700"; ctx.font="800 78px system-ui,Arial,sans-serif"; ctx.fillText(brl(v),pad,y); y+=120;
+  ctx.strokeStyle="#e3e8ee"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke(); y+=28;
+  linhas.forEach(([k],i)=>{ ctx.fillStyle="#8a98a6"; ctx.font="700 22px system-ui,Arial,sans-serif"; ctx.fillText(k.toUpperCase(),pad,y+4); ctx.fillStyle="#0d1b2a"; ctx.font="500 26px system-ui,Arial,sans-serif"; (bl[i].length?bl[i]:[""]).forEach((t,j)=>ctx.fillText(t,pad+190,y+j*36)); y+=Math.max(1,bl[i].length)*36+14; });
+  y+=20; ctx.fillStyle="#8a98a6"; ctx.font="600 20px system-ui,Arial,sans-serif"; ctx.fillText("Recibo emitido por "+nome+" · Soltou, Pegou",pad,y);
+  RCB.png=cv.toDataURL("image/png"); RCB.blob=await new Promise(ok=>cv.toBlob(ok,"image/png"));
+  RCB.nome=nome; RCB.valor=v;
+  $("#rcPrev").innerHTML=`<img src="${RCB.png}" alt="Recibo" style="max-width:100%;border:1px solid #e3e8ee;border-radius:12px">`;
+  return RCB;
+}
+async function rcBaixar(){ const r=RCB.blob?RCB:await rcGerar(); if(!r) return; const a=document.createElement("a"); a.href=RCB.png; a.download="recibo-"+semAcento(RCB.nome||"empresa").replace(/[^a-z0-9]+/g,"-")+".png"; document.body.appendChild(a); a.click(); a.remove(); }
+async function rcEnviar(){
+  const r=RCB.blob?RCB:await rcGerar(); if(!r) return;
+  const f=new File([RCB.blob],"recibo.png",{type:"image/png"}), txt="Recibo de "+RCB.nome+" · "+brl(RCB.valor);
+  try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],text:txt}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  await rcBaixar(); toast("Imagem salva. Anexe no WhatsApp do seu cliente.");
+  window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank","noopener");
+}
 /* ---------- falar o endereço (microfone, como no Google Maps) ---------- */
 const SPV={el:null,btn:null,rec:null};
 const SP_MIC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
