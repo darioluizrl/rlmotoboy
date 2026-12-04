@@ -3708,7 +3708,14 @@ const naRegiao = p => { const R=regiaoAtual(); return p.lon>=R.minLon && p.lon<=
 const noEstado = p => p.lon>=ESTADO.minLon && p.lon<=ESTADO.maxLon && p.lat>=ESTADO.minLat && p.lat<=ESTADO.maxLat
   && !/-\s*(Minas Gerais|Rio de Janeiro|Paraná|Mato Grosso do Sul)\b|\b(MG|RJ|PR|MS),\s*\d{5}/i.test((p.nome||"")+" "+(p.sub||""));
 const proxBusca = () => (S.config.baseLat!=null && S.config.baseLon!=null) ? {lon:S.config.baseLon, lat:S.config.baseLat} : {lon:-46.57, lat:-23.64};
+/* abreviações comuns e "quanto o resultado casa com o que foi digitado" (0 a 1) */
+const semAcento = t => (t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function expandeAbrev(q){ return q.replace(/^\s*(r|rua)\.?\s+/i,"Rua ").replace(/^\s*(av|avd)\.?\s+/i,"Avenida ").replace(/^\s*(tv|trav)\.?\s+/i,"Travessa ").replace(/^\s*(est|estr)\.?\s+/i,"Estrada ").replace(/^\s*al\.?\s+/i,"Alameda ").replace(/^\s*(pc|pç)\.?\s+/i,"Praça "); }
+function casaBusca(q,nome){ const ig=new Set(["rua","avenida","travessa","estrada","alameda","praca","de","da","do","dos","das","e","r","av","sp","brasil"]);
+  const pal=semAcento(q).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!ig.has(w)&&!/^\d+$/.test(w)); if(!pal.length) return 1;
+  const alvo=semAcento(nome); return pal.filter(w=>alvo.includes(w)).length/pal.length; }
 async function buscaMapbox(q, limit, auto, regional){
+  q=expandeAbrev(q);
   const px=proxBusca();
   if(REST_MAPS){
     if(!mbToken()) throw {code:"tool_error",message:"Chave do Mapbox não configurada nesta versão. Digite os km manualmente."};
@@ -3718,28 +3725,32 @@ async function buscaMapbox(q, limit, auto, regional){
     u.searchParams.set("proximity",px.lon+","+px.lat); u.searchParams.set("access_token",mbToken());
     const bx=regional?regiaoAtual():ESTADO; u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
     const j=await mbFetch(u.toString(),"geo");
-    /* nome de empresa/comércio: a busca de endereços não acha, então consulta também os locais (Search Box) */
+    const mapa=f=>{ const p=f.properties||{}, c=f.geometry.coordinates;
+      const cx=p.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
+      let nome=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(", ");
+      if(bairro && !new RegExp(bairro.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(nome)){ const pp=nome.split(","); nome=pp[0]+", "+bairro+(pp.length>1?","+pp.slice(1).join(","):""); }
+      return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro}; };
+    const ends=(j.features||[]).filter(f=>f.geometry&&f.geometry.coordinates).map(mapa);
+    /* só confia no resultado se ele casa com as palavras digitadas; senão (ex.: "R hugo fornaciari 100" virou "Rua Hugo"), consulta também o Search Box */
+    const ruim = !ends.length || Math.max(...ends.map(e=>casaBusca(q,e.nome)))<0.6;
     let pois=[];
-    if(!/\d/.test(q) || !(j.features||[]).length){
+    if(!/\d/.test(q) || ruim){
       try{
         const v=new URL("https://api.mapbox.com/search/searchbox/v1/forward");
         v.searchParams.set("q",q.slice(0,200)); v.searchParams.set("country","br"); v.searchParams.set("language","pt");
-        v.searchParams.set("limit",String(Math.min(limit,5))); v.searchParams.set("types","poi");
+        v.searchParams.set("limit",String(Math.min(limit,5))); v.searchParams.set("types",ruim?"address,street,poi":"poi");
         v.searchParams.set("proximity",px.lon+","+px.lat); v.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
         v.searchParams.set("access_token",mbToken());
         const jp=await mbFetch(v.toString(),"geo");
         pois=(jp.features||[]).filter(f=>f.geometry&&f.geometry.coordinates).map(f=>{ const p=f.properties||{}, c=f.geometry.coordinates, cx=p.context||{};
           const bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
-          const end=p.full_address||[p.address,bairro,p.place_formatted].filter(Boolean).join(", ");
-          return {lon:+c[0], lat:+c[1], nome:(p.name?p.name+" — ":"")+end, titulo:p.name||"", sub:(bairro?bairro+(cidade?" · "+cidade:""):(p.place_formatted||end)), bairro, empresa:true}; });
+          const end=p.full_address||[p.address,bairro,p.place_formatted].filter(Boolean).join(", "), emp=p.feature_type==="poi";
+          return {lon:+c[0], lat:+c[1], nome:(emp&&p.name?p.name+" — ":"")+end, titulo:p.name||"", sub:(bairro?bairro+(cidade?" · "+cidade:""):(p.place_formatted||end)), bairro, empresa:emp}; });
       }catch(e){}
     }
-    const ends=(j.features||[]).map(f=>{ const p=f.properties||{}, c=f.geometry.coordinates;
-      const cx=p.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
-      let nome=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(", ");
-      if(bairro && !new RegExp(bairro.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(nome)){ const pp=nome.split(","); nome=pp[0]+", "+bairro+(pp.length>1?","+pp.slice(1).join(","):""); }
-      return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro}; });
-    return pois.concat(ends).slice(0,limit);
+    const todos=pois.concat(ends).map(r=>({r,c:casaBusca(q,r.nome)}));
+    const bom=todos.some(x=>x.c>=0.6);
+    return todos.filter(x=>!bom||x.c>=0.4).sort((a,b)=>b.c-a.c).map(x=>x.r).slice(0,limit);
   }
   const mcp=await getMcp(); if(!mcp) throw {code:"no_mcp"};
   const input={q:q.slice(0,200),country:["BR"],language:"pt",auto_complete:!!auto,types:["address","street","poi","place","neighborhood","postcode","locality"],
@@ -3753,14 +3764,15 @@ async function buscarEnd(q, limit, auto){
   /* primeiro só na região (SP + ABC); o resto do estado só se a região não trouxer o suficiente: metade das chamadas */
   const direto=CIDADES_FORA.test(q);
   const reg= direto ? [] : await buscaMapbox(q,limit,auto,true).catch(e=>({erro:e}));
-  const nReg=Array.isArray(reg)?reg.filter(naRegiao).length:0;
+  const nReg=Array.isArray(reg)?reg.filter(r=>naRegiao(r)&&casaBusca(q,r.nome)>=0.6).length:0;
   const ger= (!direto && (nReg>=Math.min(limit,3) || (!auto && nReg>=1))) ? [] : await buscaMapbox(q,limit,auto,false).catch(e=>({erro:e}));
   const R=Array.isArray(reg)?reg:[], G=Array.isArray(ger)?ger:[];
   if(!R.length && !G.length && (reg.erro||ger.erro)) throw (reg.erro||ger.erro);
   const out=[], vistos=new Set();
   const add=p=>{ const k=(p.nome||"").toLowerCase()+"|"+p.lat.toFixed(4); if(!vistos.has(k)){ vistos.add(k); out.push(p); } };
   R.filter(naRegiao).forEach(add); G.filter(naRegiao).forEach(add); G.filter(noEstado).forEach(add);
-  return out.slice(0,limit);
+  const pt=out.map(r=>({r,c:casaBusca(q,r.nome)})), bom=pt.some(x=>x.c>=0.6);
+  return pt.filter(x=>!bom||x.c>=0.4).sort((x,y)=>y.c-x.c).map(x=>x.r).slice(0,limit);
 }
 async function geocode(q){
   q=(q||"").trim(); if(!q) throw {code:"not_found",message:"Endereço vazio."};
