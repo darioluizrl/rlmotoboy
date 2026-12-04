@@ -309,7 +309,7 @@ async function clAtualizar(){
   const {data:r,error}=await sb.rpc("rastreio_cliente",{p_ver:V,p_tok:E});
   if(error){ $("#stBox").innerHTML=`<div class="st err">Não foi possível carregar.<small>Tentando de novo…</small></div>`; return; }
   if(!r){ $("#stBox").innerHTML=`<div class="st err">Link inválido ou expirado<small>Peça um novo link a quem enviou a sua entrega.</small></div>`; $("#info").innerHTML=""; return; }
-  if(r.marca) $("#sub").textContent="Entrega de "+r.marca;
+  if(r.marca){ $("#sub").textContent="Entrega de "+r.marca; document.title="Entrega de "+r.marca; }
   const prev=r.prev?new Date(r.prev):null, min=prev?Math.round((prev-new Date(r.agora))/60000):null;
   const seg=r.atualizado_em?Math.round((new Date(r.agora)-new Date(r.atualizado_em))/1000):null, semSinal=seg!=null&&seg>180;
   let st;
@@ -320,7 +320,7 @@ async function clAtualizar(){
   else if(r.antes>0) st=`<div class="st on">🏍 A caminho${r.antes>1?" · "+r.antes+" entregas antes da sua":" · 1 entrega antes da sua"}<small>${prev?"Previsão às "+hora(r.prev)+(min>1?" (em ~"+min+" min)":""):""}</small></div>`;
   else st=`<div class="st ${semSinal?"ag":"on"}">${semSinal?"Sem sinal do entregador há "+Math.round(seg/60)+" min":"🏍 A caminho da sua entrega"}<small>${prev?"Chega "+(min>1?"em ~"+min+" min · ":"")+"previsão "+hora(r.prev):""}</small></div>`;
   $("#stBox").innerHTML=st;
-  $("#info").innerHTML=`<b>Entrega ${r.total>1?r.ponto+" de "+r.total:""} · pedido #${esc(r.numero)}</b><div class="sm" style="margin-top:4px">📦 ${esc(r.endereco)}</div>${r.entregador?`<div class="sm muted" style="margin-top:4px">Entregador: ${esc(r.entregador)}</div>`:""}<div id="foto"></div>`;
+  $("#info").innerHTML=`<b>Entrega ${r.total>1?r.ponto+" de "+r.total:""} · pedido #${esc(r.numero)}</b><div class="sm" style="margin-top:4px">📦 ${esc(r.endereco)}</div>${r.marca?`<div class="sm muted" style="margin-top:4px">Enviado por: <b>${esc(r.marca)}</b></div>`:""}<div id="foto"></div>`;
   if(r.feito_em&&r.tem_foto&&!cfoto){ cfoto=true; clFoto(); }
   if(r.la!=null && !cdest){ cdest=true; L.marker([r.la,r.lo],{icon:pin("#0f9d58","📦")}).addTo(cmap).bindPopup("Sua entrega"); cmap.setView([r.la,r.lo],15); }
   if(r.lat!=null){

@@ -269,7 +269,7 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}
 .pt-passo{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;margin-top:6px}
 .pt-passo span{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px}
-.pt-in{font-size:15px;padding:11px 12px}.pt-par{display:block;margin-bottom:8px}.pt-parl{display:flex;gap:6px}.pt-parl input{flex:1}.pt-ext{display:flex;gap:6px;margin:6px 0 2px}.pt-ext input{flex:1;min-width:0;font-size:14px;padding:9px 10px}.pt-ext .pt-xn{flex:.9}.pt-ext .pt-xn.bad,.pt-in.bad{border-color:var(--bad)!important;background:#fff5f5}
+.pt-in{font-size:15px;padding:11px 12px}.pt-par{display:block;margin-bottom:8px}.pt-parl{display:flex;gap:6px}.pt-parl input{flex:1}.pt-ext{display:flex;gap:6px;margin:6px 0 2px}.pt-ext input{flex:1;min-width:0;font-size:14px;padding:9px 10px}.pt-ext .pt-xn{flex:.9}.pt-mv{flex:none;width:34px;border:1.5px solid #d9e1e8;background:#fff;border-radius:9px;font-size:13px;line-height:1;cursor:pointer;color:#475a6b;padding:0}.pt-mv:disabled{opacity:.3;cursor:default}.pt-mv:active:not(:disabled){background:#fff0e6;border-color:#ff5a00}.pt-ext .pt-xn.bad,.pt-in.bad{border-color:var(--bad)!important;background:#fff5f5}
 .pt-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
 .pt-seg button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;font-weight:700;cursor:pointer;font-size:13.5px}
 .pt-seg button.on{border-color:var(--brand);background:var(--brand-l);color:var(--brand)}
@@ -1826,7 +1826,7 @@ function ptEnviarTela(){
       ${ptExtra("peRetX")}
       <div class="pt-passo"><span>2</span> Para onde levar?</div>
       <div id="peParadas"></div>
-      <button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button><button type="button" class="btn sec sm" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter endereços</button></div>
       <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
       <div class="pt-passo"><span>3</span> Qual veículo?</div>
       <div class="pt-seg" id="peVei">${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')">${{moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}[k]} ${l}</button>`).join("")}</div>
@@ -1844,7 +1844,7 @@ function ptEnviarTela(){
   ptAddParada(); ptMeus();
 }
 /* número (obrigatório), bloco e apartamento de cada endereço */
-function ptExtra(id){ return `<div class="pt-ext"${id?` id="${id}"`:""}><input class="pt-xn" placeholder="Nº *" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad')"><input class="pt-xb" placeholder="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" maxlength="12" autocomplete="off"></div>`; }
+function ptExtra(id){ return `<div class="pt-ext"${id?` id="${id}"`:""}><input class="pt-xn" placeholder="Nº *" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad')"><input class="pt-xb" placeholder="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" maxlength="12" autocomplete="off"><button type="button" class="pt-mv" title="Subir na ordem" aria-label="Subir na ordem" onclick="ptMover(this,-1)">▲</button><button type="button" class="pt-mv" title="Descer na ordem" aria-label="Descer na ordem" onclick="ptMover(this,1)">▼</button></div>`; }
 function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), v=c=>((ext.querySelector(c)||{}).value||"").trim();
   const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa"), temNum=/\d/.test(q)||!!num;
   let geo=q; if(q&&!/\d/.test(q)&&num){ const p=q.split(","); geo=p[0].trim()+", "+num+(p.length>1?", "+p.slice(1).join(",").trim():""); }
@@ -1856,9 +1856,18 @@ function ptAddParada(){
   d.innerHTML=`<div class="pt-parl"><input class="ac pt-in" placeholder="Endereço de entrega${n?" "+(n+1):""} (rua, bairro, cidade)" autocomplete="off" oninput="ptSujo()">${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptSujo()">✕</button>`:""}</div>${ptExtra()}`;
   box.appendChild(d); ptSujo();
 }
+/* ordem dos endereços (como no Google Maps): subir/descer qualquer ponto e inverter tudo */
+function ptRows(){ return [{inp:$("#peRet"),ext:$("#peRetX")},...[...document.querySelectorAll("#peParadas .pt-par")].map(p=>({inp:p.querySelector(".pt-in"),ext:p.querySelector(".pt-ext")}))].filter(r=>r.inp&&r.ext); }
+const ptCampos=r=>[r.inp,r.ext.querySelector(".pt-xn"),r.ext.querySelector(".pt-xb"),r.ext.querySelector(".pt-xa")];
+const ptLerRow=r=>ptCampos(r).map(e=>e.value);
+function ptEscRow(r,v){ ptCampos(r).forEach((e,i)=>{ e.value=v[i]||""; e.classList.remove("bad"); }); }
+function ptManual(){ const n=ptRows().length-1; if(n>=2&&PTA.otim!==false){ PTA.otim=false; const c=$("#peOtim"); if(c) c.checked=false; toast("Ordem mantida como você definiu (roteirização automática desligada)"); } ptSujo(); }
+function ptMover(btn,d){ const rows=ptRows(), i=rows.findIndex(r=>r.ext===btn.closest(".pt-ext")), j=i+d; if(i<0||j<0||j>=rows.length) return;
+  const a=ptLerRow(rows[i]), b=ptLerRow(rows[j]); ptEscRow(rows[i],b); ptEscRow(rows[j],a); ptManual(); const f=rows[j].inp; if(f&&f.scrollIntoView) f.scrollIntoView({block:"nearest",behavior:"smooth"}); }
+function ptInverter(){ const rows=ptRows(); if(rows.length<2) return; const v=rows.map(ptLerRow).reverse(); rows.forEach((r,i)=>ptEscRow(r,v[i])); ptManual(); toast("Endereços invertidos"); }
 function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota) ptMostrarRes(); }
 function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; const d=$("#peAgDica"); if(d) d.style.display=q==="agendar"?"":"none"; }
-function ptSujo(){ const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
+function ptSujo(){ { const R=ptRows(); R.forEach((r,i)=>{ const bs=r.ext.querySelectorAll(".pt-mv"); if(bs[0]) bs[0].disabled=i===0; if(bs[1]) bs[1].disabled=i===R.length-1; }); } const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
   if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r) r.innerHTML=`<div class="pt-vazio">Endereços alterados — toque em <b>Calcular valor</b> de novo.</div>`; }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
 const SP_CARRO_PADRAO={ate_km:23,valor:70,por_km:3,ponto_extra:5};
@@ -2310,7 +2319,7 @@ async function ptBuscar(){
   const r=await sbc.rpc("servicos_proximos",{p_lat:PTA.pos.lat,p_lon:PTA.pos.lon});
   if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return; }
   const oc=ptOcultos(), nv=(r.data||[]).filter(x=>!x.eu_candidato&&!oc[x.id]&&!(PTA.vistos&&PTA.vistos.has(x.id)));
-  if(PTA.vistos&&nv.length) ptSom();
+  if(PTA.vistos&&nv.length&&!ptOcupado()) ptSom();
   PTA.vistos=new Set([...(PTA.vistos||[]),...(r.data||[]).map(x=>x.id)]);
   PTA.lista=r.data||[]; ptGpsTxt(); ptDesenharLista(); ptTrabalhos();
 }
@@ -2402,6 +2411,7 @@ async function ptTrabalhos(){
   const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; }
   const L=(r.data||[]).filter(t=>t.minha==="escolhida"&&(["aceito","em_andamento"].includes(t.status)||t.status==="concluido"&&(!t.recebido_em||Date.now()-new Date(t.concluido_em)<24*3600e3)) || t.minha==="recusada"&&Date.now()-new Date(t.criado_em)<6*3600e3);
   PTA.trab=r.data||[]; ptGuarda(); ptGanhos();
+  { const o=ptOcupado(); if(o!==PTA.ocupAnt){ PTA.ocupAnt=o; ptDesenharLista(); } }
   { const eid=PTA.trab.filter(t=>t.minha==="escolhida"&&t.status==="aceito").map(t=>t.id); if(PTA.escV&&eid.some(i=>!PTA.escV.has(i))) ptSom(); PTA.escV=new Set(eid); }
   const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&t.status==="em_andamento");
   if(andamento) ptRastLigar(andamento.id); else ptRastDesligar();
@@ -2485,7 +2495,7 @@ function ptExecInfo(t){
   </div>`;
 }
 function ptExecAcoes(t,p){
-  if(!p.chegou_em) return `<button class="btn pt-big pt-go" onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`;
+  if(!p.chegou_em) return `<div class="small muted" id="exPerto" style="margin:6px 0"></div><button class="btn pt-big pt-go" id="exChegou" data-la="${p.la==null?"":p.la}" data-lo="${p.lo==null?"":p.lo}" data-rot="${p._i===0?"na retirada":"no destino"}" disabled onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`;
   const {g}=PT_ESP();
   return `<div class="ex-esp" id="exEsp" data-ini="${esc(p.chegou_em)}">⏱ Espera <b>00:00</b> · grátis até ${g} min</div>
     ${p._i===0?`<label>Nome de quem entregou a carga *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Ex.: Maria da recepção">
@@ -2500,12 +2510,22 @@ function ptExecAcoes(t,p){
       <button class="btn pt-big pt-go" data-entregar="1" onclick="ptEntreguei('${t.id}',${p._i})">✅ Entreguei</button>`}`;
 }
 function ptExecRelogio(){
+  ptPertoAtualiza();
   const e=$("#exEsp"); const gps=$("#exGps"); if(gps) gps.textContent=PTA.rast&&PTA.rast.ok?"🟢 Rastreio ao vivo ligado":"📍 Ligando o rastreio…";
   if(!e) return; const {g,v}=PT_ESP(); const seg=Math.max(0,Math.floor((Date.now()-new Date(e.dataset.ini))/1000)), m=Math.floor(seg/60);
   const cob=Math.max(0,Math.ceil(seg/60)-g);
   e.innerHTML=`⏱ Espera <b>${String(m).padStart(2,"0")}:${String(seg%60).padStart(2,"0")}</b> · ${cob>0?`<span style="color:var(--bad)">+${cob} min = ${brl(cob*v)} no repasse</span>`:`grátis até ${g} min`}`;
 }
-async function ptChegou(id,i){ const r=await sbc.rpc("servico_chegou",{p_id:id,p_ponto:i}); if(r.error){ toast(r.error.message); return; } await ptTrabalhos(); }
+/* só libera "Cheguei" (e com ele a retirada/entrega) quando o motoboy está mesmo no endereço, pelo GPS do aparelho */
+const PT_RAIO_M=250;
+function ptPerto(la,lo){ la=la===""||la==null?NaN:Number(la); lo=lo===""||lo==null?NaN:Number(lo); if(isNaN(la)||isNaN(lo)) return {ok:true,sem:true};
+  const pos=(PTA.rast&&PTA.rast.pos)||PTA.pos, t=pos&&(pos.t||0); if(!pos||Date.now()-t>120000) return {ok:false,semGps:true};
+  const d=mpKm(pos.lat,pos.lon,la,lo)*1000, tol=PT_RAIO_M+Math.min(pos.prec||0,100); return {ok:d<=tol, d, prec:pos.prec||0}; }
+function ptPertoAtualiza(){ const b=$("#exChegou"); if(!b) return; const r=ptPerto(b.dataset.la,b.dataset.lo), m=$("#exPerto");
+  b.disabled=!r.ok; b.style.opacity=r.ok?1:.45;
+  if(m) m.innerHTML=r.sem?"":r.semGps?"📍 Aguardando o GPS do aparelho… ative a localização para liberar.":r.ok?`<span style="color:#0f9d58;font-weight:700">✅ Você está no endereço</span>`:`🔒 Você está a <b>${r.d>=1000?(r.d/1000).toFixed(1).replace(".",",")+" km":Math.round(r.d)+" m"}</b> do endereço. O botão libera quando você chegar (até ${PT_RAIO_M} m).`; }
+async function ptChegou(id,i){ { const b=$("#exChegou"); if(b){ const r=ptPerto(b.dataset.la,b.dataset.lo); if(!r.ok){ ptPertoAtualiza(); toast("Você ainda não está no endereço"); return; } } }
+  const r=await sbc.rpc("servico_chegou",{p_id:id,p_ponto:i}); if(r.error){ toast(r.error.message); return; } await ptTrabalhos(); }
 async function ptRetirei(id){
   const n=val("exNome"); if(n.length<2){ toast("Digite o nome de quem entregou a carga"); return; }
   const r=await sbc.rpc("servico_retirada",{p_id:id,p_nome:n}); if(r.error){ toast(r.error.message); return; }
@@ -2564,7 +2584,10 @@ async function ptLinksCliente(id){
   const r=await sbc.rpc("servico_links_clientes",{p_id:id}); if(r.error){ toast(r.error.message); return; }
   const d=r.data||{}, L=d.links||[]; if(!d.ver||!L.length){ toast("O link aparece quando o motoboy inicia o serviço"); return; }
   const num=((PTA.meus||[]).concat(PTA.gest||[],CT.lista||[]).find(x=>x.id===id)||{}).numero||"";
-  LNK=L.map(x=>({u:RAST_BASE+"?v="+d.ver+"&e="+x.tok,e:x.e,ponto:x.ponto,feito:x.feito_em}));
+  const sv=(PTA.meus||[]).concat(PTA.gest||[],CT.lista||[],PTA.trab||[]).find(x=>x.id===id)||{}, quem=sv.quem_envia||sv.quem_enviou||(PT&&PT.p&&(PT.p.marca_nome||PT.p.nome))||"";
+  const slug=semAcento(quem).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32);
+  /* link mascarado: endereço do Soltou, Pegou com o nome de quem enviou (a página é a mesma do rastreio) */
+  LNK=L.map(x=>({u:(window.RL_CENTRAL?"https://soltoupegou.com.br/rastreio/?de="+encodeURIComponent(slug||"entrega")+"&":RAST_BASE+"?")+"v="+d.ver+"&e="+x.tok,e:x.e,ponto:x.ponto,feito:x.feito_em,quem}));
   openModal(`<div class="modal-h">📲 Link para o cliente · serviço #${esc(num)}</div><div class="modal-b" style="grid-template-columns:1fr">
     <div class="small muted">Cada cliente recebe um link só da entrega dele: vê a previsão, o motoboy no mapa e a foto do comprovante. Os outros endereços não aparecem.</div>
     ${LNK.map((x,k)=>`<div class="pt-trab" style="display:grid;gap:6px"><b>${LNK.length>1?"Entrega "+x.ponto:"Entrega"}${x.feito?" ✅":""}</b><div class="small muted">${esc(String(x.e||"").split(",").slice(0,3).join(","))}</div>
@@ -2572,7 +2595,7 @@ async function ptLinksCliente(id){
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
 }
 function ptLinkWpp(k){ const x=LNK[k]; if(!x) return;
-  const t="Olá! Acompanhe a sua entrega em tempo real (previsão, motoboy no mapa e foto da entrega): "+x.u;
+  const t="Olá! Acompanhe a sua entrega"+(x.quem?" de "+x.quem:"")+" em tempo real (previsão, entregador no mapa e foto da entrega): "+x.u;
   window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener"); }
 /* rastreio ao vivo do serviço em andamento (mesmo canal da página de acompanhamento) */
 async function ptRastLigar(id){
@@ -2582,7 +2605,7 @@ async function ptRastLigar(id){
   try{ R.ch=sbc.channel("rast-"+R.ver,{config:{broadcast:{self:false,ack:false}}}); R.ch.subscribe(); }catch(e){}
   if(!("geolocation" in navigator)) return;
   R.w=navigator.geolocation.watchPosition(async pos=>{
-    const now=Date.now(), c=pos.coords; R.ok=true;
+    const now=Date.now(), c=pos.coords; R.ok=true; R.pos={lat:c.latitude,lon:c.longitude,prec:c.accuracy||0,t:now};
     if(now-R.tv>=6000){ R.tv=now; try{ R.ch&&R.ch.send({type:"broadcast",event:"pos",payload:{lat:c.latitude,lon:c.longitude,prec:Math.round(c.accuracy||0),t:now}}); }catch(e){} }
     if(now-R.tb>=12000){ R.tb=now; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
   },()=>{ R.ok=false; },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
@@ -2662,9 +2685,12 @@ function ptServDetalhe(id){
     <div class="modal-f" style="flex-wrap:wrap"><a class="btn sec" target="_blank" rel="noopener" href="${esc(url)}">Ver rota ↗</a><div class="spacer"></div>
       ${s.eu_candidato?`<button class="btn sec" onclick="closeModal();ptDesistir('${s.id}')">Desistir</button>`:`<button class="ps-nao" onclick="closeModal();ptNaoQuero('${s.id}')">Não quero</button><button class="ps-quero" onclick="closeModal();ptCandidatar('${s.id}')">Pegar este serviço</button>`}</div>`);
 }
+/* com um serviço aceito ou em andamento, não mostra outros trabalhos até finalizar */
+function ptOcupado(){ return (PTA.trab||[]).some(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)); }
 function ptDesenharLista(){
   const l=$("#prLista"); if(!l) return; if(!PT.p.disponivel){ ptDispTela(); return; }
   if(!PTA.pos){ l.innerHTML=""; return; }
+  if(ptOcupado()){ l.innerHTML=`<div class="pt-vazio">🛵 Você está com um serviço em andamento.<br><span class="small">Finalize o serviço para ver novos trabalhos.</span></div>`; return; }
   const oc=ptOcultos(), todos=PTA.lista, lista=todos.filter(s=>s.eu_candidato||!oc[s.id]), nOc=todos.length-lista.length;
   const rodOc=nOc?`<div style="text-align:center;margin-top:6px"><button class="btn sm sec" onclick="ptMostrarOcultos()">👁 Mostrar ${nOc} serviço(s) escondido(s)</button></div>`:"";
   if(!lista.length && nOc){ l.innerHTML=`<div class="pt-vazio">Você escondeu os serviços que apareceram.<br><span class="small">Quando surgir outro, ele aparece aqui.</span></div>`+rodOc; return; }
@@ -3999,7 +4025,7 @@ function drawRota(){
       ${RT.paradas.map((p,i)=>`<div class="rt-row"><span class="rt-n">${i+1}</span><input class="ac" autocomplete="off" value="${esc(p)}" placeholder="Endereço da parada ${i+1} (rua, número, bairro, cidade)" oninput="RT.paradas[${i}]=this.value;RT.res=null">
         <span class="rt-btns"><button type="button" class="btn ghost sm" title="Subir" onclick="rtMove(${i},-1)">↑</button><button type="button" class="btn ghost sm" title="Descer" onclick="rtMove(${i},1)">↓</button><button type="button" class="btn ghost sm" title="Remover" onclick="rtDel(${i})">✕</button></span></div>`).join("")}
     </div>
-    <div class="row"><button type="button" class="btn sec sm" onclick="RT.paradas.push('');RT.res=null;drawRota()">+ Adicionar endereço</button><span class="muted small">até 24 paradas</span></div>
+    <div class="row"><button type="button" class="btn sec sm" onclick="RT.paradas.push('');RT.res=null;drawRota()">+ Adicionar endereço</button><button type="button" class="btn sec sm" onclick="rtInverter()">⇅ Inverter endereços</button><span class="muted small">até 24 paradas</span></div>
     <div class="row" style="gap:18px">
       <label class="ck" style="margin:0"><input type="checkbox" ${RT.otimizar?"checked":""} onchange="RT.otimizar=this.checked;RT.res=null"> Roteirizar automaticamente (menor percurso)</label>
       <label class="ck" style="margin:0"><input type="checkbox" ${RT.retorno?"checked":""} onchange="RT.retorno=this.checked;RT.res=null"> Voltar para a saída no final</label>
@@ -4008,6 +4034,7 @@ function drawRota(){
   </div>
   <div class="modal-f"><button class="btn sec" onclick="closeModal2()">Cancelar</button><button class="btn sec" id="rtCalc" onclick="rtCalcular()">Calcular rota</button><button class="btn" id="rtOk" ${r?"":"disabled"} onclick="rtAplicar()">Usar esta rota</button></div>`);
 }
+function rtInverter(){ const L=[RT.origem,...RT.paradas.filter(x=>x&&x.trim())].reverse(); if(L.length<2){ toast("Preencha pelo menos dois endereços"); return; } RT.origem=L[0]; RT.paradas=L.slice(1); RT.res=null; RT.otimizar=false; drawRota(); toast("Endereços invertidos"); }
 function rtMove(i,d){ const j=i+d; if(j<0||j>=RT.paradas.length) return; [RT.paradas[i],RT.paradas[j]]=[RT.paradas[j],RT.paradas[i]]; RT.res=null; drawRota(); }
 function rtDel(i){ RT.paradas.splice(i,1); if(!RT.paradas.length) RT.paradas.push(""); RT.res=null; drawRota(); }
 function rotaResHTML(r){
