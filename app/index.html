@@ -272,7 +272,7 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}
 .pt-passo{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;margin-top:6px}
 .pt-passo span{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px}
-.sp-micw{position:relative;flex:1;min-width:0}.sp-micw>input{width:100%;box-sizing:border-box;padding-right:48px!important}.sp-mic{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:#fff0e6;color:#c94700;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.sp-mic:active{background:#ffd9bd}.sp-mic.on{background:#e03131;color:#fff;animation:spMic 1s infinite}@keyframes spMic{50%{box-shadow:0 0 0 8px rgba(224,49,49,.2)}}
+.sp-micw{position:relative;flex:1;min-width:0}.sp-micw>input{width:100%;box-sizing:border-box;padding-right:92px!important}.sp-micw.sp-sem-voz>input{padding-right:50px!important}.sp-mic.sp-pin{right:48px;background:#e8f1ff;color:#1a4f99}.sp-sem-voz .sp-mic.sp-pin{right:5px}.sp-mic{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:#fff0e6;color:#c94700;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.sp-mic:active{background:#ffd9bd}.sp-mic.on{background:#e03131;color:#fff;animation:spMic 1s infinite}@keyframes spMic{50%{box-shadow:0 0 0 8px rgba(224,49,49,.2)}}
 .pt-in{font-size:15px;padding:11px 12px}.pt-par{display:block;margin-bottom:8px}.pt-parl{display:flex;gap:6px}.pt-parl input{flex:1}.pt-ext{display:flex;gap:6px;margin:6px 0 2px}.pt-ext input{flex:1;min-width:0;font-size:14px;padding:9px 10px}.pt-ext .pt-xn{flex:.9}.pt-mv{flex:none;width:34px;border:1.5px solid #d9e1e8;background:#fff;border-radius:9px;font-size:13px;line-height:1;cursor:pointer;color:#475a6b;padding:0}.pt-mv:disabled{opacity:.3;cursor:default}.pt-mv:active:not(:disabled){background:#fff0e6;border-color:#ff5a00}.pt-ext .pt-xn.bad,.pt-in.bad{border-color:var(--bad)!important;background:#fff5f5}
 .pt-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
 .pt-seg button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;font-weight:700;cursor:pointer;font-size:13.5px}
@@ -4017,9 +4017,11 @@ document.addEventListener("input",e=>{
   const el=e.target; if(!el.classList||!el.classList.contains("ac")) return;
   if(el.dataset.acOk==="1"){ delete el.dataset.acOk; return; }   // input disparado pela própria seleção
   ACP.el=el; clearTimeout(ACP.t);
-  const q=el.value.trim(); if(q.length<4){ acFechar(); return; }
+  const q=el.value.trim();
+  if(el.classList.contains("pt-in")){ if(spLinkCurto(q)){ acFechar(); toast("Esse link curto não mostra o ponto. No Maps, toque em Compartilhar e copie as coordenadas, ou peça o pino de localização no WhatsApp."); return; } const pc=spCoordsDe(q); if(pc){ acFechar(); spUsarPonto(el,pc.lat,pc.lon); return; } }
+  if(q.length<4){ acFechar(); return; }
   ACP.t=setTimeout(async()=>{ const meu=++ACP.seq; acDesenhar('<div class="msg">Buscando endereços…</div>');
-    try{ const r=await sugerirEnd(q); if(meu!==ACP.seq||ACP.el!==el||document.activeElement!==el) return; ACP.itens=r; ACP.sel=-1; acRender(); }
+    try{ const r=await sugerirEnd(q); if(meu!==ACP.seq||ACP.el!==el||document.activeElement!==el) return; const fq=semAcento(q), fv=el.classList.contains("pt-in")?spFavLista().filter(f=>semAcento(f.titulo+" "+f.sub).includes(fq)):[]; ACP.itens=fv.concat(r); ACP.sel=-1; acRender(); }
     catch(err){ if(meu===ACP.seq) acDesenhar(`<div class="msg">${esc(mapboxErr(err))}</div>`); } }, 550);
 });
 document.addEventListener("keydown",e=>{
@@ -4086,8 +4088,113 @@ async function rcEnviar(){
   await rcBaixar(); toast("Imagem salva. Anexe no WhatsApp do seu cliente.");
   window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank","noopener");
 }
+
+/* ---------- achar endereço difícil: marcar no mapa, colar localização e favoritos ---------- */
+const SALV={lista:null,carregando:null};
+const SPM={el:null,map:null,sat:false,base:null};
+async function spSalvCarregar(force){
+  if(!force&&SALV.lista) return SALV.lista;
+  if(SALV.carregando) return SALV.carregando;
+  return SALV.carregando=(async()=>{ try{ const r=await sbc.from("enderecos_salvos").select("*").order("criado_em",{ascending:false}).limit(60); SALV.lista=r.error?[]:(r.data||[]); }catch(e){ SALV.lista=[]; } SALV.carregando=null; return SALV.lista; })();
+}
+/* lê coordenadas de um texto: "-23.5123, -46.6123", link do Google Maps (@lat,lon · !3d!4d · ?q=lat,lon) ou pino do WhatsApp */
+function spCoordsDe(t){
+  t=String(t||"").trim(); if(!t||t.length>500) return null;
+  const ok=(a,b)=>{ a=+String(a).replace(",","."); b=+String(b).replace(",","."); return a>=-34&&a<=6&&b>=-74&&b<=-34?{lat:a,lon:b}:null; };
+  let m;
+  if((m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/))) return ok(m[1],m[2]);
+  if((m=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/))) return ok(m[1],m[2]);
+  if((m=t.match(/[?&](?:q|ll|query|destination|center|daddr)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i))) return ok(m[1],m[2]);
+  if(/^https?:\/\//i.test(t)) return null;
+  if((m=t.match(/^(-?\d{1,2}\.\d{3,})\s*[,;]\s*(-?\d{1,3}\.\d{3,})$/))) return ok(m[1],m[2]);
+  if((m=t.match(/^(-?\d{1,2}[.,]\d{3,})\s+(-?\d{1,3}[.,]\d{3,})$/))) return ok(m[1],m[2]);
+  return null;
+}
+const spLinkCurto=t=>/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)/i.test(String(t||"").trim());
+async function spNomePonto(lat,lon){
+  try{ if(!REST_MAPS||!mbToken()) return "";
+    const u=new URL("https://api.mapbox.com/search/geocode/v6/reverse"); u.searchParams.set("longitude",lon); u.searchParams.set("latitude",lat); u.searchParams.set("language","pt"); u.searchParams.set("limit","1"); u.searchParams.set("access_token",mbToken());
+    const j=await mbFetch(u.toString(),"geo"); const f=(j.features||[])[0]; if(!f) return ""; const q=f.properties||{};
+    return q.full_address||[q.name,q.place_formatted].filter(Boolean).join(", "); }catch(e){ return ""; }
+}
+/* põe o ponto no campo: o texto leva as coordenadas (o motoboy também navega por elas) e o mapa já sabe onde fica */
+async function spUsarPonto(el,lat,lon){
+  const nome=await spNomePonto(lat,lon), pt=lat.toFixed(5)+", "+lon.toFixed(5);
+  const label=((nome?nome.replace(/\s+/g," ").trim()+" · ":"")+"Ponto marcado "+pt).slice(0,200);
+  GEO_CACHE.set(label,{lat,lon,nome:label});
+  el.value=label; el.dataset.acOk="1"; el.dispatchEvent(new Event("input",{bubbles:true})); if(typeof acFechar==="function") acFechar();
+  toast("Ponto marcado no endereço");
+  return label;
+}
+async function spSalvarEnd(apelido,endereco,lat,lon){
+  apelido=String(apelido||"").trim().slice(0,60); if(!apelido){ toast("Dê um apelido ao endereço"); return false; }
+  const r=await sbc.from("enderecos_salvos").upsert({apelido,endereco:endereco.slice(0,300),lat,lon},{onConflict:"user_id,endereco"}); if(r.error){ toast(r.error.message); return false; }
+  await spSalvCarregar(true); toast("Salvo nos favoritos"); return true;
+}
+function spFavLista(){ return (SALV.lista||[]).map(x=>({titulo:"⭐ "+x.apelido,sub:x.endereco,nome:x.endereco,lat:x.lat,lon:x.lon})); }
+async function spExcluirFav(id){ const r=await sbc.from("enderecos_salvos").delete().eq("id",id); if(r.error){ toast(r.error.message); return; } await spSalvCarregar(true); spmDesenharSalv(); }
+function spmDesenharSalv(){
+  const b=$("#spmSalv"); if(!b) return; const L=SALV.lista||[];
+  b.innerHTML=L.length?L.map(x=>`<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><button type="button" class="btn sec" style="flex:1;min-width:0;text-align:left;justify-content:flex-start;min-height:46px;display:block;padding:6px 12px" onclick="spmUsarFav('${x.id}')"><b>⭐ ${esc(x.apelido)}</b><span class="muted small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.endereco)}</span></button><button type="button" class="btn sm sec" title="Excluir" onclick="spExcluirFav('${x.id}')">✕</button></div>`).join(""):`<div class="muted small">Você ainda não salvou nenhum endereço. Marque um ponto abaixo e salve.</div>`;
+}
+function spmUsarFav(id){ const x=(SALV.lista||[]).find(y=>y.id===id); if(!x||!SPM.el) return; GEO_CACHE.set(x.endereco,{lat:x.lat,lon:x.lon,nome:x.endereco}); const el=SPM.el; el.value=x.endereco; el.dataset.acOk="1"; el.dispatchEvent(new Event("input",{bubbles:true})); closeModal(); toast("Endereço “"+x.apelido+"” colocado"); }
+async function spmAplicar(lat,lon){
+  const el=SPM.el; if(!el) return;
+  const sv=$("#spmSv")&&$("#spmSv").checked, ap=($("#spmAp")&&$("#spmAp").value)||"";
+  if(sv&&!ap.trim()){ toast("Dê um apelido para salvar (ex.: Sítio do Zé)"); $("#spmAp").focus(); return; }
+  const label=await spUsarPonto(el,lat,lon);
+  if(sv) await spSalvarEnd(ap,label,lat,lon);
+  closeModal();
+}
+function spmColar(){
+  const t=($("#spmCol").value||"").trim();
+  if(spLinkCurto(t)){ toast("Esse link curto não mostra o ponto. No Maps, toque em Compartilhar e copie as coordenadas, ou peça o pino de localização no WhatsApp."); return; }
+  const c=spCoordsDe(t); if(!c){ toast("Não achei coordenadas nesse texto. Cole o link do Maps ou algo como -23.5123, -46.6123"); return; }
+  spmAplicar(c.lat,c.lon);
+}
+function spmCamada(){
+  if(!SPM.map) return; if(SPM.tile) SPM.map.removeLayer(SPM.tile);
+  SPM.tile=SPM.sat?L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri"}):L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"});
+  SPM.tile.addTo(SPM.map); const b=$("#spmSatBtn"); if(b) b.textContent=SPM.sat?"🗺 Mapa":"🛰 Satélite";
+}
+function spmSat(){ SPM.sat=!SPM.sat; spmCamada(); }
+function spmMinha(){
+  if(!navigator.geolocation){ toast("Seu aparelho não informa a localização"); return; }
+  navigator.geolocation.getCurrentPosition(pos=>{ if(SPM.map) SPM.map.setView([pos.coords.latitude,pos.coords.longitude],18); },()=>toast("Não consegui pegar sua localização. Libere a localização do app."),{enableHighAccuracy:true,timeout:12000});
+}
+async function spAchar(el){
+  SPM.el=el; SPM.map=null; SPM.tile=null; SPM.sat=false;
+  const cur=(el.value||"").trim(), ja=cur&&GEO_CACHE.get(cur);
+  openModal(`<div class="modal-h">📍 Achar o endereço</div><div class="modal-b" style="grid-template-columns:minmax(0,1fr);gap:14px;overflow-x:hidden">
+    ${ja?`<div class="row" style="gap:8px;align-items:center"><div class="small" style="flex:1;min-width:0"><b>Endereço atual:</b> ${esc(cur)}</div><button type="button" class="btn sm sec" onclick="spmSalvarAtual()">⭐ Salvar</button></div>`:""}
+    <div><b>⭐ Meus endereços salvos</b><div id="spmSalv" style="margin-top:6px"><span class="muted small">Carregando…</span></div></div>
+    <div><b>📋 Colar a localização</b><div class="small muted" style="margin:2px 0 6px">Cole o pino do WhatsApp, o link do Google Maps ou as coordenadas (ex.: -23.5123, -46.6123).</div><div class="row" style="gap:8px"><input id="spmCol" style="flex:1;min-width:0" placeholder="Cole aqui" autocomplete="off"><button type="button" class="btn" onclick="spmColar()">Usar</button></div></div>
+    <div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;min-width:0"><b>🗺 Marcar no mapa</b><div class="spacer"></div><button type="button" class="btn sm sec" onclick="spmMinha()">📡 Minha localização</button><button type="button" class="btn sm sec" id="spmSatBtn" onclick="spmSat()">🛰 Satélite</button></div>
+      <div class="small muted" style="margin:2px 0 6px">Arraste o mapa até o pino ficar no lugar certo.</div>
+      <div style="position:relative;height:300px;border-radius:12px;overflow:hidden;border:1px solid var(--line,#e3e8ee)"><div id="spmMapa" style="position:absolute;inset:0"></div><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:34px;line-height:1;z-index:500;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))">📍</div></div>
+      <div class="row" style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label class="ck" style="margin:0"><input type="checkbox" id="spmSv"> Salvar nos favoritos</label><input id="spmAp" style="flex:1;min-width:0;width:100%" maxlength="60" placeholder="Apelido (ex.: Sítio do Zé)"></div></div>
+    </div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Fechar</button><div class="spacer"></div><button type="button" class="btn" onclick="spmUsarMapa()">✔ Usar este ponto</button></div>`);
+  try{ document.activeElement&&document.activeElement.blur(); }catch(e){}
+  spSalvCarregar().then(spmDesenharSalv);
+  try{ await mmLeaflet(); }catch(e){ const m=$("#spmMapa"); if(m) m.innerHTML=`<p class="muted small" style="padding:14px">Não consegui carregar o mapa. Use a localização colada.</p>`; return; }
+  const box=$("#spmMapa"); if(!box) return;
+  const px=proxBusca(); let c=ja?[ja.lat,ja.lon]:[px.lat,px.lon], z=ja?17:13;
+  SPM.map=L.map(box,{zoomControl:true}).setView(c,z); spmCamada(); setTimeout(()=>SPM.map&&SPM.map.invalidateSize(),250);
+  if(!ja&&navigator.geolocation) navigator.geolocation.getCurrentPosition(pos=>{ if(SPM.map&&!SPM.mexeu) SPM.map.setView([pos.coords.latitude,pos.coords.longitude],16); },()=>{},{timeout:6000,maximumAge:600000});
+  SPM.mexeu=false; SPM.map.on("movestart",()=>{ SPM.mexeu=true; });
+}
+function spmUsarMapa(){ if(!SPM.map){ toast("O mapa ainda não carregou"); return; } const c=SPM.map.getCenter(); spmAplicar(c.lat,c.lng); }
+async function spmSalvarAtual(){ const el=SPM.el; if(!el) return; const t=(el.value||"").trim(), g=GEO_CACHE.get(t); if(!g) return; const ap=prompt("Apelido para este endereço (ex.: Casa Azul)",""); if(ap===null) return; if(await spSalvarEnd(ap,t,g.lat,g.lon)) spmDesenharSalv(); }
+/* favoritos aparecem ao tocar num campo de endereço vazio */
+document.addEventListener("focusin",async e=>{
+  const el=e.target; if(!el.classList||!el.classList.contains("ac")||!el.classList.contains("pt-in")||el.value) return;
+  const L=await spSalvCarregar(); if(!L.length||document.activeElement!==el||el.value) return;
+  ACP.el=el; ACP.itens=spFavLista(); ACP.sel=-1; acRender();
+});
 /* ---------- falar o endereço (microfone, como no Google Maps) ---------- */
 const SPV={el:null,btn:null,rec:null};
+const SP_PIN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
 const SP_MIC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
 function spVozOk(){ return !!(window.SPNativo&&window.SPNativo.falar)||!!(window.SpeechRecognition||window.webkitSpeechRecognition); }
 function spVozFim(){ if(SPV.btn) SPV.btn.classList.remove("on"); SPV.btn=null; }
@@ -4113,12 +4220,13 @@ function spFalar(el,btn){
   try{ r.start(); }catch(e){ SPV.rec=null; spVozFim(); }
 }
 function spMicInstalar(){
-  if(!spVozOk()) return;
   document.querySelectorAll("input.ac.pt-in:not([data-mic])").forEach(el=>{
     el.dataset.mic="1"; const w=document.createElement("div"); w.className="sp-micw";
     el.parentNode.insertBefore(w,el); w.appendChild(el);
-    const b=document.createElement("button"); b.type="button"; b.className="sp-mic"; b.title="Falar o endereço"; b.setAttribute("aria-label","Falar o endereço"); b.innerHTML=SP_MIC;
-    b.addEventListener("click",()=>spFalar(el,b)); w.appendChild(b);
+    const mp=document.createElement("button"); mp.type="button"; mp.className="sp-mic sp-pin"; mp.title="Achar no mapa, colar localização ou usar favoritos"; mp.setAttribute("aria-label","Achar o endereço no mapa"); mp.innerHTML=SP_PIN;
+    mp.addEventListener("click",()=>spAchar(el)); w.appendChild(mp);
+    if(spVozOk()){ const b=document.createElement("button"); b.type="button"; b.className="sp-mic"; b.title="Falar o endereço"; b.setAttribute("aria-label","Falar o endereço"); b.innerHTML=SP_MIC;
+      b.addEventListener("click",()=>spFalar(el,b)); w.appendChild(b); } else w.classList.add("sp-sem-voz");
   });
 }
 new MutationObserver(()=>spMicInstalar()).observe(document.body,{childList:true,subtree:true});
@@ -5729,7 +5837,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="76a37b5beb";
+<script>(function(){var V="6b1c48a53e";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
