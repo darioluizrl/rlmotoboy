@@ -4,3 +4,4 @@ Disponível em segundo plano (aviso fixo, localização e avisos de serviço) �
 Aviso sonoro insistente de serviço novo e rota/trilha no mapa de quem envia — 2026-12-02
 Aviso de nova versão dentro do app (1.0.9)
 Compartilhar comprovante do banco para o app (Soltou, Pegou) — 2026-12-04
+Atualização dentro do app baixa de soltoupegou.com.br (sem o nome do GitHub) — 2026-12-04
