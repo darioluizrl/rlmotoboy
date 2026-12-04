@@ -2748,7 +2748,7 @@ async function renderCadastros(){
   if(!SB || !window.RL_CENTRAL || !["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; } pn.style.display="";
   try{ await sbc.rpc("expirar_bloqueios"); }catch(e){}
   const [cv,pf,dc,mb]=await Promise.all([
-    sbc.from("convites").select("*").order("criado_em",{ascending:false}),
+    sbc.from("convites").select("*").is("excluido_em",null).order("criado_em",{ascending:false}),
     sbc.from("perfis").select("*").order("criado_em",{ascending:false}),
     sbc.from("documentos").select("user_id,tipo"),
     sbc.from("membros").select("user_id,email,nome,papel")]);
@@ -2764,7 +2764,9 @@ async function renderCadastros(){
     return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Prestador":"Contratante"}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
       <td><span class="tag ${ok?"s-Concluída":"s-Cancelada"}">${ok?"Ativo":!c.ativo?"Desativado":venc?"Vencido":"Esgotado"}</span></td>
       <td style="white-space:nowrap">${ok?`<button class="btn ghost sm" onclick="cadCopiar('${esc(c.codigo)}')">Copiar link</button><a class="btn ghost sm" target="_blank" rel="noopener" href="${cadWhats(c)}">WhatsApp</a>`:""}
-        <button class="btn ghost sm" onclick="cadConviteAtivo('${esc(c.codigo)}',${!c.ativo})">${c.ativo?"Desativar":"Reativar"}</button></td></tr>`; }).join("");
+        <button class="btn ghost sm" onclick="cadConviteQuem('${esc(c.codigo)}')">👥 Quem entrou (${CAD.perfis.filter(p=>p.convite===c.codigo).length})</button>
+        <button class="btn ghost sm" onclick="cadConviteAtivo('${esc(c.codigo)}',${!c.ativo})">${c.ativo?"Desativar":"Reativar"}</button>
+        <button class="btn ghost sm" style="color:var(--bad)" onclick="cadConviteExcluir('${esc(c.codigo)}')">🗑 Excluir</button></td></tr>`; }).join("");
   $("#cadBox").innerHTML=`
     <div style="padding:12px 16px 4px" class="row"><b>Convites</b><div class="spacer"></div><button class="btn sm" onclick="cadNovoConvite()">+ Novo convite</button></div>
     <div class="tbl-wrap">${CAD.convites.length?`<table><tr><th>Código</th><th>Para</th><th>Usos</th><th>Validade</th><th>Situação</th><th></th></tr>${conv}</table>`:`<p class="muted small" style="padding:0 16px">Nenhum convite ainda. Crie um e mande o link no grupo de WhatsApp.</p>`}</div>
@@ -2835,6 +2837,21 @@ function cadWhats(c){
   return "https://wa.me/?text="+encodeURIComponent(txt);
 }
 async function cadCopiar(cod){ try{ await navigator.clipboard.writeText(cadLinkConvite(cod)); toast("Link copiado"); }catch(e){ toast(cadLinkConvite(cod)); } }
+/* quem se cadastrou usando este convite */
+function cadConviteQuem(cod){
+  const c=(CAD.convites||[]).find(x=>x.codigo===cod)||{}, l=(CAD.perfis||[]).filter(p=>p.convite===cod);
+  openModal(`<div class="modal-h">Quem entrou pelo convite ${esc(cod)}</div><div class="modal-b"><div class="full">
+    <p class="muted small" style="margin:0 0 8px">${esc(c.descricao||"")}${c.descricao?" · ":""}${l.length} cadastro${l.length===1?"":"s"}</p>
+    ${l.length?`<table class="ptab">${l.map(p=>`<tr><td><b>${esc(p.nome||"—")}</b><div class="muted small">${esc(p.email||"")}${p.telefone?" · "+esc(fmtTel(p.telefone)):""}</div></td><td><span class="tag ${(CAD_ST[p.status]||["",""])[1]}">${(CAD_ST[p.status]||[p.status])[0]}</span><div class="muted small">entrou em ${dataBR(p.criado_em)}</div></td><td><button class="btn sm sec" onclick="closeModal();cadAbrir('${p.user_id}')">Ver cadastro</button></td></tr>`).join("")}</table>`:`<p class="muted">Ninguém se cadastrou com este convite ainda.</p>`}
+  </div></div><div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+}
+/* excluir convite: some da lista e deixa de valer; os cadastros já feitos continuam ligados a ele no histórico */
+async function cadConviteExcluir(cod){
+  const n=(CAD.perfis||[]).filter(p=>p.convite===cod).length;
+  if(!confirm(`Excluir o convite ${cod}? O link deixa de funcionar.`+(n?` As ${n} pessoa(s) que já entraram por ele continuam cadastradas.`:""))) return;
+  const r=await sbc.from("convites").update({ativo:false,excluido_em:new Date().toISOString()}).eq("codigo",cod);
+  if(r.error) toast(r.error.message); else { toast("Convite excluído"); renderCadastros(); }
+}
 async function cadConviteAtivo(cod, ativo){ const r=await sbc.from("convites").update({ativo}).eq("codigo",cod); if(r.error) toast(r.error.message); else renderCadastros(); }
 function cadNovoConvite(){
   openModal(`<form id="cvN"><div class="modal-h">Novo convite</div><div class="modal-b">

@@ -4,3 +4,4 @@
 -- sem encaixe vale a tabela normal. servicos_proximos e meus_trabalhos passaram a devolver viagem e prazo_ate.
 -- Viagem com mais de uma entrega (ponto extra) não pode ser encaixe (migration viagem_com_ponto_extra_sem_encaixe).
 -- Excluir serviço cancelado da lista de quem soltou (migration servico_excluir_cancelado: coluna servicos.excluido_em + RPC servico_excluir).
+-- Convites: coluna convites.excluido_em (migration convites_excluir); painel tem 'Quem entrou' e 'Excluir' (exclusão lógica, ativo=false).
