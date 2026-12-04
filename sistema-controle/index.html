@@ -1877,10 +1877,10 @@ function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_T
 function spBaseCarro(kc,C){ return kc<=C.ate_km?C.valor:Math.max(C.valor,kc*C.por_km); }
 function spBase(kc,T){ return kc<=T.faixa1_km?T.faixa1_valor:kc<=T.faixa2_km?T.faixa2_valor:Math.max(T.faixa2_valor,kc*T.por_km_acima); }
 const SP_VIAGEM_KM=90, SP_VIAGEM_VALOR_KM=1;
-function spPreco(km,nParadas,v,t){ const T=spTab(t), kc=kmCobrado(km); if(Number(km)>SP_VIAGEM_KM) return kc*SP_VIAGEM_VALOR_KM; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
+function spPreco(km,nParadas,v,t,enc){ const T=spTab(t), kc=kmCobrado(km); if(enc===true&&Number(km)>SP_VIAGEM_KM) return kc*SP_VIAGEM_VALOR_KM; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
 const brN=n=>String(n).replace(".",",");
-function spDetalhe(km,nParadas,v){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
-  if(Number(km)>SP_VIAGEM_KM) return [[`Viagem (acima de ${SP_VIAGEM_KM} km) · ${kc} km × ${brl(SP_VIAGEM_VALOR_KM)}`, kc*SP_VIAGEM_VALOR_KM]];
+function spDetalhe(km,nParadas,v,enc){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
+  if(enc===true&&Number(km)>SP_VIAGEM_KM) return [[`Viagem (acima de ${SP_VIAGEM_KM} km) · ${kc} km × ${brl(SP_VIAGEM_VALOR_KM)}`, kc*SP_VIAGEM_VALOR_KM]];
   if(v==="carro"){ const C=T.carro_tab; return [[`Distância ${kc<=C.ate_km?`até ${brN(C.ate_km)} km`:`${kc} km × ${brl(C.por_km)}`} · carro`, Math.ceil(spBaseCarro(kc,C))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(C.ponto_extra)}`, C.ponto_extra*ext]]:[])]; }
   const base=spBase(kc,T), f=T.fator[v]||1;
   const faixa=kc<=T.faixa1_km?`até ${brN(T.faixa1_km)} km`:kc<=T.faixa2_km?`de ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km`:`${kc} km × ${brl(T.por_km_acima)}`;
@@ -1918,11 +1918,10 @@ async function ptCalcular(){
   b.disabled=false; b.textContent="Calcular valor";
 }
 function ptMostrarRes(){
-  const R=PTA.rota, nP=R.pts.length-1, sug=spPreco(R.km,nP,PTA.veic), ex=PTA.extra||0; R.base=sug; R.valor=sug+ex; R._veic=PTA.veic;
-  PTA.encaixe=PTA.encaixeEsc!==undefined?PTA.encaixeEsc:(R.km>SP_VIAGEM_KM);
+  const R=PTA.rota, nP=R.pts.length-1, ex=PTA.extra||0; PTA.encaixe=!!PTA.encaixeEsc; const sug=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe); R.base=sug; R.valor=sug+ex; R._veic=PTA.veic;
   const cr=PTA.cred, taxa=(cr.creditos_envia||0)*(cr.valor_credito||0);
   $("#peRes").innerHTML=`
-    ${R.km>SP_VIAGEM_KM?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>18:00</b>${ptPrazoViagem({agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null}).toDateString()===new Date().toDateString()?" de hoje":" do dia"}. O encaixe vem ligado, mas você pode desligar abaixo.</div>`:""}
+    <div id="peViag">${ptViagBanner(R)}</div>
     <div class="pt-km"><b>${fmtKm(R.km)}</b><span>· cerca de ${R.min} min${R.pts.length>2?` · ${R.pts.length-1} entregas`:""}</span></div>
     ${R.otim?`<div class="pt-otim-ok">🧭 ${R.otim.mudou?`Rota organizada pelo <b>menor percurso de moto</b>${R.otim.economia>=0.1?` · economia de cerca de <b>${fmtKm(R.otim.economia)}</b>`:""}.`:`A ordem que você digitou já é o <b>menor percurso</b>.`}</div>`:""}
     <ol class="pt-trajeto">${R.nomes.map((n,i)=>`<li><span>${i?(R.pts.length>2?`<b class="pt-n">${String.fromCharCode(65+i)}</b>`:"📦"):"🏁"}</span>${esc(n)}</li>`).join("")}</ol>
@@ -1934,7 +1933,7 @@ function ptMostrarRes(){
       <button type="button" class="pt-stp-b mais" aria-label="Aumentar R$ 1,00" onpointerdown="ptExtraHold(1,event)" onpointerup="ptExtraSolta()" onpointerleave="ptExtraSolta()" onpointercancel="ptExtraSolta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ptExtraPasso(1)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <div class="pt-stp-n"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b93c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>A tabela oficial é o <b>mínimo</b>. Você pode oferecer mais para chamar mais motoboys, nunca menos. Cada toque soma R$ 1,00 (segure para subir mais rápido).</span></div>
-    <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}<div id="peExtraL" class="sp-ex"><span>Extra que você oferece</span><b></b></div></div>
+    <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}<div id="peExtraL" class="sp-ex"><span>Extra que você oferece</span><b></b></div></div>
     ${(T=>`<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`)(spTab())}
     <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${brl(taxa)} por serviço</b></div>
     <div class="pt-total" id="peTotal"></div>
@@ -2011,10 +2010,15 @@ async function prvCarregar(ids){ ids=ids.filter(Boolean); if(!ids.length) return
   document.querySelectorAll("[data-prv]").forEach(el=>{ const x=PRV[el.dataset.prv]; if(x){ const t=el.dataset.bloco?prvBloco(x):prvLinha(x); el.innerHTML=t; el.style.display=t?"":"none"; } }); }
 /* forma de pagamento do serviço: por enquanto só PIX ou dinheiro */
 function fpTag(x){ return x&&x.forma_pag==="dinheiro"?`<span class="tag" style="background:#e8f6ec;color:#137a3a">💵 Dinheiro</span>`:`<span class="tag" style="background:#e9f0ff;color:#2457c5">PIX</span>`; }
+function ptViagBanner(R){ if(!R||!(R.km>SP_VIAGEM_KM)) return ""; const ref={agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null};
+  const d=ptPrazoViagem(ref), dia=d.toDateString()===new Date().toDateString()?"hoje":"no dia "+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+  return PTA.encaixe?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem com encaixe</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>18:00</b> ${dia}.</div>`
+    :`<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km). Valor pela tabela normal. Se você aceitar <b>encaixe</b> (abaixo), o valor vira <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e o motoboy pode entregar até as 18:00.</div>`; }
+function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length-1; R.base=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe); const c=document.querySelector("#peRes .sp-conta"); if(c){ const ex=c.querySelector("#peExtraL"); c.querySelectorAll("div:not(#peExtraL)").forEach(d=>d.remove()); spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).forEach(([t,v])=>{ const d=document.createElement("div"); d.innerHTML=`<span>${t}</span><b>${brl(v)}</b>`; c.insertBefore(d,ex); }); } const b=$("#peViag"); if(b) b.innerHTML=ptViagBanner(R); ptExtraAtual(); }
 /* viagem = acima de 90 km: entrega até as 18:00 do dia (do agendamento, se houver; se já passou das 17:30, no dia seguinte) */
 function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(18,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
-function ptViagemTag(s){ if(!(Number(s.km)>SP_VIAGEM_KM)) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
-function ptEncSet(v){ PTA.encaixeEsc=!!v; PTA.encaixe=!!v; document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
+function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
+function ptEncSet(v){ PTA.encaixeEsc=!!v; PTA.encaixe=!!v; ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
 function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
