@@ -1975,9 +1975,14 @@ async function ptSoltar(){
 }
 const PT_ST={aberto:["Aberto — aguardando","s-Pendente"],aceito:["Aceito","s-Concluída"],em_andamento:["Em andamento","s-Em-rota"],concluido:["Concluído","s-Concluída"],cancelado:["Cancelado","s-Cancelada"]};
 function ptMeusEsp(){ clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },5000); }
+async function ptExcluir(id){
+  if(!confirm("Excluir este serviço cancelado da sua lista?")) return;
+  const r=await sbc.rpc("servico_excluir",{p_id:id}); if(r.error){ toast(r.error.message); return; }
+  toast("Serviço excluído da sua lista"); ptMeus();
+}
 async function ptMeus(){
   const box=$("#peMeus"); if(!box) return;
-  const r=await sbc.from("servicos").select("*").eq("criado_por",PT.uid).order("criado_em",{ascending:false}).range(0,19);
+  const r=await sbc.from("servicos").select("*").eq("criado_por",PT.uid).is("excluido_em",null).order("criado_em",{ascending:false}).range(0,19);
   if(r.error){ box.textContent=r.error.message; return; }
   PTA.meus=r.data||[];
   const ab=PTA.meus.filter(s=>s.status==="aberto").map(s=>s.id), nc={};
@@ -1987,6 +1992,7 @@ async function ptMeus(){
       <div class="muted small">${fmtKm(s.km)} · ${esc(CAD_VEIC[s.veiculo]||"")} · <b style="color:var(--ink,#16181d)">${brl(s.valor)}</b> ${fpTag(s)}${ptViagemTag(s)}${s.aceita_encaixe?` <span class="tag" style="background:#fff4e0;color:#9a5b00">🔀 Encaixe</span>`:""}${s.valor_inicial?` <span class="pt-aum">⬆ aumentado</span>`:""}${Number(s.extra_frete)>0?` <span class="pt-extra">+ ${brl(s.extra_frete)} extra</span>`:""} · ${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})+` · <b style="color:var(--brand)">quem pegar primeiro leva</b>`:"solto "+ptHa(s.criado_em)}</div>
       <div class="pt-meu-tags"><span class="tag ${(PT_ST[s.status]||["",""])[1]}">${(PT_ST[s.status]||[s.status])[0]}</span>
       ${s.status==="concluido"?ptPagTag(s):""}
+      ${s.status==="cancelado"?`<button type="button" class="btn sm sec" style="margin-left:auto" onclick="event.stopPropagation();ptExcluir('${s.id}')">🗑 Excluir</button>`:""}
       ${s.status==="aberto"?`<span class="muted small">${ptFase(s)}</span><span class="small" style="font-weight:700;color:${nc[s.id]?"var(--brand)":"var(--muted,#8a8f98)"}">🙋 ${nc[s.id]?nc[s.id]+" interessado"+(nc[s.id]>1?"s":""):"nenhum interessado ainda"}</span>`:""}</div>
       ${["aceito","em_andamento"].includes(s.status)?`<div class="prv-1" data-prv="${s.id}">${PRV[s.id]?prvLinha(PRV[s.id]):"🕒 calculando previsão…"}</div>`:""}
       ${s.status==="em_andamento"?`<div style="padding-top:8px">${ptProgresso(s)}</div>`:""}</div>
@@ -5580,7 +5586,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="9c44be7972";
+<script>(function(){var V="e0a0592227";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
