@@ -559,6 +559,27 @@ body.so-portal #login{background:#f6f4f1}
 .pt-big{border-radius:18px;padding:16px;font-size:17px;font-weight:800}
 .pt-go{background:var(--brand);border-color:var(--brand)}.pt-go:hover{background:var(--brand-d)}
 .pt-aba{border-radius:12px 12px 0 0}
+/* L compacto — soltar serviço: cartão escuro, tudo numa tela */
+.pt-env{gap:10px;padding:10px 14px}
+.pt-env .pt-card:first-child{background:#0d1b2a;border-color:#0d1b2a;color:#fff;border-radius:18px;padding:12px;gap:6px}
+.pt-env .pt-card:first-child .pt-passo{color:#fff;font-size:12.5px;margin-top:4px}
+.pt-env .pt-card:first-child .pt-passo span{background:#e85d04;width:19px;height:19px;font-size:11px}
+.pt-env .pt-card:first-child .pt-in,.pt-env .pt-card:first-child input.ac{background:#fff;color:#0d1b2a;border-radius:12px;font-size:14px;padding:9px 11px}
+.pt-env .pt-par{margin-bottom:4px}.pt-env .pt-ext{margin:4px 0 0;gap:5px}
+.pt-env .pt-ext input{background:#1d2b3a;color:#fff;border-radius:10px;font-size:13px;padding:7px 9px}
+.pt-env .pt-ext input::placeholder{color:#8fa3b5}
+.pt-env .pt-mv{width:30px;background:#1d2b3a;border-color:#2b3d50;color:#fff;border-radius:8px}
+.pt-env .pt-card:first-child .btn.sec{background:transparent;border:1.5px dashed #5b6f82;color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:800}
+.pt-env .pt-card:first-child .btn.sec[onclick*=ptInverter]{background:#1d2b3a;border:1.5px solid #2b3d50;font-weight:700}
+.pt-env .pt-card:first-child .pt-seg{gap:5px;background:#1d2b3a;padding:4px;border-radius:14px}
+.pt-env .pt-card:first-child .pt-seg button{background:transparent;color:#cfd8e1;border:0;border-radius:11px;padding:9px 4px;font-size:13px}
+.pt-env .pt-card:first-child .pt-seg button.on{background:#e85d04;color:#fff}
+.pt-env .pt-otim{background:#1d2b3a;border-color:#2b3d50;margin-top:6px;padding:8px 10px}
+.pt-env .pt-otim .muted{color:#8fa3b5}
+.pt-env .pt-obs summary{color:#8fa3b5;margin-top:2px}
+.pt-env .pt-card:first-child .muted{color:#8fa3b5}
+.pt-env .pt-big{border-radius:14px;padding:12px;font-size:16px;margin-top:6px}
+.pt-env #peErr{margin:2px 0 0}
 </style>
 </head>
 <body>
@@ -5838,7 +5859,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="71044fa07a";
+<script>(function(){var V="6954a9afaf";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
