@@ -5881,10 +5881,9 @@ async function credExtrato(id){
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
-  if(!ocupado){ ir(); return; }
-  if(document.getElementById("rlNova")) return; var b=document.createElement("button"); b.id="rlNova"; b.textContent="⬆ Nova versão do sistema — toque para atualizar";
-  b.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:10000;background:#e85d0c;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:700 14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25)"; b.onclick=ir; document.body.appendChild(b); }
+  if(document.getElementById("rlNova")) return; var b=document.createElement("button"); b.id="rlNova"; b.textContent="🔔 Atualização disponível — toque para atualizar";
+  b.style.cssText="position:fixed;left:10px;right:10px;top:10px;z-index:10000;background:#e85d0c;color:#fff;border:0;border-radius:14px;padding:13px 16px;font:800 15px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.35)"; b.onclick=ir; document.body.appendChild(b); }
 function ver(){ fetch("versao.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim(); if(t) novo(t);}).catch(function(){}); }
-setTimeout(ver,4000); setInterval(ver,120000); document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") ver(); });
+setTimeout(ver,2000); setInterval(ver,60000); document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") ver(); });
 })();</script></body>
 </html>
