@@ -576,6 +576,11 @@ body.so-portal #login{background:#f6f4f1}
 .pt-env .pt-card:first-child .muted{color:#8fa3b5}
 .pt-env .pt-big{border-radius:14px;padding:12px;font-size:16px;margin-top:6px}
 .pt-env #peErr{margin:2px 0 0}
+.pt-env .pt-ext{display:grid;grid-template-columns:.9fr 1fr 1.2fr 30px;grid-template-rows:17px 17px;gap:4px 5px}
+.pt-env .pt-ext input{grid-row:1/3;min-height:0}
+.pt-env .pt-ext .pt-mv{width:30px;height:100%;font-size:10px;grid-column:4;padding:0}
+.pt-env .pt-ext .pt-mv:first-of-type{grid-row:1}.pt-env .pt-ext .pt-mv:last-of-type{grid-row:2}
+.pt-env .pt-acoes .btn{white-space:nowrap}.pt-env .pt-acoes .btn:first-child{flex:1}
 </style>
 </head>
 <body>
@@ -1847,11 +1852,11 @@ function ptEnviarTela(){
   c.innerHTML=`<div class="pt-env">
     <div class="pt-card">
       <div class="pt-passo"><span>1</span> Onde retirar?</div>
-      <input class="ac pt-in" id="peRet" placeholder="Endereço de retirada (rua, bairro, cidade)" autocomplete="off" oninput="ptSujo()">
+      <input class="ac pt-in" id="peRet" placeholder="Retirada: rua, bairro, cidade" autocomplete="off" oninput="ptSujo()">
       ${ptExtra("peRetX")}
       <div class="pt-passo"><span>2</span> Para onde levar?</div>
       <div id="peParadas"></div>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button><button type="button" class="btn sec sm" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter endereços</button></div>
+      <div class="row pt-acoes" style="gap:8px;flex-wrap:nowrap"><button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button><button type="button" class="btn sec sm" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
       <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
       <div class="pt-passo"><span>3</span> Qual veículo?</div>
       <div class="pt-seg" id="peVei">${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')">${{moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}[k]} ${l}</button>`).join("")}</div>
@@ -1878,7 +1883,7 @@ function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), 
 function ptAddParada(){
   const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=20){ toast("Máximo de 20 entregas"); return; }
   const d=document.createElement("div"); d.className="pt-par";
-  d.innerHTML=`<div class="pt-parl"><input class="ac pt-in" placeholder="Endereço de entrega${n?" "+(n+1):""} (rua, bairro, cidade)" autocomplete="off" oninput="ptSujo()">${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptSujo()">✕</button>`:""}</div>${ptExtra()}`;
+  d.innerHTML=`<div class="pt-parl"><input class="ac pt-in" placeholder="Entrega${n?" "+(n+1):""}: rua, bairro, cidade" autocomplete="off" oninput="ptSujo()">${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptSujo()">✕</button>`:""}</div>${ptExtra()}`;
   box.appendChild(d); ptSujo();
 }
 /* ordem dos endereços (como no Google Maps): subir/descer qualquer ponto e inverter tudo */
@@ -4325,7 +4330,7 @@ function drawRota(){
       ${RT.paradas.map((p,i)=>`<div class="rt-row"><span class="rt-n">${i+1}</span><input class="ac" autocomplete="off" value="${esc(p)}" placeholder="Endereço da parada ${i+1} (rua, número, bairro, cidade)" oninput="RT.paradas[${i}]=this.value;RT.res=null">
         <span class="rt-btns"><button type="button" class="btn ghost sm" title="Subir" onclick="rtMove(${i},-1)">↑</button><button type="button" class="btn ghost sm" title="Descer" onclick="rtMove(${i},1)">↓</button><button type="button" class="btn ghost sm" title="Remover" onclick="rtDel(${i})">✕</button></span></div>`).join("")}
     </div>
-    <div class="row"><button type="button" class="btn sec sm" onclick="RT.paradas.push('');RT.res=null;drawRota()">+ Adicionar endereço</button><button type="button" class="btn sec sm" onclick="rtInverter()">⇅ Inverter endereços</button><span class="muted small">até 24 paradas</span></div>
+    <div class="row"><button type="button" class="btn sec sm" onclick="RT.paradas.push('');RT.res=null;drawRota()">+ Adicionar endereço</button><button type="button" class="btn sec sm" onclick="rtInverter()">⇅ Inverter</button><span class="muted small">até 24 paradas</span></div>
     <div class="row" style="gap:18px">
       <label class="ck" style="margin:0"><input type="checkbox" ${RT.otimizar?"checked":""} onchange="RT.otimizar=this.checked;RT.res=null"> Roteirizar automaticamente (menor percurso)</label>
       <label class="ck" style="margin:0"><input type="checkbox" ${RT.retorno?"checked":""} onchange="RT.retorno=this.checked;RT.res=null"> Voltar para a saída no final</label>
