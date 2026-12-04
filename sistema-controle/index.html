@@ -1876,9 +1876,11 @@ function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_T
 /* carro de passeio tem tabela própria: valor fixo até N km; acima, km total × valor/km; parada extra própria */
 function spBaseCarro(kc,C){ return kc<=C.ate_km?C.valor:Math.max(C.valor,kc*C.por_km); }
 function spBase(kc,T){ return kc<=T.faixa1_km?T.faixa1_valor:kc<=T.faixa2_km?T.faixa2_valor:Math.max(T.faixa2_valor,kc*T.por_km_acima); }
-function spPreco(km,nParadas,v,t){ const T=spTab(t), kc=kmCobrado(km); if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
+const SP_VIAGEM_KM=90, SP_VIAGEM_VALOR_KM=1;
+function spPreco(km,nParadas,v,t){ const T=spTab(t), kc=kmCobrado(km); if(Number(km)>SP_VIAGEM_KM) return kc*SP_VIAGEM_VALOR_KM; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
 const brN=n=>String(n).replace(".",",");
 function spDetalhe(km,nParadas,v){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
+  if(Number(km)>SP_VIAGEM_KM) return [[`Viagem (acima de ${SP_VIAGEM_KM} km) · ${kc} km × ${brl(SP_VIAGEM_VALOR_KM)}`, kc*SP_VIAGEM_VALOR_KM]];
   if(v==="carro"){ const C=T.carro_tab; return [[`Distância ${kc<=C.ate_km?`até ${brN(C.ate_km)} km`:`${kc} km × ${brl(C.por_km)}`} · carro`, Math.ceil(spBaseCarro(kc,C))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(C.ponto_extra)}`, C.ponto_extra*ext]]:[])]; }
   const base=spBase(kc,T), f=T.fator[v]||1;
   const faixa=kc<=T.faixa1_km?`até ${brN(T.faixa1_km)} km`:kc<=T.faixa2_km?`de ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km`:`${kc} km × ${brl(T.por_km_acima)}`;
@@ -1917,8 +1919,10 @@ async function ptCalcular(){
 }
 function ptMostrarRes(){
   const R=PTA.rota, nP=R.pts.length-1, sug=spPreco(R.km,nP,PTA.veic), ex=PTA.extra||0; R.base=sug; R.valor=sug+ex; R._veic=PTA.veic;
+  PTA.encaixe=PTA.encaixeEsc!==undefined?PTA.encaixeEsc:(R.km>SP_VIAGEM_KM);
   const cr=PTA.cred, taxa=(cr.creditos_envia||0)*(cr.valor_credito||0);
   $("#peRes").innerHTML=`
+    ${R.km>SP_VIAGEM_KM?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>18:00</b>${ptPrazoViagem({agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null}).toDateString()===new Date().toDateString()?" de hoje":" do dia"}. O encaixe vem ligado, mas você pode desligar abaixo.</div>`:""}
     <div class="pt-km"><b>${fmtKm(R.km)}</b><span>· cerca de ${R.min} min${R.pts.length>2?` · ${R.pts.length-1} entregas`:""}</span></div>
     ${R.otim?`<div class="pt-otim-ok">🧭 ${R.otim.mudou?`Rota organizada pelo <b>menor percurso de moto</b>${R.otim.economia>=0.1?` · economia de cerca de <b>${fmtKm(R.otim.economia)}</b>`:""}.`:`A ordem que você digitou já é o <b>menor percurso</b>.`}</div>`:""}
     <ol class="pt-trajeto">${R.nomes.map((n,i)=>`<li><span>${i?(R.pts.length>2?`<b class="pt-n">${String.fromCharCode(65+i)}</b>`:"📦"):"🏁"}</span>${esc(n)}</li>`).join("")}</ol>
@@ -1977,7 +1981,7 @@ async function ptMeus(){
   if(ab.length){ const c=await sbc.from("candidaturas").select("servico_id,status").in("servico_id",ab); (c.data||[]).forEach(x=>{ if(x.status==="ativa") nc[x.servico_id]=(nc[x.servico_id]||0)+1; }); }
   PTA.nc=nc; clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },(PTA.meus||[]).some(s=>s.status==="aberto")?5000:20000);
   box.innerHTML=PTA.meus.length?PTA.meus.map(s=>`<div class="pt-meu clic" onclick="ptMeuAbrir('${s.id}')"><div style="flex:1;min-width:0"><b>#${s.numero} · ${esc(String(s.retirada.e).split(",")[0])} → ${esc(String((s.paradas[s.paradas.length-1]||{}).e||"").split(",")[0])}</b>
-      <div class="muted small">${fmtKm(s.km)} · ${esc(CAD_VEIC[s.veiculo]||"")} · <b style="color:var(--ink,#16181d)">${brl(s.valor)}</b> ${fpTag(s)}${s.aceita_encaixe?` <span class="tag" style="background:#fff4e0;color:#9a5b00">🔀 Encaixe</span>`:""}${s.valor_inicial?` <span class="pt-aum">⬆ aumentado</span>`:""}${Number(s.extra_frete)>0?` <span class="pt-extra">+ ${brl(s.extra_frete)} extra</span>`:""} · ${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})+` · <b style="color:var(--brand)">quem pegar primeiro leva</b>`:"solto "+ptHa(s.criado_em)}</div>
+      <div class="muted small">${fmtKm(s.km)} · ${esc(CAD_VEIC[s.veiculo]||"")} · <b style="color:var(--ink,#16181d)">${brl(s.valor)}</b> ${fpTag(s)}${ptViagemTag(s)}${s.aceita_encaixe?` <span class="tag" style="background:#fff4e0;color:#9a5b00">🔀 Encaixe</span>`:""}${s.valor_inicial?` <span class="pt-aum">⬆ aumentado</span>`:""}${Number(s.extra_frete)>0?` <span class="pt-extra">+ ${brl(s.extra_frete)} extra</span>`:""} · ${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})+` · <b style="color:var(--brand)">quem pegar primeiro leva</b>`:"solto "+ptHa(s.criado_em)}</div>
       <div class="pt-meu-tags"><span class="tag ${(PT_ST[s.status]||["",""])[1]}">${(PT_ST[s.status]||[s.status])[0]}</span>
       ${s.status==="concluido"?ptPagTag(s):""}
       ${s.status==="aberto"?`<span class="muted small">${ptFase(s)}</span><span class="small" style="font-weight:700;color:${nc[s.id]?"var(--brand)":"var(--muted,#8a8f98)"}">🙋 ${nc[s.id]?nc[s.id]+" interessado"+(nc[s.id]>1?"s":""):"nenhum interessado ainda"}</span>`:""}</div>
@@ -2007,7 +2011,10 @@ async function prvCarregar(ids){ ids=ids.filter(Boolean); if(!ids.length) return
   document.querySelectorAll("[data-prv]").forEach(el=>{ const x=PRV[el.dataset.prv]; if(x){ const t=el.dataset.bloco?prvBloco(x):prvLinha(x); el.innerHTML=t; el.style.display=t?"":"none"; } }); }
 /* forma de pagamento do serviço: por enquanto só PIX ou dinheiro */
 function fpTag(x){ return x&&x.forma_pag==="dinheiro"?`<span class="tag" style="background:#e8f6ec;color:#137a3a">💵 Dinheiro</span>`:`<span class="tag" style="background:#e9f0ff;color:#2457c5">PIX</span>`; }
-function ptEncSet(v){ PTA.encaixe=!!v; document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
+/* viagem = acima de 90 km: entrega até as 18:00 do dia (do agendamento, se houver; se já passou das 17:30, no dia seguinte) */
+function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(18,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
+function ptViagemTag(s){ if(!(Number(s.km)>SP_VIAGEM_KM)) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
+function ptEncSet(v){ PTA.encaixeEsc=!!v; PTA.encaixe=!!v; document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
 function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
@@ -2477,6 +2484,7 @@ function ptExecInfo(t){
   const lin=(a,b)=>`<div class="ex-if"><span>${a}</span><b>${b}</b></div>`;
   return `<div class="ex-info">
     <div class="ex-if-top"><b>Serviço #${t.numero}</b><span>${st}</span></div>
+    ${ptViagemTag(t)?`<div style="margin:6px 0">${ptViagemTag(t)} <span class="muted small">· ${brl(SP_VIAGEM_VALOR_KM)} por km</span></div>`:""}
     <div class="ex-if-val"><span>Você recebe</span><b>${brl(Number(t.valor)+Number(t.espera_valor||0))}</b>${Number(t.espera_valor)>0?`<small>frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})</small>`:""}</div>
     <div class="ex-if-box">
       ${lin("Pagamento",din?"💵 Em dinheiro, direto de quem enviou":"PIX — quem enviou paga ao terminar o serviço")}
@@ -2669,6 +2677,7 @@ function ptServDetalhe(id){
   openModal(`<div class="modal-h" style="display:flex;align-items:center;gap:10px">Serviço #${s.numero} <span style="margin-left:auto;font-size:24px;font-weight:800">${brl(s.valor)}</span></div>
     <div class="modal-b" style="grid-template-columns:1fr;gap:12px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${fpTag(s)}<span class="tag">${VEIC_ICO[s.veiculo]||""} ${esc(CAD_VEIC[s.veiculo]||"")}</span><span class="tag">${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"⚡ Agora"}</span>
+        ${ptViagemTag(s)}
         ${s.valor_inicial&&s.aumentado_em?`<span class="pt-aum">⬆ aumentado · era ${brl(s.valor_inicial)}</span>`:""}${Number(s.extra_frete)>0?`<span class="pt-extra">+ ${brl(s.extra_frete)} de extra</span>`:""}</div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;gap:10px"><span class="ps-dot" style="margin-top:6px"></span><div><div class="muted small" style="font-weight:700">RETIRADA</div>${esc(s.retirada.e)}</div></div>
@@ -2708,6 +2717,7 @@ function ptDesenharLista(){
     const ret=(e)=>esc(String(e||"").replace(/, Brasil$/,"").split(" - ").slice(0,2).join(" · "));
     return `<div class="ps pt-serv" role="button" tabindex="0" aria-label="Ver detalhes do serviço de ${brl(s.valor)}" onclick="if(!event.target.closest('button,a'))ptServDetalhe('${s.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)ptServDetalhe('${s.id}')" style="cursor:pointer">
       <div class="ps-l1"><span class="ps-val">${brl(s.valor)}</span>${fpTag(s)}<span class="ps-dist">${String(s.distancia_km).replace(".",",")} km de você</span>${s.eu_candidato?"":`<button class="ps-x" aria-label="Não quero este serviço" title="Não quero" onclick="ptNaoQuero('${s.id}')">✕</button>`}</div>
+      ${ptViagemTag(s)?`<div style="margin-bottom:4px">${ptViagemTag(s)}</div>`:""}
       ${s.valor_inicial&&s.aumentado_em?`<div class="pt-aum" style="font-size:12px;margin-top:-4px">⬆ valor aumentado · era ${brl(s.valor_inicial)}</div>`:""}${Number(s.extra_frete)>0?`<div style="margin-top:-4px"><span class="pt-extra">+ ${brl(s.extra_frete)} de extra</span> <span class="muted small">tabela ${brl(Number(s.valor)-Number(s.extra_frete))}</span></div>`:""}
       <div class="ps-rota"><div><span class="ps-dot"></span><span>${ret(s.retirada.e)}</span></div>${s.paradas.map(p=>`<div><span class="ps-sq"></span><span>${ret(p.e)}</span></div>`).join("")}</div>
       ${s.quem_envia?`<div class="pt-quem"><span class="pt-quem-i">🏪</span><div><div class="pt-quem-l">Quem enviou</div><div class="pt-quem-n">${esc(s.quem_envia)}</div></div></div>`:""}
