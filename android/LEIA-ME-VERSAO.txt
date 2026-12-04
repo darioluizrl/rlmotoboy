@@ -3,3 +3,4 @@ Marca nova: Soltou, Pegou — 2026-11-27 (nome e ícone)
 Disponível em segundo plano (aviso fixo, localização e avisos de serviço) — 2026-11-29
 Aviso sonoro insistente de serviço novo e rota/trilha no mapa de quem envia — 2026-12-02
 Aviso de nova versão dentro do app (1.0.9)
+Compartilhar comprovante do banco para o app (Soltou, Pegou) — 2026-12-04

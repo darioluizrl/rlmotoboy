@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.util.Base64;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -39,6 +40,11 @@ public class MainActivity extends Activity {
     private static final int REQ_LOCAL = 10;
     private static final int REQ_ARQUIVO = 11;
     private static final int REQ_AVISOS = 12;
+
+    /** Comprovante compartilhado pelo app do banco: fica na memória até a página (logada) pegar e anexar ao serviço. */
+    private static final int MAX_COMPROVANTE = 8 * 1024 * 1024;
+    private volatile byte[] compDados;
+    private volatile String compMime;
 
     private WebView web;
     private ValueCallback<Uri[]> arquivoCallback;
@@ -122,6 +128,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        receberCompartilhado(getIntent());
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (salvo != null) web.restoreState(salvo);
         else web.loadUrl(link != null && hostInterno(link) ? link.toString() : INICIO + "?t=" + System.currentTimeMillis());
@@ -140,6 +147,21 @@ public class MainActivity extends Activity {
             });
             return true;
         }
+        /** Comprovante compartilhado esperando: devolve "tipo|tamanho" ou vazio. */
+        @JavascriptInterface
+        public String comprovante() {
+            byte[] d = compDados; String m = compMime;
+            if (!paginaInterna() || d == null || m == null) return "";
+            return m + "|" + d.length;
+        }
+        @JavascriptInterface
+        public String comprovanteB64() {
+            byte[] d = compDados;
+            if (!paginaInterna() || d == null) return "";
+            return Base64.encodeToString(d, Base64.NO_WRAP);
+        }
+        @JavascriptInterface
+        public void comprovanteLimpar() { if (paginaInterna()) { compDados = null; compMime = null; } }
         @JavascriptInterface
         public void desligar() { if (paginaInterna()) DispService.desligar(MainActivity.this); }
         /** Com serviço em andamento a página pede para o botão Voltar só minimizar (não fechar) o app. */
@@ -159,6 +181,35 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/soltoupegou.apk"))); } catch (Exception e) { }
             });
+        }
+    }
+
+    /** "Compartilhar" imagem ou PDF vindo de outro app (comprovante do banco): lê o arquivo e guarda para a página. */
+    private boolean receberCompartilhado(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return false;
+        try {
+            Uri u = (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (u == null) return false;
+            String m = i.getType();
+            if (m == null || m.equals("*/*")) m = getContentResolver().getType(u);
+            if (m == null || !(m.startsWith("image/") || m.equals("application/pdf"))) {
+                Toast.makeText(this, "Envie uma foto ou um PDF do comprovante", Toast.LENGTH_LONG).show();
+                return false;
+            }
+            java.io.InputStream in = getContentResolver().openInputStream(u);
+            if (in == null) return false;
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384]; int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > MAX_COMPROVANTE) { in.close(); Toast.makeText(this, "Arquivo maior que 8 MB", Toast.LENGTH_LONG).show(); return false; }
+            }
+            in.close();
+            compDados = out.toByteArray(); compMime = m;
+            return true;
+        } catch (Exception e) {
+            Toast.makeText(this, "Não consegui abrir o comprovante", Toast.LENGTH_LONG).show();
+            return false;
         }
     }
 
@@ -234,6 +285,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (receberCompartilhado(i) && paginaInterna())
+            web.evaluateJavascript("window.spCompNovo&&window.spCompNovo()", null);
         Uri link = i.getData();
         if (link != null && hostInterno(link)) web.loadUrl(link.toString());
     }

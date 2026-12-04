@@ -44,6 +44,13 @@
                 <data android:scheme="https" android:host="www.rlentregas.com.br" />
                 <data android:scheme="https" android:host="soltoupegou.com.br" />
             </intent-filter>
+            <!-- comprovante do banco: "Compartilhar" no app do banco > Soltou, Pegou (imagem ou PDF) -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
         </activity>
 
         <!-- câmera: o app da câmera grava a foto aqui (cache do app) -->

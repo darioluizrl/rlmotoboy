@@ -1424,6 +1424,7 @@ function portalTopo(){
     <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="lsSet('rl_modo_moto','');location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}${PT.adm?`<button class="btn sm sec pt-sup-btn" onclick="lsSet('rl_modo_moto','');location.hash='suporte';location.reload()" title="Conversas de suporte">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:PT.p&&PT.p.status!=="bloqueado"?`<button class="btn sm sec pt-sup-btn" onclick="supAbrir()" title="Falar com a administração">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
 }
 function portalTela(){
+  setTimeout(spCompCheck,900);
   const p=PT.p, box=$("#loginBox"), edit=(p.status==="pendente"||p.status==="recusado");
   const nec=cadDocsNecessarios(p), tem=t=>PT.docs.filter(d=>d.tipo===t);
   const faltam=nec.filter(([t,,obr])=>obr&&!tem(t).length).map(([,l])=>l);
@@ -2065,6 +2066,37 @@ async function ptPagCarregar(id){
           <button class="btn sec" onclick="ptPagSemComp('${id}')">Já paguei (sem comprovante)</button></div>`}
     ${x.comprovante?`<button class="btn sm sec" style="justify-self:start" onclick="pagVerComp('${esc(x.comprovante)}')">🧾 Ver comprovante enviado</button>`:""}
   </div>`;
+}
+/* comprovante compartilhado do app do banco (Android: Compartilhar > Soltou, Pegou): pergunta de qual serviço é e anexa */
+function spCompPendente(){ try{ return (window.SPNativo&&SPNativo.comprovante&&SPNativo.comprovante())||""; }catch(e){ return ""; } }
+window.spCompNovo=function(){ setTimeout(spCompCheck,300); };
+async function spCompCheck(){
+  const info=spCompPendente(); if(!info||typeof sbc==="undefined"||!sbc||typeof PT==="undefined"||!PT||!PT.uid||PTA.compAberto) return;
+  if(!PT.p||PT.p.status!=="aprovado") return;
+  PTA.compAberto=true;
+  const [mime,tam]=info.split("|"), kb=Math.max(1,Math.round(Number(tam)/1024));
+  const r=await sbc.from("servicos").select("id,numero,retirada,paradas,valor,status,pago_em,pag_comprovante,recebido_em").eq("criado_por",PT.uid).in("status",["aceito","em_andamento","concluido"]).is("excluido_em",null).or("pago_em.is.null,and(pag_comprovante.is.null,recebido_em.is.null)").order("criado_em",{ascending:false}).limit(10);
+  const l=r.data||[];
+  openModal(`<div class="modal-h">🧾 Comprovante recebido</div><div class="modal-b" style="grid-template-columns:1fr">
+    <p style="margin:0">${mime==="application/pdf"?"PDF":"Imagem"} de ${kb} KB vindo do seu banco. <b>De qual serviço é este pagamento?</b></p>
+    ${l.length?l.map(x=>`<button type="button" class="btn sec" style="text-align:left;white-space:normal" onclick="spCompAnexar('${x.id}')"><b>#${x.numero}</b> · ${esc(String(x.retirada.e).split(",")[0])} → ${esc(String((x.paradas[x.paradas.length-1]||{}).e||"").split(",")[0])} · ${brl(x.valor)}${x.pago_em?" · já informado, falta o comprovante":""}</button>`).join("")
+      :`<p class="muted small" style="margin:0">Você não tem serviço aguardando pagamento ou comprovante agora.</p>`}
+  </div><div class="modal-f"><button class="btn sec" onclick="spCompDescartar()">Cancelar</button></div>`);
+}
+function spCompDescartar(){ try{ SPNativo.comprovanteLimpar(); }catch(e){} PTA.compAberto=false; closeModal(); }
+async function spCompAnexar(id){
+  try{
+    const b64=SPNativo.comprovanteB64(), mime=(spCompPendente().split("|")[0])||"image/jpeg"; if(!b64){ toast("Comprovante não encontrado. Compartilhe de novo."); spCompDescartar(); return; }
+    const bin=atob(b64), arr=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    const ext=mime==="application/pdf"?"pdf":(mime.split("/")[1]||"jpg").replace(/[^a-z0-9]/gi,"").slice(0,4)||"jpg";
+    toast("Enviando comprovante…");
+    const caminho=`${id}/${Date.now()}.${ext}`;
+    const up=await sbc.storage.from("pagamentos").upload(caminho,new Blob([arr],{type:mime}),{contentType:mime,upsert:false});
+    if(up.error){ toast("Não foi possível enviar: "+up.error.message); return; }
+    const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:caminho}); if(r.error){ toast(r.error.message); return; }
+    try{ SPNativo.comprovanteLimpar(); }catch(e){} PTA.compAberto=false; closeModal();
+    toast("Comprovante enviado. O motoboy foi avisado."); if(typeof ptMeus==="function") ptMeus();
+  }catch(e){ toast("Não consegui enviar o comprovante"); }
 }
 async function ptPagEnviar(id, inp){
   const f=inp.files&&inp.files[0]; if(!f) return;
@@ -5605,7 +5637,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="c8e6b6d45f";
+<script>(function(){var V="be3db057f5";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
