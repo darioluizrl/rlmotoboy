@@ -580,6 +580,18 @@ body.so-portal #login{background:#f6f4f1}
 .pt-env .pt-card:first-child .muted{color:#8fa3b5}
 .pt-env .pt-big{border-radius:14px;padding:12px;font-size:16px;margin-top:6px}
 .pt-env #peErr{margin:2px 0 0}
+.pt-titulo{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0 0 2px}
+.pt-env .pt-card:first-child{font-size:13px}
+.pt-env .pt-passo{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;opacity:.85;margin-top:2px}
+.pt-env .pt-passo span{width:16px;height:16px;font-size:10px}
+.pt-env .pt-card:first-child .pt-in,.pt-env .pt-card:first-child input.ac{font-size:14px;padding:8px 10px}
+.pt-env .sp-mic{width:30px;height:30px}
+.pt-env .pt-ext input{font-size:12.5px}
+.pt-env .pt-acoes .btn{padding:8px 6px;font-size:12.5px}
+.pt-env .pt-card:first-child .pt-seg button{padding:7px 2px;font-size:12.5px}
+.pt-env .pt-card:first-child .pt-seg{padding:3px;gap:3px}
+.pt-env .pt-obs summary{font-size:12px}
+.pt-env #peCalc{position:sticky;bottom:70px;z-index:5;box-shadow:0 -10px 16px #0d1b2a}
 .pt-env .pt-ext{display:grid;grid-template-columns:.9fr 1fr 1.2fr 30px;grid-template-rows:17px 17px;gap:4px 5px}
 .pt-env .pt-ext input{grid-row:1/3;min-height:0}
 .pt-env .pt-ext .pt-mv{width:30px;height:100%;font-size:10px;grid-column:4;padding:0}
@@ -1855,16 +1867,17 @@ function ptEnviarTela(){
   const c=$("#ptConteudo"); PTA.rota=null;
   c.innerHTML=`<div class="pt-env">
     <div class="pt-card">
-      <div class="pt-passo"><span>1</span> Onde retirar?</div>
+      <div class="pt-titulo">Para onde vai o serviço?</div>
+      <div class="pt-passo"><span>1</span> Retirada</div>
       <input class="ac pt-in" id="peRet" placeholder="Retirada: rua, bairro, cidade" autocomplete="off" oninput="ptSujo()">
       ${ptExtra("peRetX")}
-      <div class="pt-passo"><span>2</span> Para onde levar?</div>
+      <div class="pt-passo"><span>2</span> Entrega</div>
       <div id="peParadas"></div>
       <div class="row pt-acoes" style="gap:8px;flex-wrap:nowrap"><button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button><button type="button" class="btn sec sm" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
       <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
-      <div class="pt-passo"><span>3</span> Qual veículo?</div>
+      <div class="pt-passo"><span>3</span> Veículo</div>
       <div class="pt-seg" id="peVei">${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')">${{moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}[k]} ${l}</button>`).join("")}</div>
-      <div class="pt-passo"><span>4</span> Quando?</div>
+      <div class="pt-passo"><span>4</span> Quando</div>
       <div class="pt-seg" id="peQuando"><button type="button" data-q="agora" class="${PTA.quando==="agora"?"on":""}" onclick="ptQuando('agora')">⚡ Agora</button><button type="button" data-q="agendar" class="${PTA.quando==="agendar"?"on":""}" onclick="ptQuando('agendar')">📅 Agendar</button></div>
       <input type="datetime-local" class="pt-in" id="peAg" style="display:${PTA.quando==="agendar"?"":"none"};margin-top:8px">
       <p class="muted small" id="peAgDica" style="display:${PTA.quando==="agendar"?"":"none"};margin:6px 0 0">📅 Agendado: o <b>primeiro motoboy que aceitar</b> já fica com o serviço (você não precisa escolher). Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
@@ -5864,7 +5877,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="41abb3bc81";
+<script>(function(){var V="e0de58816e";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
