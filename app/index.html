@@ -591,6 +591,18 @@ body.so-portal #login{background:#f6f4f1}
 .pt-env .pt-card:first-child .pt-seg{padding:3px;gap:3px}
 .pt-env .pt-obs summary{font-size:12px}
 .pt-env #peCalc{position:sticky;bottom:70px;z-index:5;box-shadow:0 -10px 16px #0d1b2a}
+/* tudo em tela única: nada passa da largura do celular */
+html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
+@media(max-width:600px){
+ .pt-fixo>div:first-child{flex-wrap:wrap!important;height:auto!important;min-height:0;gap:6px!important;padding:8px 10px!important}
+ .pt-fixo>div:first-child>div{flex:1 1 90px!important;min-width:0}
+ .pt-fixo>div:first-child b{font-size:14px;white-space:nowrap}
+ .pt-fixo>div:first-child .btn{padding:6px 9px!important;font-size:12px!important;min-height:0}
+ .pt-fixo{top:0!important}
+ .pt-env{padding:8px 10px!important;max-width:100%;box-sizing:border-box}
+ .pt-env .pt-card{min-width:0;max-width:100%;box-sizing:border-box}
+ .pt-env input,.pt-env textarea,.pt-env select{min-width:0;max-width:100%;box-sizing:border-box}
+}
 .pt-env .pt-ext{display:grid;grid-template-columns:.9fr 1fr 1.2fr 30px;grid-template-rows:17px 17px;gap:4px 5px}
 .pt-env .pt-ext input{grid-row:1/3;min-height:0}
 .pt-env .pt-ext .pt-mv{width:30px;height:100%;font-size:10px;grid-column:4;padding:0}
@@ -5938,7 +5950,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="b97e151e33";
+<script>(function(){var V="473d3ebe33";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
