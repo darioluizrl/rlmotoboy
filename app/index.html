@@ -333,6 +333,8 @@ body.perfil-central .mov-novo{display:none!important}
 .sp-ex{color:#b93c00}.sp-ex b{color:#b93c00}
 .pt-extra{display:inline-block;background:var(--brand);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
 .pt-aum{display:inline-block;background:#fff4e5;color:#b45309;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
+.pt-up{background:#fff8ef;border:1px solid #f3d9b5;border-radius:12px;padding:12px}.pt-up b{display:block;margin-bottom:2px}
+.ex-rota{display:flex;gap:10px;align-items:center;background:#eef4ff;border:1px solid #cfe0ff;border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .pt-gps{border:1.5px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .pt-gps b{font-size:16px}.pt-gps.on{border-color:#0f9d58;background:#e6f4ea}.pt-gps.err{border-color:var(--bad);background:var(--bad-l)}
 .pt-serv{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff;margin-top:10px}
@@ -2484,7 +2486,7 @@ function mpKm(a,b,c,d){ const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Ma
 function mpPin(cor,txt,extra){ return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<div class="mm-pin" style="border-color:${cor};font-size:${extra||15}px;font-weight:800">${txt}</div>`}); }
 async function mpCarregar(id){
   const box=$("#mpBox"); if(!box) return; clearTimeout(MP.t); MP.id=id; MP.fit=false;
-  box.innerHTML=`<div class="mp-top" id="mpTop">Carregando o mapa…</div><div id="mpMapa" class="mp-mapa"></div>`;
+  box.innerHTML=`<div class="mp-top" id="mpTop">Carregando o mapa…</div><div id="mpMapa" class="mp-mapa"></div><div id="mpAcoes" class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"></div>`;
   try{ await mmLeaflet(); }catch(e){ box.innerHTML=""; return; }
   if(!$("#mpMapa")) return;
   if(MP.map){ try{ MP.map.remove(); }catch(e){} }
@@ -2522,6 +2524,11 @@ async function mpAtualizar(){
     } else top="🏍 Motoboy em rota";
   } else top=d.status==="aceito"?"🏍 Motoboy escolhido · aguardando o sinal de localização dele (ele precisa estar com o app aberto ou Disponível)":"Sem sinal do motoboy no momento";
   const t=$("#mpTop"); if(t) t.innerHTML=top;
+  /* falar com o motoboy no WhatsApp e abrir a rota inteira */
+  const ac=$("#mpAcoes");
+  if(ac){ const mb=d.motoboy||{}, P2=[d.retirada,...(d.paradas||[])], falta=P2.filter(p=>!p.feito_em);
+    ac.innerHTML=(mb.tel?`<span class="muted small" style="align-self:center">🏍 ${esc(mb.nome||"")}${mb.placa?" · "+esc(String(mb.placa).toUpperCase()):""}</span>`+ptWppBtn(mb.tel,String(mb.nome||"").split(" ")[0],d.numero):"")
+      +(ptRotaUrl(null,falta.length?falta:P2,false)?`<a class="btn sm sec" target="_blank" rel="noopener" href="${ptRotaUrl(null,falta.length?falta:P2,false)}">🗺 Rota no Maps ↗</a>`:""); }
   if(!MP.fit&&fit.length){ MP.fit=true; MP.map.fitBounds(fit,{padding:[30,30],maxZoom:16}); }
   if(d.status!=="concluido") MP.t=setTimeout(mpAtualizar,10000);
 }
@@ -2530,6 +2537,7 @@ function ptMeuAbrir(id){
   const passos=[5,10,20,50];
   openModal(`<div class="modal-h">Serviço #${s.numero}</div><div class="modal-b" style="grid-template-columns:1fr;gap:12px">
     <div class="pt-serv-rota"><div><span>🏁</span>${esc(s.retirada.e)}</div>${s.paradas.map(p=>`<div><span>📦</span>${esc(p.e)}</div>`).join("")}</div>
+    ${(()=>{ const u=ptRotaUrl(s.veiculo,[s.retirada,...s.paradas],false); return u?`<div class="ex-rota"><div style="flex:1;min-width:0"><b>🗺 Rota completa</b><div class="muted small">${1+s.paradas.length} pontos${s.km?" · "+fmtKm(s.km):""}${s.minutos?" · ~"+s.minutos+" min":""}${1+s.paradas.length>ptRotaCabe(1+s.paradas.length)?` · <span style="color:var(--warn)">o link leva até o ${ptRotaCabe(1+s.paradas.length)}º (limite do Maps)</span>`:""}</div></div><a class="btn sm in" target="_blank" rel="noopener" href="${u}">Abrir no Maps ↗</a></div>`:""; })()}
     <div class="muted small">${fmtKm(s.km)}${s.minutos?" · ~"+s.minutos+" min":""} · ${esc(CAD_VEIC[s.veiculo]||"")} · ${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"solto "+ptHa(s.criado_em)}</div>
     <div class="row" style="gap:10px;align-items:center"><div style="font-size:26px;font-weight:800">${brl(s.valor)}</div>
       ${s.valor_inicial?`<span class="muted small">começou em ${brl(s.valor_inicial)} · aumentado ${s.aumentos}x</span>`:""}${Number(s.extra_frete)>0?`<span class="muted small">tabela ${brl(Number(s.valor)-Number(s.extra_frete))} + <b>extra ${brl(s.extra_frete)}</b></span>`:""}<div class="spacer"></div>
@@ -2539,6 +2547,12 @@ function ptMeuAbrir(id){
     ${s.status!=="cancelado"?`<div data-prv="${s.id}" data-bloco="1">${PRV[s.id]?prvBloco(PRV[s.id]):""}</div>`:""}
     ${s.status==="concluido"?`<div id="pgBox"><p class="muted small">Carregando pagamento…</p></div>`:""}
     ${s.status==="aberto"?`<div class="muted small">${ptFase(s)} · 🙋 ${n?n+" interessado"+(n>1?"s":""):"nenhum interessado ainda"}</div>
+      <div class="pt-up"><b>⬆ Aumentar o valor e reenviar</b>
+        <span class="muted small">Ninguém pegou ainda? Suba o valor: a O.S. volta para o topo da lista dos motoboys por 10 minutos e quem já demonstrou interesse recebe um aviso.</span>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 8px">${passos.map(k=>`<button type="button" class="btn sm sec" onclick="ptUpSet(${(Number(s.valor)+k).toFixed(2)})">+ ${brl(k)}</button>`).join("")}</div>
+        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+          <input class="pt-in" id="upVal" inputmode="decimal" style="max-width:130px;margin:0" placeholder="${brl(s.valor).replace(/^R\$\s*/,"")}" autocomplete="off">
+          <button class="btn in" id="upBtn" onclick="ptAumentar('${s.id}',${Number(s.valor)})">Aumentar e reenviar</button></div></div>
       `:""}
     </div>
     <div class="modal-f" style="flex-wrap:wrap;gap:8px">
@@ -2869,13 +2883,17 @@ function ptExecDesenhar(){
   const pts=[{...t.retirada,_i:0,_tipo:"Retirada"},...t.paradas.map((p,i)=>({...p,_i:i+1,_tipo:t.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
   const atual=pts.find(p=>!p.feito_em);
   if(!ptExecDesenhar._t||Date.now()-ptExecDesenhar._t>60000){ ptExecDesenhar._t=Date.now(); prvCarregar([t.id]); }
-  box.innerHTML=abas+`<div data-prv="${t.id}" data-bloco="1">${PRV[t.id]?prvBloco(PRV[t.id]):""}</div><div class="ex-pts">${pts.map(p=>{ const feito=!!p.feito_em, ag=p===atual;
+  const falta=pts.filter(p=>!p.feito_em), urlRota=ptRotaUrl(t.veiculo, falta.length?falta:pts, true);
+  box.innerHTML=abas+`<div data-prv="${t.id}" data-bloco="1">${PRV[t.id]?prvBloco(PRV[t.id]):""}</div>
+    ${urlRota?`<div class="ex-rota"><div style="flex:1;min-width:0"><b>🗺 Rota completa</b><div class="muted small">${pts.length} ponto${pts.length>1?"s":""}${falta.length&&falta.length<pts.length?` · ${falta.length} a fazer`:""}${t.km?" · "+fmtKm(t.km):""}${t.minutos?" · ~"+t.minutos+" min":""}${(falta.length||pts.length)>ptRotaCabe(falta.length||pts.length)?` · <span style="color:var(--warn)">o link leva até o ${ptRotaCabe(falta.length||pts.length)}º (limite do Maps)</span>`:""}</div></div>
+      <a class="btn sm in" target="_blank" rel="noopener" href="${urlRota}">Abrir no Maps ↗</a></div>`:""}
+    <div class="ex-pts">${pts.map(p=>{ const feito=!!p.feito_em, ag=p===atual;
       return `<div class="ex-pt ${feito?"ok":ag?"on":""}"><div class="ex-ic">${feito?"✓":p._i===0?"🏁":"📦"}</div><div style="flex:1"><b>${p._tipo}</b><div class="small">${esc(p.e)}</div>
         ${feito?`<div class="small muted">${p._i===0?"Entregue por":"Recebido por"}: <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${new Date(p.feito_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}${p.espera_min>0?` · espera cobrada ${p.espera_min} min`:""}</div>`:""}
         ${ag?ptExecAcoes(t,p):""}</div>
         <a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=two-wheeler">Ir ↗</a></div>`; }).join("")}</div>
     <div class="ex-total"><span>Repasse até agora</span><b id="exTot">${brl(Number(t.valor)+Number(t.espera_valor||0))}</b></div>`;
-  ptExecRelogio(); exFotoPrev();
+  ptExecRelogio(); exFotoPrev(); chFotoPrev();
 }
 function ptExecAba(a){ PTA.exAba=a; ptExecDesenhar(); }
 function ptInfo(id){ ptExec(id,"info"); }
@@ -2892,7 +2910,7 @@ function ptExecInfo(t){
     <div class="ex-if-val"><span>Você recebe</span><b>${brl(Number(t.valor)+Number(t.espera_valor||0))}</b>${Number(t.espera_valor)>0?`<small>frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})</small>`:""}</div>
     <div class="ex-if-box">
       ${lin("Pagamento",din?"💵 Em dinheiro, direto de quem enviou":"PIX — quem enviou paga ao terminar o serviço")}
-      ${t.quem_enviou?lin("🏪 Quem enviou",esc(t.quem_enviou)):""}
+      ${t.quem_enviou?lin("🏪 Quem enviou",esc(t.quem_enviou)+(ptWppBtn(t.tel_enviou,t.quem_enviou,t.numero)?" "+ptWppBtn(t.tel_enviou,t.quem_enviou,t.numero):"")):""}
       ${lin("Veículo",(VEIC_ICO[t.veiculo]||"")+" "+esc(CAD_VEIC[t.veiculo]||t.veiculo||""))}
       ${t.km?lin("Distância",fmtKm(t.km)):""}
       ${t.minutos?lin("Tempo estimado","cerca de "+t.minutos+" min"):""}
@@ -2910,8 +2928,38 @@ function ptExecInfo(t){
     <div class="small muted" style="line-height:1.5">⏱ Espera: grátis até ${g} min; depois ${brl(v)} por minuto, somado ao seu repasse.<br>📍 A empresa acompanha você pelo mapa durante o serviço.<br>💬 Dúvidas? Use <b>Conversar</b> com quem enviou.</div>
   </div>`;
 }
+/* link do Maps com a rota inteira. usarGps: começa de onde o motoboy está agora.
+   O Google aceita no máximo 9 paradas no meio, então acima disso o link leva até a 10ª. */
+function ptRotaUrl(veic, pts, usarGps){
+  const f=p=>`${p.la},${p.lo}`, modo=veic==="moto"?"two-wheeler":"driving";
+  const T=(pts||[]).filter(p=>p&&p.la!=null&&p.lo!=null); if(!T.length) return "";
+  const pos=usarGps&&((PTA.rast&&PTA.rast.pos)||PTA.pos);
+  const daqui=!!(pos&&Date.now()-(pos.t||0)<300000);
+  const o=daqui?`${pos.lat},${pos.lon}`:f(T[0]);
+  /* o Google aceita origem + 9 paradas no meio + destino. Passando disso, corta no 10º em vez
+     de pular os pontos do meio (que era o que acontecia antes). */
+  const resto=(daqui?T:T.slice(1)).slice(0,PT_MAPS_PARADAS+1);
+  if(!resto.length) return `https://www.google.com/maps/dir/?api=1&destination=${o}&travelmode=${modo}`;
+  const wps=resto.slice(0,-1).map(f);
+  return `https://www.google.com/maps/dir/?api=1&origin=${o}&destination=${f(resto[resto.length-1])}${wps.length?`&waypoints=${wps.join("|")}`:""}&travelmode=${modo}`;
+}
+/* quantos pontos o link do Maps consegue cobrir desta lista */
+const PT_MAPS_PARADAS=9;
+const ptRotaCabe = n => Math.min(n, PT_MAPS_PARADAS+2);
+/* botão de WhatsApp para falar com a outra parte do serviço */
+function ptWppBtn(tel, quem, numero, classe){
+  const t=String(tel||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"");
+  if(t.length<10) return "";
+  const msg=`Olá${quem?", "+quem:""}! Falo do serviço #${numero} do Soltou, Pegou.`;
+  return `<a class="btn ${classe||"sm sec"}" target="_blank" rel="noopener" href="https://wa.me/55${t}?text=${encodeURIComponent(msg)}">💬 WhatsApp</a>`;
+}
 function ptExecAcoes(t,p){
-  if(!p.chegou_em) return `<div class="small muted" id="exPerto" style="margin:6px 0"></div><button class="btn pt-big pt-go" id="exChegou" data-la="${p.la==null?"":p.la}" data-lo="${p.lo==null?"":p.lo}" data-rot="${p._i===0?"na retirada":"no destino"}" disabled onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`;
+  if(!p.chegou_em) return `<div class="small muted" id="exPerto" style="margin:6px 0"></div>
+    <label>Foto da frente do local *</label>
+    <input type="file" id="chFoto" accept="image/*" capture="environment" style="display:none" onchange="chFotoEscolhida(this)">
+    <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('chFoto').click()">📷 Tirar foto da frente</button>
+    <div id="chFotoPrev"></div>
+    <button class="btn pt-big pt-go" id="exChegou" data-la="${p.la==null?"":p.la}" data-lo="${p.lo==null?"":p.lo}" data-rot="${p._i===0?"na retirada":"no destino"}" disabled onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`;
   const {g}=PT_ESP();
   return `<div class="ex-esp" id="exEsp" data-ini="${esc(p.chegou_em)}">⏱ Espera <b>00:00</b> · grátis até ${g} min</div>
     ${p._i===0?`<label>Nome de quem entregou a carga *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Ex.: Maria da recepção">
@@ -2937,11 +2985,33 @@ const PT_RAIO_M=250;
 function ptPerto(la,lo){ la=la===""||la==null?NaN:Number(la); lo=lo===""||lo==null?NaN:Number(lo); if(isNaN(la)||isNaN(lo)) return {ok:true,sem:true};
   const pos=(PTA.rast&&PTA.rast.pos)||PTA.pos, t=pos&&(pos.t||0); if(!pos||Date.now()-t>120000) return {ok:false,semGps:true};
   const d=mpKm(pos.lat,pos.lon,la,lo)*1000, tol=PT_RAIO_M+Math.min(pos.prec||0,100); return {ok:d<=tol, d, prec:pos.prec||0}; }
-function ptPertoAtualiza(){ const b=$("#exChegou"); if(!b) return; const r=ptPerto(b.dataset.la,b.dataset.lo), m=$("#exPerto");
-  b.disabled=!r.ok; b.style.opacity=r.ok?1:.45;
-  if(m) m.innerHTML=r.sem?"":r.semGps?"📍 Aguardando o GPS do aparelho… ative a localização para liberar.":r.ok?`<span style="color:#0f9d58;font-weight:700">✅ Você está no endereço</span>`:`🔒 Você está a <b>${r.d>=1000?(r.d/1000).toFixed(1).replace(".",",")+" km":Math.round(r.d)+" m"}</b> do endereço. O botão libera quando você chegar (até ${PT_RAIO_M} m).`; }
-async function ptChegou(id,i){ { const b=$("#exChegou"); if(b){ const r=ptPerto(b.dataset.la,b.dataset.lo); if(!r.ok){ ptPertoAtualiza(); toast("Você ainda não está no endereço"); return; } } }
-  const r=await sbc.rpc("servico_chegou",{p_id:id,p_ponto:i}); if(r.error){ toast(r.error.message); return; } await ptTrabalhos(); }
+function ptPertoAtualiza(){ const b=$("#exChegou"); if(!b) return; const r=ptPerto(b.dataset.la,b.dataset.lo), m=$("#exPerto"), ok=r.ok&&!!CHFOTO;
+  b.disabled=!ok; b.style.opacity=ok?1:.45;
+  if(m) m.innerHTML=r.semGps?"📍 Aguardando o GPS do aparelho… ative a localização para liberar."
+    :(!r.ok&&!r.sem)?`🔒 Você está a <b>${r.d>=1000?(r.d/1000).toFixed(1).replace(".",",")+" km":Math.round(r.d)+" m"}</b> do endereço. O botão libera quando você chegar (até ${PT_RAIO_M} m).`
+    :!CHFOTO?`${r.sem?"":`<span style="color:#0f9d58;font-weight:700">✅ Você está no endereço</span> · `}📷 Falta a foto da frente do local para liberar.`
+    :r.sem?`<span style="color:#0f9d58;font-weight:700">✅ Foto tirada</span>`:`<span style="color:#0f9d58;font-weight:700">✅ No endereço e com a foto</span>`; }
+/* ===== foto da frente do local, obrigatória para registrar a chegada ===== */
+let CHFOTO=null;
+function chFotoPrev(){ const pv=document.getElementById("chFotoPrev"); if(!pv) return;
+  pv.innerHTML=CHFOTO?`<img src="${URL.createObjectURL(CHFOTO)}" alt="Foto da frente do local" style="max-width:100%;max-height:180px;border-radius:10px;margin-top:6px">`:""; }
+function chFotoEscolhida(inp){ CHFOTO=(inp.files&&inp.files[0])||null; chFotoPrev(); ptPertoAtualiza(); }
+async function ptChegou(id,i){
+  const b=$("#exChegou");
+  if(b){ const r=ptPerto(b.dataset.la,b.dataset.lo); if(!r.ok){ ptPertoAtualiza(); toast("Você ainda não está no endereço"); return; } }
+  if(!CHFOTO){ toast("Tire a foto da frente do local"); return; }
+  const volta=()=>{ if(b){ b.disabled=false; b.textContent="📍 Cheguei "+(b.dataset.rot||""); } };
+  if(b){ b.disabled=true; b.textContent="Enviando a foto…"; }
+  let caminho;
+  try{
+    let blob; try{ blob=await fotoReduzir(CHFOTO); }catch(e){ blob=CHFOTO; }
+    caminho=`${id}/chegada-${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
+    const up=await sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false});
+    if(up.error) throw up.error;
+  }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
+  const r=await sbc.rpc("servico_chegou",{p_id:id,p_ponto:i,p_foto:caminho});
+  if(r.error){ volta(); toast(r.error.message); return; }
+  CHFOTO=null; await ptTrabalhos(); }
 async function ptRetirei(id){
   const n=val("exNome"); if(n.length<2){ toast("Digite o nome de quem entregou a carga"); return; }
   const r=await sbc.rpc("servico_retirada",{p_id:id,p_nome:n}); if(r.error){ toast(r.error.message); return; }
@@ -2989,10 +3059,17 @@ async function fotoVer(id,i){
 }
 async function compFotos(id){
   const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[])].find(x=>x.id===id); const box=document.getElementById("compFotos"); if(!s||!box) return;
-  const L=(s.paradas||[]).map((p,i)=>({p,i})).filter(x=>x.p.foto); if(!L.length) return;
-  const r=await sbc.storage.from("entregas").createSignedUrls(L.map(x=>x.p.foto),900); if(r.error) return;
-  box.innerHTML=`<div class="small" style="font-weight:700;margin-top:6px">📷 Fotos das entregas</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">`+
-    (r.data||[]).map((u,k)=>u&&u.signedUrl?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(u.signedUrl)}" alt="Foto da entrega ${L[k].i+1}" style="width:100%;border-radius:8px"><figcaption class="small muted">Entrega ${L[k].i+1} · ${new Date(L[k].p.feito_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</figcaption></figure>`:"").join("")+`</div>`;
+  const hora=d=>d?new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";
+  /* a foto da frente do local (chegada) entra junto com a foto da entrega */
+  const L=[];
+  if(s.retirada&&s.retirada.foto_chegada) L.push({f:s.retirada.foto_chegada,rot:"Chegada na retirada",q:hora(s.retirada.chegou_em)});
+  (s.paradas||[]).forEach((p,i)=>{ const nm=(s.paradas.length>1?"entrega "+(i+1):"entrega");
+    if(p.foto_chegada) L.push({f:p.foto_chegada,rot:"Chegada na "+nm,q:hora(p.chegou_em)});
+    if(p.foto) L.push({f:p.foto,rot:nm.charAt(0).toUpperCase()+nm.slice(1),q:hora(p.feito_em)}); });
+  if(!L.length) return;
+  const r=await sbc.storage.from("entregas").createSignedUrls(L.map(x=>x.f),900); if(r.error) return;
+  box.innerHTML=`<div class="small" style="font-weight:700;margin-top:6px">📷 Fotos do serviço</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">`+
+    (r.data||[]).map((u,k)=>u&&u.signedUrl?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(u.signedUrl)}" alt="${esc(L[k].rot)}" style="width:100%;border-radius:8px"><figcaption class="small muted">${esc(L[k].rot)}${L[k].q?" · "+L[k].q:""}</figcaption></figure>`:"").join("")+`</div>`;
 }
 /* link de acompanhamento por cliente: cada um vê só a entrega dele */
 let LNK=[];
@@ -6267,7 +6344,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="9ed26d77fc";
+<script>(function(){var V="eddb695171";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
