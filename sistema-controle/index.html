@@ -2128,13 +2128,52 @@ function ptSalvarEnd(){
 function ptSalvDesenhar(){ const b=$("#seLista"); if(!b) return; const L=SALV.lista||[];
   b.innerHTML=L.length?L.map(x=>`<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><div style="flex:1;min-width:0"><b>⭐ ${esc(x.apelido)}</b><span class="muted small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.endereco)}</span></div><button type="button" class="btn sm sec" title="Excluir" onclick="ptSalvExcluir('${x.id}')">🗑</button></div>`).join(""):`<span class="muted small">Nenhum endereço salvo ainda.</span>`; }
 async function ptSalvExcluir(id){ if(!confirm("Excluir este endereço salvo?")) return; await spExcluirFav(id); ptSalvDesenhar(); }
+/* ---- número da casa × CEP -----------------------------------------------
+   O endereço escolhido na lista vem com CEP e país ("Av. X — São Bernardo do
+   Campo, 09638, Brasil"). O CEP é um número, mas não é o número da casa:
+   testar "tem algum dígito?" fazia o sistema dar o número por preenchido e
+   procurar a rua inteira — o pino caía em qualquer ponto dela. */
+const SEM_NUM=/^(s\/?n|sn|sem|0)$/i;
+const RUA_RE=/^(r|rua|av|avenida|al|alameda|tv|travessa|estr|estrada|rod|rodovia|p[çc]|pra[çc]a|lgo|largo|via|marginal|viela|viaduto|passagem|acesso|jardim|jd|parque|pq)\b\.?\s/i;
+function endLimpo(q, tirarCep){
+  let t=String(q||"").replace(/\s+/g," ").trim().replace(/,?\s*brasil\.?\s*$/i,"");
+  /* "Rua X — Cidade": o travessão só separa a rua da cidade, vira vírgula.
+     "Empresa — Rua X, Cidade": aí ele separa o nome do lugar do endereço, fica. */
+  const i=t.indexOf(" — ");
+  if(i>=0 && RUA_RE.test(t.slice(0,i).trim())) t=t.slice(0,i)+", "+t.slice(i+3);
+  if(tirarCep){
+    t=t.replace(/,?\s*\b\d{5}-\d{3}\b/g,"");                       /* 09638-000: é CEP, sem dúvida */
+    /* 5 dígitos sozinhos só são CEP se forem o último trecho de um endereço completo —
+       senão apagaríamos número de casa grande (Av. das Nações Unidas, 12901). */
+    const pp=t.split(",").map(x=>x.trim()).filter(Boolean);
+    if(pp.length>=3 && /^\d{5}$/.test(pp[pp.length-1])) t=pp.slice(0,-1).join(", ");
+  }
+  return t.replace(/\s*,\s*/g,", ").replace(/(?:,\s*)+,/g,", ").replace(/^[,\s]+|[,\s]+$/g,"");
+}
+/* tem número quando ele está colado na rua ("Rua X 1500") ou é o trecho seguinte ("Rua X, 1500, …") */
+function endTemNum(t){ const i=t.indexOf(" — "), p=(i>=0?t.slice(i+3):t).split(",").map(x=>x.trim());
+  return /\d/.test(p[0]||"") || /^\d{1,6}[a-zA-Z]?$/.test(p[1]||""); }
+/* põe o número logo depois do nome da rua, antes de bairro/cidade */
+function endComNum(q, num, tirarCep){
+  const t=endLimpo(q,tirarCep); if(!t) return "";
+  num=String(num||"").trim();
+  if(!num || SEM_NUM.test(num) || endTemNum(t)) return t;
+  const i=t.indexOf(" — "), pre=i>=0?t.slice(0,i+3):"", resto=i>=0?t.slice(i+3):t;
+  const p=resto.split(",").map(x=>x.trim()).filter(Boolean);
+  p[0]=p[0]+", "+num;
+  return pre+p.join(", ");
+}
+/* o número da casa dentro de uma busca já montada */
+function numPedido(q){ const ps=String(q||"").split(",");
+  for(const x of ps){ const t=x.trim(); if(/^\d{1,6}$/.test(t)) return t; }
+  const m=(ps[0]||"").match(/\b(\d{1,6})\s*$/); return m?m[1]:""; }
 async function ptSalvarEndOk(){
   const ap=($("#seAp").value||"").trim(), q=($("#seEnd").value||"").replace(/\s+/g," ").trim(), num=($("#seNum").value||"").trim(), bl=($("#seBl").value||"").trim(), apt=($("#seApt").value||"").trim();
   if(!ap){ toast("Dê um apelido ao cliente"); return; } if(q.length<5){ toast("Digite o endereço"); return; }
-  if(!/\d/.test(q)&&!num){ $("#seNum").style.borderColor="var(--bad)"; $("#seNum").focus(); toast("Falta o número do endereço"); return; }
-  let geo=q; if(!/\d/.test(q)&&num){ const p=q.split(","); geo=p[0].trim()+", "+num+(p.length>1?", "+p.slice(1).join(",").trim():""); }
+  if(!num && !endTemNum(endLimpo(q,true))){ $("#seNum").style.borderColor="var(--bad)"; $("#seNum").focus(); toast("Falta o número do endereço"); return; }
+  const geo=endComNum(q,num,true);
   const btn=$("#seBtn"); btn.disabled=true; btn.textContent="Localizando…";
-  try{ const pt=await geocode(geo); const completo=geo+(bl?" · Bloco "+bl:"")+(apt?" · Apto "+apt:"");
+  try{ const pt=await geocode(geo); const completo=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(apt?" · Apto "+apt:"");
     GEO_CACHE.set(completo,{...pt,nome:completo}); await sbc.from("enderecos_salvos").delete().eq("apelido",ap.slice(0,60));
     if(await spSalvarEnd(ap,completo,pt.lat,pt.lon)){ ["seAp","seEnd","seNum","seBl","seApt"].forEach(i=>{ $("#"+i).value=""; }); ptSalvDesenhar(); toast("⭐ “"+ap+"” salvo. Agora é só digitar o apelido."); } }
   catch(e){ toast(mapboxErr(e)||"Não encontrei esse endereço. Confira e tente de novo."); }
@@ -2162,10 +2201,12 @@ function ptAuto(abrir){
 /* número (obrigatório), bloco e apartamento de cada endereço */
 function ptExtra(id){ return `<div class="pt-ext"${id?` id="${id}"`:""}><input class="pt-xn" placeholder="Nº *" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad');ptSujo()"><input class="pt-xb" placeholder="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" maxlength="12" autocomplete="off"><button type="button" class="pt-mv" title="Subir na ordem" aria-label="Subir na ordem" onclick="ptMover(this,-1)">▲</button><button type="button" class="pt-mv" title="Descer na ordem" aria-label="Descer na ordem" onclick="ptMover(this,1)">▼</button></div>`; }
 function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), v=c=>((ext.querySelector(c)||{}).value||"").trim();
-  const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa"), temNum=/\d/.test(q)||!!num;
-  let geo=q; if(q&&!/\d/.test(q)&&num){ const p=q.split(","); geo=p[0].trim()+", "+num+(p.length>1?", "+p.slice(1).join(",").trim():""); }
-  const nome=geo+(bl?" · Bloco "+bl:"")+(ap?" · Apto "+ap:"");
-  return {q,num,bl,ap,temNum,geo,nome,inp,ext}; }
+  const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa");
+  const temNum=!!num||endTemNum(endLimpo(q,true));
+  const geo=endComNum(q,num,true);                                   /* vai para o mapa: sem CEP nem país, com o número depois da rua */
+  const nome=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(ap?" · Apto "+ap:"");
+  const poi=inp.dataset.acPoi==="1";                                 /* empresa escolhida na lista: o ponto dela já é o certo */
+  return {q,num,bl,ap,temNum,geo,nome,poi,inp,ext}; }
 function ptAddParada(){
   const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=20){ toast("Máximo de 20 entregas"); return; }
   const d=document.createElement("div"); d.className="pt-par";
@@ -2211,10 +2252,12 @@ async function ptCalcular(abrir){
   if(!LD.length){ err.textContent="Digite pelo menos um endereço de entrega."; return; }
   const sem=[L0,...LD].find(x=>!x.temNum);
   if(sem){ const k=sem===L0?"de retirada":"da entrega"+(LD.length>1?" "+(LD.indexOf(sem)+1):""); sem.ext.querySelector(".pt-xn").classList.add("bad"); sem.ext.querySelector(".pt-xn").focus(); err.textContent="Falta o número do endereço "+k+". Preencha o campo Nº."; return; }
-  const ret=L0.geo, dests=LD.map(x=>x.geo), nomesTxt=[L0.nome,...LD.map(x=>x.nome)];
+  const dests=LD.map(x=>x.geo), nomesTxt=[L0.nome,...LD.map(x=>x.nome)];
   const b={}; PTA.calc=true; spModoVeic(PTA.veic); ptBar("Calculando…");
   try{
-    let pts=await Promise.all([ret,...dests].map(geocode)), nomes=nomesTxt.slice(), otim=null;
+    let pts=await Promise.all([L0,...LD].map(geocodeFino)), nomes=nomesTxt.slice(), otim=null;
+    /* ponto que ficou no meio da rua: o km e o mapa saem errados, então avisa */
+    const vagos=pts.map((x,i)=>(x&&x.tipo==="street")?(i?"entrega"+(LD.length>1?" "+i:""):"retirada"):null).filter(Boolean);
     if(dests.length>=2 && PTA.otim!==false){
       ptBar("Organizando a rota…");
       let D; try{ D=(await matriz(pts)).dist; }catch(e){ D=null; }
@@ -2230,6 +2273,7 @@ async function ptCalcular(abrir){
     const url=`https://www.google.com/maps/dir/?api=1&origin=${pts[0].lat},${pts[0].lon}&destination=${pts[pts.length-1].lat},${pts[pts.length-1].lon}${pts.length>2?"&waypoints="+pts.slice(1,-1).map(p=>p.lat+","+p.lon).join("|"):""}&travelmode=${PTA.veic==="moto"?"two-wheeler":"driving"}`;
     PTA.extra=0; PTA.rota={pts, nomes, km, min, url, valor:null, otim};
     ptMostrarRes(); if(abrir) ptDet(true);
+    if(vagos.length) err.innerHTML=`<span style="color:var(--warn)">⚠ Não achei o número exato em: <b>${esc(vagos.join(", "))}</b>. O ponto ficou no meio da rua e o km pode sair errado — confira o número, o bairro e a cidade.</span>`;
   }catch(e){ err.textContent=mapboxErr(e)||"Não consegui calcular a rota."; ptBar(); }
   PTA.calc=false; spModoVeic("moto");
 }
@@ -4183,8 +4227,14 @@ function expandeAbrev(q){ return q.replace(/^\s*(r|rua)\.?\s+/i,"Rua ").replace(
 function casaBusca(q,nome){ const ig=new Set(["rua","avenida","travessa","estrada","alameda","praca","de","da","do","dos","das","e","r","av","sp","brasil"]);
   const pal=semAcento(q).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!ig.has(w)&&!/^\d+$/.test(w)); if(!pal.length) return 1;
   const alvo=semAcento(nome); return pal.filter(w=>alvo.includes(w)).length/pal.length; }
+/* com número na busca, o resultado que traz esse número vale mais que a rua inteira */
+function endNota(x, nAlvo){ const r=x.r; let n=x.c;
+  if(nAlvo){ if(r.numero && String(r.numero)===nAlvo) n+=0.5; else if(r.tipo==="street") n-=0.35; }
+  if(r.empresa) n+=0.1;
+  return n; }
 async function buscaMapbox(q, limit, auto, regional){
   q=expandeAbrev(q);
+  const nAlvo=numPedido(q);
   const px=proxBusca();
   if(REST_MAPS){
     if(!mbToken()) throw {code:"tool_error",message:"Chave do Mapbox não configurada nesta versão. Digite os km manualmente."};
@@ -4198,7 +4248,8 @@ async function buscaMapbox(q, limit, auto, regional){
       const cx=p.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
       let nome=p.full_address||[p.name,p.place_formatted].filter(Boolean).join(", ");
       if(bairro && !new RegExp(bairro.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i").test(nome)){ const pp=nome.split(","); nome=pp[0]+", "+bairro+(pp.length>1?","+pp.slice(1).join(","):""); }
-      return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro}; };
+      return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro,
+              tipo:p.feature_type||"", numero:String((cx.address&&cx.address.address_number)||"")}; };
     const ends=(j.features||[]).filter(f=>f.geometry&&f.geometry.coordinates).map(mapa);
     /* só confia no resultado se ele casa com as palavras digitadas; senão (ex.: "R hugo fornaciari 100" virou "Rua Hugo"), consulta também o Search Box */
     const ruim = !ends.length || Math.max(...ends.map(e=>casaBusca(q,e.nome)))<0.6;
@@ -4214,12 +4265,13 @@ async function buscaMapbox(q, limit, auto, regional){
         pois=(jp.features||[]).filter(f=>f.geometry&&f.geometry.coordinates).map(f=>{ const p=f.properties||{}, c=f.geometry.coordinates, cx=p.context||{};
           const bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
           const end=p.full_address||[p.address,bairro,p.place_formatted].filter(Boolean).join(", "), emp=p.feature_type==="poi";
-          return {lon:+c[0], lat:+c[1], nome:(emp&&p.name?p.name+" — ":"")+end, titulo:p.name||"", sub:(bairro?bairro+(cidade?" · "+cidade:""):(p.place_formatted||end)), bairro, empresa:emp}; });
+          return {lon:+c[0], lat:+c[1], nome:(emp&&p.name?p.name+" — ":"")+end, titulo:p.name||"", sub:(bairro?bairro+(cidade?" · "+cidade:""):(p.place_formatted||end)), bairro, empresa:emp,
+                  tipo:p.feature_type||"", numero:String((cx.address&&cx.address.address_number)||p.address_number||"")}; });
       }catch(e){}
     }
     const todos=pois.concat(ends).map(r=>({r,c:casaBusca(q,r.nome)}));
     const bom=todos.some(x=>x.c>=0.6);
-    return todos.filter(x=>!bom||x.c>=0.4).sort((a,b)=>b.c-a.c).map(x=>x.r).slice(0,limit);
+    return todos.filter(x=>!bom||x.c>=0.4).sort((a,b)=>endNota(b,nAlvo)-endNota(a,nAlvo)).map(x=>x.r).slice(0,limit);
   }
   const mcp=await getMcp(); if(!mcp) throw {code:"no_mcp"};
   const input={q:q.slice(0,200),country:["BR"],language:"pt",auto_complete:!!auto,types:["address","street","poi","place","neighborhood","postcode","locality"],
@@ -4240,8 +4292,8 @@ async function buscarEnd(q, limit, auto){
   const out=[], vistos=new Set();
   const add=p=>{ const k=(p.nome||"").toLowerCase()+"|"+p.lat.toFixed(4); if(!vistos.has(k)){ vistos.add(k); out.push(p); } };
   R.filter(naRegiao).forEach(add); G.filter(naRegiao).forEach(add); G.filter(noEstado).forEach(add);
-  const pt=out.map(r=>({r,c:casaBusca(q,r.nome)})), bom=pt.some(x=>x.c>=0.6);
-  return pt.filter(x=>!bom||x.c>=0.4).sort((x,y)=>y.c-x.c).map(x=>x.r).slice(0,limit);
+  const nAlvo=numPedido(q), pt=out.map(r=>({r,c:casaBusca(q,r.nome)})), bom=pt.some(x=>x.c>=0.6);
+  return pt.filter(x=>!bom||x.c>=0.4).sort((x,y)=>endNota(y,nAlvo)-endNota(x,nAlvo)).map(x=>x.r).slice(0,limit);
 }
 async function geocode(q){
   q=(q||"").trim(); if(!q) throw {code:"not_found",message:"Endereço vazio."};
@@ -4249,6 +4301,17 @@ async function geocode(q){
   const r=await buscarEnd(q, 3, false);
   if(!r.length) throw {code:"not_found",message:`Endereço não encontrado no estado de SP: “${q}”. Inclua número, bairro e cidade.`};
   GEO_CACHE.set(q,r[0]); return r[0];
+}
+/* O ponto que veio da lista é o da rua inteira. Com o número a gente procura o ponto exato;
+   se ele cair longe do que a pessoa escolheu, é outra rua de mesmo nome — aí vale o escolhido. */
+async function geocodeFino(L){
+  const anc=GEO_CACHE.get(L.q)||null;
+  if(L.poi&&anc) return anc;
+  if(!L.geo) throw {code:"not_found",message:"Endereço vazio."};
+  let p=null; try{ p=await geocode(L.geo); }catch(e){ if(!anc) throw e; }
+  if(!p) return anc;
+  if(anc && kmEntre(p,anc)>3) return anc;
+  return p;
 }
 const kmEntre=(a,b)=>{ const r=x=>x*Math.PI/180, dl=r(b.lat-a.lat), dn=r(b.lon-a.lon); const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2; return 12742*Math.asin(Math.sqrt(h)); };
 async function route(a,b){
@@ -4370,12 +4433,14 @@ function acRender(){
 }
 function acEscolher(i){
   const it=ACP.itens[i], el=ACP.el; if(!it||!el) return;
-  el.value=it.nome; GEO_CACHE.set(it.nome,{lat:it.lat,lon:it.lon,nome:it.nome});
+  el.value=it.nome; GEO_CACHE.set(it.nome,{lat:it.lat,lon:it.lon,nome:it.nome,tipo:it.tipo,numero:it.numero});
+  el.dataset.acPoi=it.empresa?"1":"";       /* empresa: o ponto é o dela, não procura de novo pelo número */
   acFechar(); el.dataset.acOk="1"; el.dispatchEvent(new Event("input",{bubbles:true}));
 }
 document.addEventListener("input",e=>{
   const el=e.target; if(!el.classList||!el.classList.contains("ac")) return;
   if(el.dataset.acOk==="1"){ delete el.dataset.acOk; return; }   // input disparado pela própria seleção
+  el.dataset.acPoi="";                                           // digitou de novo: não é mais a empresa escolhida
   ACP.el=el; clearTimeout(ACP.t);
   const q=el.value.trim();
   if(el.classList.contains("pt-in")){ if(spLinkCurto(q)){ acFechar(); toast("Esse link curto não mostra o ponto. No Maps, toque em Compartilhar e copie as coordenadas, ou peça o pino de localização no WhatsApp."); return; } const pc=spCoordsDe(q); if(pc){ acFechar(); spUsarPonto(el,pc.lat,pc.lon); return; } }
