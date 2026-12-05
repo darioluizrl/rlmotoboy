@@ -1,4 +1,5 @@
 -- 67 — Liberar alguém como motoboy/motorista ou empresa direto pela tela de usuários
+-- ATENÇÃO: substituída pela 74 — hoje o admin só autoriza e a própria pessoa faz o cadastro.
 --
 -- Antes só dava para liberar quem já tinha criado o acesso como ADMINISTRADOR,
 -- FUNCIONÁRIO ou ORÇAMENTOS (cfg_definir_papel, tabela membros). Para virar

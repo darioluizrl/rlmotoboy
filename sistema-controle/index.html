@@ -1022,7 +1022,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
       </div>
       <div class="cards" id="cfgKpis"></div>
       <div class="panel"><div class="tbl-wrap" id="cfgTab"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
-      <p class="muted small">Empresas, pessoas, motoboys e motoristas normalmente entram por <b>convite</b> (aba Motoboys e motoristas → Convites e cadastros). Quem já criou o acesso e ficou em <b>Só criou o acesso</b> você também libera aqui, em <b>Liberar como…</b> — inclusive como empresa (solta serviço) ou motoboy/motorista: aí você preenche o cadastro dela e ele vai para a aprovação normal. <b>Remover</b> tira o acesso e guarda o histórico; dá para restaurar depois.</p>
+      <p class="muted small">Empresas, pessoas, motoboys e motoristas normalmente entram por <b>convite</b> (aba Motoboys e motoristas → Convites e cadastros). Quem já criou o acesso e ficou em <b>Só criou o acesso</b> você também libera aqui, em <b>Liberar como…</b> — inclusive como empresa (solta serviço) ou motoboy/motorista. Você só autoriza: <b>a própria pessoa preenche o cadastro dela</b> no próximo acesso (nome, CPF ou CNPJ, WhatsApp, PIX, veículo e placa) e aí ele vai para a aprovação normal, com os documentos. Liberado como motoboy/motorista já vem marcado para <b>soltar e pegar</b> serviço. <b>Remover</b> tira o acesso e guarda o histórico; dá para restaurar depois.</p>
     </div>
     <div id="cfgReg"><div class="cfg-grid" id="cfgRegBox"><p class="muted small">Carregando…</p></div></div>
   </section>
@@ -1270,6 +1270,7 @@ async function initSupabase(){
   if(!session){ if(window.RL_CENTRAL && lsGet("rl_convite")) telaConvite(); else telaLogin("entrar"); return null; }
   return await sbIniciarSessao(session);
 }
+let MEU_CV=null;   /* convite pessoal de quem o admin liberou */
 async function sbIniciarSessao(session){
   $("#login").classList.remove("show");
   $("#userBar").innerHTML=`<span title="Conectado">👤 ${esc(session.user.email)}</span><button class="btn sm sec" style="padding:4px 9px" onclick="senhaTrocar(false)" title="Alterar minha senha">🔑 Senha</button><button class="btn sm sec" style="padding:4px 9px" onclick="sbSair()">Sair</button>`;
@@ -1281,6 +1282,11 @@ async function sbIniciarSessao(session){
   if(window.RL_CENTRAL && me && !me.ativo && ["admin","funcionario","orcamento"].includes(me.papel)){ telaLogin("bloqueado", session.user.email); return null; }
   if(window.RL_CENTRAL && me && (me.papel==="prestador"||me.papel==="contratante")) return await portal(session);
   if(window.RL_CENTRAL && !me && lsGet("rl_convite")) return await portal(session);
+  /* liberado pelo admin: acha o convite pessoal sozinho, sem precisar digitar código */
+  if(window.RL_CENTRAL && !me){
+    try{ const r=await sbc.rpc("meu_convite");
+      if(r.data&&r.data.codigo){ MEU_CV=r.data; lsSet("rl_convite",r.data.codigo); return await portal(session); } }catch(e){}
+  }
   if(!me){ try{ const r=await sbc.rpc("primeiro_admin"); if(r.data==="admin") me={papel:"admin",ativo:true}; }catch(e){} }
   if(!me || !me.ativo){
     telaLogin("aguardando", session.user.email); return null;
@@ -1666,14 +1672,18 @@ async function portalReenviar(){
 async function portalForm(p){
   const box=$("#loginBox"); const novo=!p; let tipo=p?p.tipo:null; const cod=lsGet("rl_convite");
   if(novo && cod){ try{ const r=await sbc.rpc("verificar_convite",{p_codigo:cod}); tipo=r.data; }catch(e){} }
+  /* liberado pelo admin: o código veio sozinho, então nem mostra o campo */
+  const lib = novo && MEU_CV && MEU_CV.codigo===cod ? MEU_CV : null;
+  const marcaEnvia = lib ? (lib.ambos || lib.tipo==="contratante") : (tipo==="contratante");
+  const marcaRecebe = lib ? (lib.ambos || lib.tipo==="prestador") : (tipo==="prestador");
   const v=(k,d="")=>esc(p&&p[k]!=null?p[k]:d);
   box.innerHTML=portalTopo()+`<form id="ptF"><div class="modal-b">
     <div class="full"><b>${novo?"Complete seu cadastro":"Editar meus dados"}</b></div>
-    ${novo?`<div class="full"><label>Código do convite *</label><input id="ptCod" required value="${esc(cod)}" style="text-transform:uppercase" onchange="lsSet('rl_convite',this.value.trim().toUpperCase());portalForm(null)"></div>`:""}
+        ${novo?(lib?`<input type="hidden" id="ptCod" value="${esc(cod)}"><p class="full small" style="margin:0;color:var(--in)"><b>✅ Você foi liberado pela administração do Soltou, Pegou.</b> Complete seus dados abaixo.</p>`:`<div class="full"><label>Código do convite *</label><input id="ptCod" required value="${esc(cod)}" style="text-transform:uppercase" onchange="lsSet('rl_convite',this.value.trim().toUpperCase());portalForm(null)"></div>`):""}
     ${!tipo?`<p class="full small" style="margin:0;color:var(--bad)">${novo&&cod?"Este convite não é válido (vencido ou já usado). Peça um novo link para o Soltou, Pegou.":"Digite o código do convite que você recebeu."}</p>`:`
     <div class="full"><label>Como você vai usar o Soltou, Pegou? * <span class="muted small">(pode marcar os dois)</span></label>
-      <div class="pt-uso"><label class="pt-op"><input type="checkbox" id="ptEnv" ${(p?ptEnvia(p):tipo==="contratante")?"checked":""} onchange="ptUsoMudou()"><span><b>📦 Envio serviços</b><small>Solto entregas e fretes para motoboys e motoristas</small></span></label>
-      <label class="pt-op"><input type="checkbox" id="ptRec" ${(p?ptRecebe(p):tipo==="prestador")?"checked":""} onchange="ptUsoMudou()"><span><b>🏍 Recebo serviços</b><small>Sou motoboy ou motorista e pego trabalhos</small></span></label></div></div>
+      <div class="pt-uso"><label class="pt-op"><input type="checkbox" id="ptEnv" ${(p?ptEnvia(p):marcaEnvia)?"checked":""} onchange="ptUsoMudou()"><span><b>📦 Envio serviços</b><small>Solto entregas e fretes para motoboys e motoristas</small></span></label>
+      <label class="pt-op"><input type="checkbox" id="ptRec" ${(p?ptRecebe(p):marcaRecebe)?"checked":""} onchange="ptUsoMudou()"><span><b>🏍 Recebo serviços</b><small>Sou motoboy ou motorista e pego trabalhos</small></span></label></div></div>
     <div><label>Pessoa</label><select id="ptPes" onchange="$('#ptDocL').textContent=this.value==='pj'?'CNPJ *':'CPF *';$('#ptNomeL').textContent=this.value==='pj'?'Razão social *':'Nome completo *'"><option value="pf" ${v("pessoa","pf")==="pf"?"selected":""}>Pessoa física (CPF)</option><option value="pj" ${v("pessoa")==="pj"?"selected":""}>Empresa / MEI (CNPJ)</option></select></div>
     <div><label id="ptDocL">${v("pessoa")==="pj"?"CNPJ *":"CPF *"}</label><input id="ptDoc" required inputmode="numeric" value="${esc(p?fmtDoc(p.documento):"")}"></div>
     <div class="full"><label id="ptNomeL">${v("pessoa")==="pj"?"Razão social *":"Nome completo *"}</label><input id="ptNome" required value="${v("nome")}"></div>
@@ -3817,50 +3827,30 @@ async function cfgPapel(email, papel, sel){
   if(r.error){ toast(r.error.message); if(sel) cfgDesenhar(); return; }
   toast("Perfil: "+CFG_PAPEL[papel]); cfgCarregar();
 }
-/* liberar quem só criou o acesso como empresa (solta serviço) ou motoboy/motorista.
-   Pede os mesmos campos do cadastro que a pessoa faria, e o cadastro entra como
-   "Aguardando aprovação" em Cadastros, com os documentos, igual a qualquer outro. */
-function cfgLibDoc(){ const pj=val("clPes")==="pj";
-  $("#clDocL").textContent=pj?"CNPJ *":"CPF *"; $("#clNoL").textContent=pj?"Razão social *":"Nome completo *";
-  $("#clDoc").placeholder=pj?"00.000.000/0000-00":"000.000.000-00"; }
+/* Liberar quem só criou o acesso: o admin autoriza e a PRÓPRIA pessoa faz o cadastro dela
+   (nome, CPF, WhatsApp, PIX, veículo). O sistema cria um convite pessoal, que ela encontra
+   sozinha no próximo acesso — não precisa digitar código nenhum. */
 async function cfgLiberarPerfil(email, tipo){
-  const rec=tipo==="prestador"; await veicLib(); bancosFill();
-  openModal(`<div class="modal-h">${rec?"🏍 Liberar como motoboy / motorista":"📦 Liberar como empresa / pessoa (solta serviço)"}</div>
-    <div class="modal-b" style="grid-template-columns:1fr 1fr">
-      <p class="muted small" style="margin:0;grid-column:1/-1">Para <b>${esc(email)}</b>, que já criou o acesso. Preencha o que a pessoa preencheria no cadastro dela. Depois o cadastro aparece em <b>Cadastros → Aguardando aprovação</b> e você aprova como sempre, conferindo os documentos.</p>
-      <div><label>Pessoa</label><select id="clPes" onchange="cfgLibDoc()"><option value="pf">Pessoa física (CPF)</option><option value="pj">Empresa / MEI (CNPJ)</option></select></div>
-      <div><label id="clDocL">CPF *</label><input id="clDoc" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></div>
-      <div style="grid-column:1/-1"><label id="clNoL">Nome completo *</label><input id="clNo" placeholder="Nome e sobrenome" autocomplete="off"></div>
-      <div><label>WhatsApp com DDD *</label><input id="clTe" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off"></div>
-      <div><label>Cidade</label><input id="clCi" placeholder="Ex.: São Bernardo do Campo" autocomplete="off"></div>
-      ${rec?`<div><label>Veículo *</label><select id="clVei"><option value="">Selecione…</option>${Object.entries(CAD_VEIC).map(([k,l])=>`<option value="${k}" ${veicOk(k)?"":"disabled"}>${l}${veicOk(k)?"":" (em breve)"}</option>`).join("")}</select></div>
-      <div><label>Placa *</label><input id="clPla" style="text-transform:uppercase" placeholder="ABC-1D23" autocomplete="off"></div>
-      <div><label>Modelo</label><input id="clMod" placeholder="Ex.: CG 160, Fiorino" autocomplete="off"></div>
-      <div><label>Validade da CNH</label><input type="date" id="clCnh"></div>`:""}
-      <div style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px"><b>💳 Dados PIX *</b> <span class="muted small">— obrigatório, igual no cadastro que a pessoa faz.</span></div>
-      <div><label>Tipo da chave *</label><select id="clPixT"><option value="">Selecione…</option>${PIX_TIPOS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
-      <div><label>Chave PIX *</label><input id="clPixK" autocomplete="off"></div>
-      <div><label>Nome do titular da conta *</label><input id="clPixN" placeholder="Como aparece no banco" autocomplete="off"></div>
-      <div><label>Banco *</label><input id="clPixB" list="bancosBR" placeholder="Ex.: Nubank, Itaú, Caixa" autocomplete="off"></div>
+  const rec=tipo==="prestador";
+  const quem=rec?"motoboy / motorista":"empresa / pessoa que solta serviço";
+  if(!confirm(`Liberar ${email} como ${quem}?\n\nA própria pessoa preenche o cadastro dela no próximo acesso: nome, CPF ou CNPJ, WhatsApp, PIX${rec?", veículo e placa":""}.\n\nDepois o cadastro entra em Cadastros → Aguardando aprovação, com os documentos, como qualquer outro.`)) return;
+  const r=await sbc.rpc("cfg_liberar_perfil",{p_email:email,p_tipo:tipo});
+  if(r.error){ toast(r.error.message); return; }
+  const cod=String(r.data||"");
+  const msg=`Você foi liberado no Soltou, Pegou como ${quem}. É só entrar no app com o seu e-mail (${email}) que o cadastro abre sozinho. Se pedir código, use: ${cod}`;
+  openModal(`<div class="modal-h">✅ Liberado como ${esc(quem)}</div>
+    <div class="modal-b" style="grid-template-columns:1fr;gap:10px">
+      <p style="margin:0"><b>${esc(email)}</b> está liberado.</p>
+      <p class="muted small" style="margin:0">Na próxima vez que entrar no app, a tela de cadastro abre sozinha${rec?", já marcada para soltar e pegar serviço":""}. Ela preenche os próprios dados e envia os documentos, e o cadastro vai para a sua aprovação.</p>
+      <div class="pt-card" style="text-align:center"><div class="muted small">Código, caso ela precise digitar</div><div style="font-size:26px;font-weight:800;letter-spacing:2px">${esc(cod)}</div></div>
     </div>
-    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="clOk">Criar cadastro</button></div>`);
-  $("#clOk").onclick=async()=>{
-    const pes=val("clPes"), doc=soNum(val("clDoc")), tel=soNum(val("clTe"));
-    if(val("clNo").length<3){ toast("Informe o nome completo"); $("#clNo").focus(); return; }
-    if(pes==="pf" && !cpfOk(doc)){ toast("CPF inválido. Confira os números."); $("#clDoc").focus(); return; }
-    if(pes==="pj" && !cnpjOk(doc)){ toast("CNPJ inválido. Confira os números."); $("#clDoc").focus(); return; }
-    if(tel.length<10||tel.length>11){ toast("WhatsApp com DDD inválido."); $("#clTe").focus(); return; }
-    const px=ptPixLer("cl"); if(px.erro){ toast(px.erro); return; }
-    const d={envia:!rec, recebe:rec, pessoa:pes, nome:val("clNo"), documento:doc, telefone:tel, cidade:val("clCi"), ...px.d};
-    if(rec){ if(!val("clVei")){ toast("Escolha o veículo."); $("#clVei").focus(); return; }
-      Object.assign(d,{veiculo:val("clVei"), placa:val("clPla").replace(/[^A-Za-z0-9]/g,""), modelo:val("clMod"), cnh_validade:val("clCnh")||null});
-      if(d.placa.length!==7){ toast("Placa inválida (7 letras e números)."); $("#clPla").focus(); return; } }
-    const b=$("#clOk"); b.disabled=true; b.textContent="Criando…";
-    const r=await sbc.rpc("cfg_liberar_perfil",{p_email:email,p_tipo:tipo,p_dados:d});
-    if(r.error){ b.disabled=false; b.textContent="Criar cadastro"; toast(r.error.message); return; }
-    closeModal(); toast(`Cadastro criado — aguardando aprovação em Cadastros`); cfgCarregar();
-  };
+    <div class="modal-f" style="flex-wrap:wrap;gap:8px">
+      <button class="btn sec" onclick="copiarTxt('${esc(cod)}','Código copiado')">📋 Copiar código</button>
+      <a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">💬 Enviar no WhatsApp</a>
+      <div class="spacer"></div><button class="btn" onclick="closeModal()">Pronto</button></div>`);
+  cfgCarregar();
 }
+
 function cfgConfirmar(titulo, texto, botao, fn){
   openModal(`<div class="modal-h">${titulo}</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${texto}</p></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="cfgOk" style="background:var(--bad);border-color:var(--bad)">${botao}</button></div>`);
