@@ -326,7 +326,7 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-stp-b{width:56px;height:56px;border-radius:50%;border:1.5px solid #e5c9b3;background:#fff;color:#1f1f1f;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;flex:none;padding:0}
 .pt-stp-b.mais{background:var(--brand);border-color:var(--brand);color:#fff}.pt-stp-b:disabled{cursor:not-allowed}
 .pt-stp-v{text-align:center;min-width:0}.pt-stp-v>div{display:flex;align-items:baseline;justify-content:center;gap:6px}.pt-stp-v span{font-weight:800;font-size:18px}.pt-stp-v b{font-size:48px;line-height:1;font-weight:800;letter-spacing:-.5px}
-.pt-stp-i{font-size:48px;line-height:1;font-weight:800;letter-spacing:-.5px;width:4.2ch;max-width:100%;border:none;background:transparent;padding:0;text-align:center;color:inherit;font-family:inherit;border-bottom:2px dashed #e5c9b3;border-radius:0}
+.pt-stp-i{font-size:48px;line-height:1;font-weight:800;letter-spacing:-.5px;width:3.2ch;min-width:2ch;max-width:7.5ch;border:none;background:transparent;padding:0;text-align:center;color:inherit;font-family:inherit;border-bottom:2px dashed #e5c9b3;border-radius:0}
 .pt-stp-i:focus{outline:none;border-bottom-color:var(--brand)}.pt-stp-v small{display:block;margin-top:6px;font-size:13px;color:#6b7280}
 .pt-stp-n{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:#6b7280;margin:10px 0 4px}.pt-stp-n svg{flex:none;margin-top:2px}.pt-stp-n b{color:#1f1f1f}
 .sp-ex{color:#b93c00}.sp-ex b{color:#b93c00}
@@ -599,6 +599,9 @@ body.so-env-dark .pt-fixo>div:first-child{border-bottom:0!important}
 body.so-env-dark .pt-fixo>div:first-child b{color:#fff!important}
 body.so-env-dark .pt-fixo .muted{display:none!important}
 body.so-env-dark .pt-fixo .btn.sec{background:#1d2b3a!important;color:#fff!important;border-color:#2b3d50!important}
+/* o aviso do valor fica sobre o fundo escuro: o negrito era #1f1f1f, sumia */
+body.so-env-dark .pt-stp-n{color:#8fa3b5!important}
+body.so-env-dark .pt-stp-n b{color:#fff!important}
 body.so-env-dark .pt-abas{background:#0d1b2a!important;box-shadow:0 -8px 24px rgba(0,0,0,.45)!important}
 body.so-env-dark .pt-aba{color:#8fa3b5!important;background:transparent!important}body.so-env-dark .pt-aba.on{color:#e85d04!important}
 .pt-env2{display:block!important;padding:0 14px 170px!important}
@@ -2435,14 +2438,15 @@ const ptValorLe = el => { const t=String((el&&el.value)||"").replace(/[^\d,.]/g,
 function ptValorDigita(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return;
   const v=ptValorLe(el); if(!isFinite(v)) return;
   PTA.extra=Math.max(0,Math.min(PT_EXTRA_MAX,Math.round((v-R.base)*100)/100));
-  ptExtraAtual(true); }
+  ptValorLarg(el); ptExtraAtual(true); }
 function ptValorPronto(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return;
   const v=ptValorLe(el);
   if(!isFinite(v)||v<R.base){ PTA.extra=0; if(el.value.trim()!=="") toast("A tabela oficial é o mínimo: "+brl(R.base)); }
   else if(v>R.base+PT_EXTRA_MAX){ PTA.extra=PT_EXTRA_MAX; toast("O extra pode ser de no máximo "+brl(PT_EXTRA_MAX)); }
   ptExtraAtual(); }
+function ptValorLarg(el){ if(el) el.style.width=Math.min(7.5,Math.max(2,String(el.value||"").length+0.4))+"ch"; }
 function ptExtraAtual(digitando){ const R=PTA.rota; if(!R) return; const e=PTA.extra||0; R.valor=R.base+e;
-  const v=$("#peValor"); if(v&&!digitando) v.value=String(R.valor).replace(".",",");
+  const v=$("#peValor"); if(v){ if(!digitando) v.value=String(R.valor).replace(".",","); ptValorLarg(v); }
   const sub=$("#peValSub"); if(sub) sub.textContent="Tabela "+brl(R.base)+(e?" · extra "+brl(e):"");
   const l=$("#peExtraL"); if(l){ l.style.display=e?"":"none"; l.querySelector("b").textContent="+ "+brl(e); }
   const m=$("#peMenos"); if(m){ m.disabled=!e; m.style.opacity=e?1:.4; }
