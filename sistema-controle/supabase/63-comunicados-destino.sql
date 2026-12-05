@@ -1,0 +1,1 @@
+-- 63: comunicados com destino (todos / quem envia / quem recebe / uma pessoa). Aplicada no banco via migration 'comunicados_destino' (colunas destino e destino_user, funções _alvo, _alvo_total, comunicado_criar(4 args), comunicados_adm, comunicados_abertos, comunicado_usuarios). Mensagem para uma pessoa vai direto; para grupos precisa da aprovação de outro administrador.

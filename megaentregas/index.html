@@ -913,13 +913,20 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
   </section>
 
   <section class="view" id="v-comunicados">
-    <div style="margin-bottom:12px"><h2>📢 Comunicados para todos</h2><p class="sub" style="margin:0">Escreva um aviso geral. Por segurança, <b>outro administrador precisa aprovar</b> antes de enviar. Depois de aprovado, todos recebem um alerta na tela e só fecham tocando em <b>“Li e entendi”</b>.</p></div>
-    <div class="panel" style="padding:14px;margin-bottom:12px"><div class="row" style="gap:8px;flex-wrap:wrap">
-      <input id="cmTit" maxlength="80" placeholder="Título do aviso (ex.: Manutenção hoje às 22h)" style="flex:1;min-width:220px">
+    <div class="cm-chat">
+      <div class="cm-top"><b>📢 Comunicados</b><span class="muted small">Mensagens para o app dos usuários · quem recebe só fecha tocando em “Li e entendi”</span></div>
+      <div class="cm-msgs" id="cmLista"><p class="muted small" style="text-align:center">Carregando…</p></div>
+      <div class="cm-dest" id="cmDest">
+        <span class="muted small">Enviar para:</span>
+        <button type="button" data-d="todos" class="on" onclick="cmDestino('todos')">👥 Todos</button>
+        <button type="button" data-d="envia" onclick="cmDestino('envia')">📦 Quem envia</button>
+        <button type="button" data-d="recebe" onclick="cmDestino('recebe')">🏍 Quem recebe</button>
+        <button type="button" data-d="usuario" onclick="cmDestino('usuario')">👤 Uma pessoa</button>
+      </div>
+      <div id="cmPessoaBox" style="display:none;padding:0 10px 6px"><input id="cmBusca" placeholder="Buscar pessoa por nome ou e-mail…" autocomplete="off" oninput="cmBuscarPessoa()" style="width:100%"><div id="cmAch"></div></div>
+      <div class="cm-info small muted" id="cmInfo">Vai para <b>todos</b>. Outro administrador precisa aprovar antes de enviar.</div>
+      <form class="cm-form" onsubmit="cmCriar();return false"><textarea id="cmTxt" maxlength="1000" rows="1" placeholder="Escreva a mensagem…"></textarea><button class="btn" id="cmEnv" type="submit" aria-label="Enviar">➤</button></form>
     </div>
-    <textarea id="cmTxt" maxlength="1000" rows="4" placeholder="Mensagem para todos…" style="width:100%;margin-top:8px"></textarea>
-    <div class="row" style="margin-top:8px;gap:8px"><span class="muted small" id="cmQtd">0/1000</span><div class="spacer"></div><button class="btn" id="cmEnv" onclick="cmCriar()">Enviar para aprovação</button></div></div>
-    <div id="cmLista"><p class="muted small">Carregando…</p></div>
   </section>
 
   <section class="view" id="v-central">
@@ -1814,28 +1821,47 @@ async function cmBuscar(){
 setInterval(()=>{ if(document.visibilityState==="visible") cmBuscar(); },20000);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") cmBuscar(); });
 window.addEventListener("load",()=>setTimeout(cmBuscar,2500));
-/* painel do administrador */
+/* painel do administrador — estilo conversa */
+const CMA={dest:"todos",user:null,tm:null};
+function cmCSS2(){ if(document.getElementById("cmCss2")) return; const st=document.createElement("style"); st.id="cmCss2";
+  st.textContent=".cm-chat{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:420px;max-width:760px;margin:0 auto;background:#efeae2;border:1px solid #ddd;border-radius:16px;overflow:hidden}.cm-top{background:#075e54;color:#fff;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.cm-top .muted{color:#cfe9e5}.cm-msgs{flex:1;overflow:auto;padding:12px 10px;display:flex;flex-direction:column;gap:8px}.cm-b{max-width:84%;padding:8px 10px;border-radius:12px;font-size:14.5px;line-height:1.35;box-shadow:0 1px 1px rgba(0,0,0,.12);word-break:break-word}.cm-b.eu{align-self:flex-end;background:#d9fdd3;border-top-right-radius:3px}.cm-b.ou{align-self:flex-start;background:#fff;border-top-left-radius:3px}.cm-b .cm-pa{font-size:11.5px;font-weight:800;color:#075e54;margin-bottom:2px}.cm-b .cm-tx{white-space:pre-wrap}.cm-b .cm-me{font-size:11px;color:#667781;margin-top:4px;text-align:right}.cm-b .row{gap:6px;margin-top:6px}.cm-dest{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#f0f2f5;border-top:1px solid #ddd}.cm-dest button{border:1.5px solid #cdd5da;background:#fff;border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:700;cursor:pointer}.cm-dest button.on{background:#075e54;color:#fff;border-color:#075e54}.cm-info{padding:4px 12px;background:#f0f2f5}.cm-form{display:flex;gap:8px;padding:8px 10px;background:#f0f2f5;align-items:flex-end}.cm-form textarea{flex:1;border-radius:20px;padding:10px 14px;resize:none;max-height:120px;border:1px solid #d0d7dc}.cm-form .btn{border-radius:50%;width:44px;height:44px;padding:0;font-size:18px;background:#075e54;border-color:#075e54;color:#fff}.cm-ach button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;padding:9px 10px;font-size:13.5px;cursor:pointer}.cm-sel{background:#d9fdd3;border-radius:10px;padding:7px 10px;font-size:13.5px;margin-top:6px}";
+  document.head.appendChild(st); }
+function cmDestino(d){ CMA.dest=d; if(d!=="usuario") CMA.user=null; cmCSS2();
+  document.querySelectorAll("#cmDest button").forEach(b=>b.classList.toggle("on",b.dataset.d===d));
+  $("#cmPessoaBox").style.display=d==="usuario"?"":"none"; if(d==="usuario"){ $("#cmBusca").focus(); cmBuscarPessoa(); }
+  cmInfo(); }
+function cmInfo(){ const n={todos:"todos os usuários",envia:"quem <b>envia</b> serviços (empresas e autônomos)",recebe:"quem <b>recebe</b> serviços (motoboys e motoristas)",usuario:CMA.user?"<b>"+esc(CMA.user.nome)+"</b>":"uma pessoa (escolha acima)"}[CMA.dest];
+  $("#cmInfo").innerHTML="Vai para "+n+". "+(CMA.dest==="usuario"?"Mensagem para uma pessoa é enviada na hora.":"Outro administrador precisa aprovar antes de enviar."); }
+function cmBuscarPessoa(){ clearTimeout(CMA.tm); CMA.tm=setTimeout(async()=>{ const q=$("#cmBusca").value; const r=await sbc.rpc("comunicado_usuarios",{p_q:q}); const L=r.data||[];
+  $("#cmAch").innerHTML=(CMA.user?`<div class="cm-sel">✔ ${esc(CMA.user.nome)} <button type="button" style="display:inline;width:auto;border:0;background:none;color:#b42318" onclick="CMA.user=null;cmBuscarPessoa();cmInfo()">trocar</button></div>`:"")+(CMA.user?"":`<div class="cm-ach">${L.map(u=>`<button type="button" data-id="${u.id}" data-n="${esc(u.nome)}">${esc(u.nome)} <span class="muted small">· ${esc(u.papel)} · ${esc(u.email||"")}</span></button>`).join("")||'<p class="muted small" style="padding:6px">Ninguém encontrado.</p>'}</div>`);
+  document.querySelectorAll("#cmAch .cm-ach button").forEach(b=>b.onclick=()=>{ CMA.user={id:b.dataset.id,nome:b.dataset.n}; $("#cmBusca").value=""; cmBuscarPessoa(); cmInfo(); }); },200); }
 async function cmAdmLista(){
-  const box=$("#cmLista"); if(!box) return; const t=$("#cmTxt"); if(t&&!t._ok){ t._ok=1; t.oninput=()=>{ $("#cmQtd").textContent=t.value.length+"/1000"; }; }
-  const r=await sbc.rpc("comunicados_adm"); if(r.error){ box.innerHTML=`<p class="muted small">Não foi possível carregar.</p>`; return; }
+  cmCSS2(); const box=$("#cmLista"); if(!box) return; const t=$("#cmTxt"); if(t&&!t._ok){ t._ok=1; t.oninput=()=>{ t.style.height="auto"; t.style.height=Math.min(120,t.scrollHeight)+"px"; }; t.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&window.innerWidth>700){ e.preventDefault(); cmCriar(); } }; }
+  const r=await sbc.rpc("comunicados_adm"); if(r.error){ box.innerHTML=`<p class="muted small" style="text-align:center">Não foi possível carregar.</p>`; return; }
   const L=r.data||[]; const pend=L.filter(x=>x.status==="pendente"&&!x.meu).length; const bd=$("#cmBadge"); if(bd){ bd.textContent=pend; bd.style.display=pend?"":"none"; }
-  if(!L.length){ box.innerHTML=`<p class="muted small">Nenhum comunicado ainda.</p>`; return; }
-  box.innerHTML=L.map(x=>{ const tag=x.status==="pendente"?`<span class="cm-tag cm-p">⏳ Aguardando aprovação</span>`:x.status==="aprovado"?`<span class="cm-tag cm-a">✅ Enviado</span>`:`<span class="cm-tag cm-r">❌ Recusado</span>`;
-    const dt=new Date(x.criado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
-    let acao=""; if(x.status==="pendente"){ acao=x.meu?`<div class="muted small" style="margin-top:6px">Você escreveu este aviso. <b>Outro administrador</b> precisa aprovar. <button class="btn sm sec" onclick="cmCancelar(${x.id})">Cancelar</button></div>`
-      :`<div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" onclick="cmDecidir(${x.id},true)">✅ Aprovar e enviar para todos</button><button class="btn sm sec" onclick="cmDecidir(${x.id},false)">Recusar</button></div>`; }
-    const lei=x.status==="aprovado"?`<div class="small" style="margin-top:6px">👁 Leram: <b>${x.lidos}</b> de ${x.total} · aprovado por ${esc(x.decidido_por||"")}</div>`:"";
-    return `<div class="cm-it"><div class="row"><b style="flex:1">${esc(x.titulo)}</b>${tag}</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(x.texto)}</div><div class="muted small" style="margin-top:4px">por ${esc(x.por)} · ${dt}</div>${acao}${lei}</div>`; }).join("");
+  if(!L.length){ box.innerHTML=`<p class="muted small" style="text-align:center;margin-top:30px">Nenhuma mensagem ainda.<br>Escolha para quem enviar e escreva embaixo.</p>`; return; }
+  const bot=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  box.innerHTML=L.map(x=>{ const dt=new Date(x.criado_em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    let me="", acao="";
+    if(x.status==="pendente"){ me=`⏳ aguardando aprovação · ${dt}`;
+      acao=x.meu?`<div class="row"><span class="small muted">Outro administrador precisa aprovar.</span><button class="btn sm sec" onclick="cmCancelar(${x.id})">Cancelar</button></div>`
+        :`<div class="row"><button class="btn sm" onclick="cmDecidir(${x.id},true)">✅ Aprovar e enviar</button><button class="btn sm sec" onclick="cmDecidir(${x.id},false)">Recusar</button></div>`; }
+    else if(x.status==="recusado") me=`❌ recusado · ${dt}`;
+    else me=`${x.lidos>=x.total&&x.total>0?"✔✔":"✔"} ${x.lidos} de ${x.total} leram · ${dt}`;
+    return `<div class="cm-b ${x.meu?"eu":"ou"}"><div class="cm-pa">${x.meu?"Você":esc(x.por)} → ${esc(x.para)}</div><div class="cm-tx">${esc(x.texto)}</div>${acao}<div class="cm-me">${me}</div></div>`; }).join("");
+  if(bot||!box._ini){ box._ini=1; box.scrollTop=box.scrollHeight; }
 }
 async function cmCriar(){
-  const ti=($("#cmTit").value||"").trim(), tx=($("#cmTxt").value||"").trim(); if(!ti||!tx){ toast("Preencha o título e a mensagem"); return; }
-  const b=$("#cmEnv"); b.disabled=true; const r=await sbc.rpc("comunicado_criar",{p_titulo:ti,p_texto:tx}); b.disabled=false;
+  const tx=($("#cmTxt").value||"").trim(); if(!tx){ toast("Escreva a mensagem"); return; }
+  if(CMA.dest==="usuario"&&!CMA.user){ toast("Escolha a pessoa"); return; }
+  const b=$("#cmEnv"); b.disabled=true; const r=await sbc.rpc("comunicado_criar",{p_titulo:"",p_texto:tx,p_destino:CMA.dest,p_user:CMA.dest==="usuario"?CMA.user.id:null}); b.disabled=false;
   if(r.error){ toast(r.error.message||"Erro ao enviar"); return; }
-  $("#cmTit").value=""; $("#cmTxt").value=""; $("#cmQtd").textContent="0/1000"; toast("Enviado para aprovação de outro administrador"); cmAdmLista();
+  $("#cmTxt").value=""; $("#cmTxt").style.height="auto"; toast(CMA.dest==="usuario"?"Mensagem enviada":"Enviado para aprovação de outro administrador"); cmAdmLista();
 }
-async function cmDecidir(id,ok){ if(ok&&!confirm("Enviar este comunicado para TODOS os usuários agora?")) return;
-  const r=await sbc.rpc("comunicado_decidir",{p_id:id,p_aprovar:ok}); if(r.error){ toast(r.error.message||"Erro"); return; } toast(ok?"Comunicado enviado para todos":"Comunicado recusado"); cmAdmLista(); }
+async function cmDecidir(id,ok){ if(ok&&!confirm("Enviar esta mensagem agora?")) return;
+  const r=await sbc.rpc("comunicado_decidir",{p_id:id,p_aprovar:ok}); if(r.error){ toast(r.error.message||"Erro"); return; } toast(ok?"Mensagem enviada":"Mensagem recusada"); cmAdmLista(); }
 async function cmCancelar(id){ await sbc.rpc("comunicado_cancelar",{p_id:id}); cmAdmLista(); }
+setInterval(()=>{ if(document.querySelector("#v-comunicados.on")&&document.visibilityState==="visible") cmAdmLista(); },10000);
 setInterval(async()=>{ try{ if(typeof S!=="undefined"&&S.uid&&["dono","admin"].includes(S.papel)&&document.visibilityState==="visible"&&document.getElementById("cmBadge")){ const r=await sbc.rpc("comunicados_adm"); if(!r.error&&Array.isArray(r.data)){ const p=r.data.filter(x=>x.status==="pendente"&&!x.meu).length; const bd=$("#cmBadge"); bd.textContent=p; bd.style.display=p?"":"none"; } } }catch(e){} },30000);
 
 
@@ -5951,7 +5977,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="d961552289";
+<script>(function(){var V="b8e65869ad";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
