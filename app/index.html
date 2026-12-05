@@ -2050,7 +2050,7 @@ function ptEnviarTela(){
       <div id="peParadas"></div>
       <div class="pt-acoes"><button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button><button type="button" class="btn sec sm" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button><button type="button" class="btn sec sm" id="peFav" onclick="ptFavoritar()" title="Salvar este serviço nos favoritos">☆ Favoritar</button></div>
       <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
-      <div class="pt-tiles"><button type="button" onclick="ptFavoritos()"><i>⭐</i>Favoritos</button><button type="button" onclick="ptAtalho('mapa')"><i>📍</i>Mapa</button><button type="button" onclick="ptAtalho('colar')"><i>📋</i>Colar local</button><button type="button" onclick="ptRecibo()"><i>🧾</i>Recibo</button></div>
+      <div class="pt-tiles"><button type="button" onclick="ptFavoritos()"><i>⭐</i>Favoritos</button><button type="button" onclick="ptAtalho('mapa')"><i>📍</i>Mapa</button><button type="button" onclick="ptSalvarEnd()"><i>📌</i>Salvar endereço</button><button type="button" onclick="ptRecibo()"><i>🧾</i>Recibo</button></div>
       <div class="pt-seg pt-veic" id="peVei">${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')"><i>${ICV[k]||"🚚"}</i>${CV[k]||l}</button>`).join("")}</div>
       <div class="pt-duo">
         <div class="pt-seg" id="peQuando"><button type="button" data-q="agora" class="${PTA.quando==="agora"?"on":""}" onclick="ptQuando('agora')">Agora</button><button type="button" data-q="agendar" class="${PTA.quando==="agendar"?"on":""}" onclick="ptQuando('agendar')">Agendar</button></div>
@@ -2068,7 +2068,7 @@ function ptEnviarTela(){
   <div class="pt-veu" id="peVeu" onclick="ptDet(false)"></div>
   <div class="pt-bar" id="peBar"><div class="pt-bar-i" onclick="ptDet(true)"><small id="peBarK">Informe retirada e entrega</small><b id="peBarV">R$ —</b></div><button type="button" class="btn pt-go" id="peSoltar" onclick="ptSoltar()">Soltar serviço</button></div>
   <details class="pt-meusd" ontoggle="if(this.open)ptMeus()"><summary>📋 Meus serviços</summary><div class="pt-card" style="margin:8px 0 0"><div class="row"><b>Meus serviços</b><div class="spacer"></div><button class="btn sm sec" onclick="ptRecibo()">🧾 Novo recibo</button><button class="btn sm sec" onclick="ptMeus()">Atualizar</button></div><div id="peMeus" class="small muted" style="margin-top:8px">Carregando…</div></div></details>`;
-  ptAddParada(); ptMeus(); ptBar();
+  ptAddParada(); ptMeus(); ptBar(); try{ spSalvCarregar(); }catch(e){}
 }
 
 /* ---------- Favoritos: serviços (O.S.) salvos para repetir com um toque ---------- */
@@ -2113,6 +2113,39 @@ async function ptFavoritar(){ const d=ptSnap(); if(!ptSnapOk(d)){ toast("Preench
   const sug=String((d.rows[1]||[])[0]||"").split(",")[0].slice(0,40); const n=prompt("Nome para salvar este serviço nos favoritos:",sug); if(n===null) return;
   if(await ssSalvar(n,d)){ const b=$("#peFav"); if(b){ b.textContent="⭐ Favoritado"; b.classList.add("on"); } } }
 async function ssAposSoltar(){ const n=prompt("Nome para deixar este serviço salvo nos favoritos:", ""); if(n===null) return; if(await ssSalvar(n,PTA.ultSnap)){ const b=$("#ssPosBtn"); if(b){ b.disabled=true; b.textContent="⭐ Salvo"; } } }
+
+/* ---------- Salvar endereço de clientes com apelido (digite só o apelido e o sistema entende) ---------- */
+function ptSalvarEnd(){
+  openModal(`<div class="modal-h">📌 Endereços dos meus clientes</div><div class="modal-b" style="grid-template-columns:minmax(0,1fr);gap:12px;overflow-x:hidden">
+    <div class="small muted">Salve o endereço do cliente com um <b>apelido</b>. Depois, na tela de enviar, é só digitar o apelido (ex.: <b>padaria</b>) e o endereço completo entra sozinho.</div>
+    <div><label>Apelido do cliente</label><input id="seAp" maxlength="60" placeholder="Ex.: Padaria do João" autocomplete="off"></div>
+    <div><label>Endereço</label><input class="ac" id="seEnd" placeholder="Rua, número, bairro, cidade" autocomplete="off"></div>
+    <div class="row" style="gap:6px"><input id="seNum" placeholder="Nº *" inputmode="numeric" maxlength="8" style="flex:.8;min-width:0" autocomplete="off"><input id="seBl" placeholder="Bloco" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seApt" placeholder="Apto / sala" maxlength="12" style="flex:1.2;min-width:0" autocomplete="off"></div>
+    <button type="button" class="btn" id="seBtn" onclick="ptSalvarEndOk()">⭐ Salvar endereço</button>
+    <div><b>Meus clientes salvos</b><div id="seLista" style="margin-top:6px"><span class="muted small">Carregando…</span></div></div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Fechar</button><div class="spacer"></div><button type="button" class="btn sec sm" onclick="closeModal();ptAtalho('colar')">📋 Colar localização</button></div></div>`);
+  try{ document.activeElement&&document.activeElement.blur(); }catch(e){}
+  spSalvCarregar(true).then(ptSalvDesenhar);
+}
+function ptSalvDesenhar(){ const b=$("#seLista"); if(!b) return; const L=SALV.lista||[];
+  b.innerHTML=L.length?L.map(x=>`<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><div style="flex:1;min-width:0"><b>⭐ ${esc(x.apelido)}</b><span class="muted small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.endereco)}</span></div><button type="button" class="btn sm sec" title="Excluir" onclick="ptSalvExcluir('${x.id}')">🗑</button></div>`).join(""):`<span class="muted small">Nenhum endereço salvo ainda.</span>`; }
+async function ptSalvExcluir(id){ if(!confirm("Excluir este endereço salvo?")) return; await spExcluirFav(id); ptSalvDesenhar(); }
+async function ptSalvarEndOk(){
+  const ap=($("#seAp").value||"").trim(), q=($("#seEnd").value||"").replace(/\s+/g," ").trim(), num=($("#seNum").value||"").trim(), bl=($("#seBl").value||"").trim(), apt=($("#seApt").value||"").trim();
+  if(!ap){ toast("Dê um apelido ao cliente"); return; } if(q.length<5){ toast("Digite o endereço"); return; }
+  if(!/\d/.test(q)&&!num){ $("#seNum").style.borderColor="var(--bad)"; $("#seNum").focus(); toast("Falta o número do endereço"); return; }
+  let geo=q; if(!/\d/.test(q)&&num){ const p=q.split(","); geo=p[0].trim()+", "+num+(p.length>1?", "+p.slice(1).join(",").trim():""); }
+  const btn=$("#seBtn"); btn.disabled=true; btn.textContent="Localizando…";
+  try{ const pt=await geocode(geo); const completo=geo+(bl?" · Bloco "+bl:"")+(apt?" · Apto "+apt:"");
+    GEO_CACHE.set(completo,{...pt,nome:completo}); await sbc.from("enderecos_salvos").delete().eq("apelido",ap.slice(0,60));
+    if(await spSalvarEnd(ap,completo,pt.lat,pt.lon)){ ["seAp","seEnd","seNum","seBl","seApt"].forEach(i=>{ $("#"+i).value=""; }); ptSalvDesenhar(); toast("⭐ “"+ap+"” salvo. Agora é só digitar o apelido."); } }
+  catch(e){ toast(mapboxErr(e)||"Não encontrei esse endereço. Confira e tente de novo."); }
+  btn.disabled=false; btn.textContent="⭐ Salvar endereço";
+}
+/* digitou só o apelido (igual) e saiu do campo: o sistema coloca o endereço completo */
+document.addEventListener("change",e=>{ const el=e.target; if(!(el&&el.matches&&el.matches(".pt-env input.ac"))) return; const v=semAcento((el.value||"").trim()); if(!v) return;
+  const f=(SALV.lista||[]).find(x=>semAcento(x.apelido)===v); if(!f) return;
+  GEO_CACHE.set(f.endereco,{lat:f.lat,lon:f.lon,nome:f.endereco}); el.value=f.endereco; el.dataset.acOk="1"; el.dispatchEvent(new Event("input",{bubbles:true})); acFechar(); toast("📍 "+f.apelido+": "+f.endereco); });
 function ptAtalho(modo){ const L=[...document.querySelectorAll(".pt-env input.ac")]; let el=PTA.foco&&document.contains(PTA.foco)?PTA.foco:(L.find(x=>!(x.value||"").trim())||L[L.length-1]); if(el) spAchar(el,modo); }
 document.addEventListener("focusin",e=>{ try{ if(e.target.matches&&e.target.matches(".pt-env input.ac")) PTA.foco=e.target; }catch(_){} });
 function ptDet(on){ const r=$("#peRes"), v=$("#peVeu"); if(!r) return; if(on&&!PTA.rota&&!(r.querySelector(".pt-ok"))){ ptAuto(true); return; } r.classList.toggle("aberto",!!on); if(v) v.classList.toggle("on",!!on); }
@@ -4298,6 +4331,7 @@ document.addEventListener("input",e=>{
   ACP.el=el; clearTimeout(ACP.t);
   const q=el.value.trim();
   if(el.classList.contains("pt-in")){ if(spLinkCurto(q)){ acFechar(); toast("Esse link curto não mostra o ponto. No Maps, toque em Compartilhar e copie as coordenadas, ou peça o pino de localização no WhatsApp."); return; } const pc=spCoordsDe(q); if(pc){ acFechar(); spUsarPonto(el,pc.lat,pc.lon); return; } }
+  { const fv0=el.classList.contains("pt-in")?spFavLista().filter(f=>semAcento(f.titulo+" "+f.sub).includes(semAcento(q))):[]; if(q.length>=2&&fv0.length&&q.length<4){ ACP.el=el; ACP.itens=fv0; ACP.sel=-1; acRender(); return; } }
   if(q.length<4){ acFechar(); return; }
   ACP.t=setTimeout(async()=>{ const meu=++ACP.seq; acDesenhar('<div class="msg">Buscando endereços…</div>');
     try{ const r=await sugerirEnd(q); if(meu!==ACP.seq||ACP.el!==el||document.activeElement!==el) return; const fq=semAcento(q), fv=el.classList.contains("pt-in")?spFavLista().filter(f=>semAcento(f.titulo+" "+f.sub).includes(fq)):[]; ACP.itens=fv.concat(r); ACP.sel=-1; acRender(); }
@@ -6117,7 +6151,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="00b3ad0799";
+<script>(function(){var V="8652979065";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
