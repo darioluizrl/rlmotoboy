@@ -622,16 +622,6 @@ body.tema-escuro .pt-aba{color:var(--muted)}body.tema-escuro .pt-aba.on{color:va
 /* botões de período da Gestão: eram <button> cru, pegavam o branco do navegador */
 body.tema-escuro .gs-fil>button{background:#1d2b3a;color:var(--ink);border-color:var(--line)}
 body.tema-escuro .gs-fil>button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
-/* painel: o que tinha branco cravado e os chips de "selecionado", que usavam --ink
-   de fundo com texto branco — no tema escuro isso virava branco no branco */
-body.tema-escuro .modal{background:var(--card);color:var(--ink)}
-body.tema-escuro #acBox,body.tema-escuro .ocard,body.tema-escuro .ps{background:var(--card);border-color:var(--line);box-shadow:none}
-body.tema-escuro .chips button,body.tema-escuro .seg button,body.tema-escuro .mm-fil button,body.tema-escuro .ex-abas button{background:#1d2b3a;color:var(--ink);border-color:var(--line)}
-body.tema-escuro .chips button.on,body.tema-escuro .seg button.on,body.tema-escuro .seg button.on.pg,
-body.tema-escuro .mm-fil button.on,body.tema-escuro .ops-fil .on,body.tema-escuro .cfg-tabs .on,
-body.tema-escuro .ex-abas button.on{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important}
-body.tema-escuro .mm-pin{background:var(--card)}
-body.tema-escuro a:not(.btn){color:#7aa7ff}
 body.tema-escuro tbody tr:hover{background:#1a2735}
 body.so-env-dark #login,body.so-env-dark #loginBox{background:#0d1b2a!important;color:#fff}
 body.so-env-dark .pt-fixo{background:#0d1b2a!important;box-shadow:none!important}
@@ -701,7 +691,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
 .pt-env .pt-acoes .btn{white-space:nowrap}.pt-env .pt-acoes .btn:first-child{flex:1}
 </style>
 </head>
-<body class="tema-escuro">
+<body>
 <header>
   <div class="logo">
     <img id="hdrLogo" alt="RL Motoboy" style="width:40px;height:40px;border-radius:9px;object-fit:cover">
@@ -1987,7 +1977,7 @@ async function ocAbrir(uid, nome){
   const u=(OC.lista||[]).find(x=>x.user_id===uid)||{};
   openModal(`<div class="modal-h">⚠️ ${esc(nome)} · score ${u.score!=null?u.score:"—"}</div>
     <div class="modal-b" style="grid-template-columns:1fr;gap:12px">
-      <div class="pt-card" style="background:var(--bg)">
+      <div class="pt-card" style="background:#f7f9fc">
         <b>Registrar ocorrência</b>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
           <select id="ocTipo" style="flex:1;min-width:200px" onchange="ocTipoMudou()">${(OC.tipos||[]).map(t=>`<option value="${t.t}" data-p="${t.p}">${esc(t.r)} (${t.p>0?"+":""}${t.p})</option>`).join("")}</select>
@@ -6592,7 +6582,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="2537d74550";
+<script>(function(){var V="ac3b9fe67f";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
