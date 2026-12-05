@@ -566,35 +566,35 @@ body.so-portal #login{background:#f6f4f1}
 .pt-aba{border-radius:12px 12px 0 0}
 /* L compacto — soltar serviço: cartão escuro, tudo numa tela */
 .pt-env{gap:10px;padding:10px 14px}
-.pt-env .pt-card:first-child{background:#0d1b2a;border-color:#0d1b2a;color:#fff;border-radius:18px;padding:12px;gap:6px}
-.pt-env .pt-card:first-child .pt-passo{color:#fff;font-size:12.5px;margin-top:4px}
-.pt-env .pt-card:first-child .pt-passo span{background:#e85d04;width:19px;height:19px;font-size:11px}
-.pt-env .pt-card:first-child .pt-in,.pt-env .pt-card:first-child input.ac{background:#fff;color:#0d1b2a;border-radius:12px;font-size:14px;padding:9px 11px}
+.pt-env .pt-card.pt-card-end{background:#0d1b2a;border-color:#0d1b2a;color:#fff;border-radius:18px;padding:12px;gap:6px}
+.pt-env .pt-card.pt-card-end .pt-passo{color:#fff;font-size:12.5px;margin-top:4px}
+.pt-env .pt-card.pt-card-end .pt-passo span{background:#e85d04;width:19px;height:19px;font-size:11px}
+.pt-env .pt-card.pt-card-end .pt-in,.pt-env .pt-card.pt-card-end input.ac{background:#fff;color:#0d1b2a;border-radius:12px;font-size:14px;padding:9px 11px}
 .pt-env .pt-par{margin-bottom:4px}.pt-env .pt-ext{margin:4px 0 0;gap:5px}
 .pt-env .pt-ext input{background:#1d2b3a;color:#fff;border-radius:10px;font-size:13px;padding:7px 9px}
 .pt-env .pt-ext input::placeholder{color:#8fa3b5}
 .pt-env .pt-mv{width:30px;background:#1d2b3a;border-color:#2b3d50;color:#fff;border-radius:8px}
-.pt-env .pt-card:first-child .btn.sec{background:transparent;border:1.5px dashed #5b6f82;color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:800}
-.pt-env .pt-card:first-child .btn.sec[onclick*=ptInverter]{background:#1d2b3a;border:1.5px solid #2b3d50;font-weight:700}
-.pt-env .pt-card:first-child .pt-seg{gap:5px;background:#1d2b3a;padding:4px;border-radius:14px}
-.pt-env .pt-card:first-child .pt-seg button{background:transparent;color:#cfd8e1;border:0;border-radius:11px;padding:9px 4px;font-size:13px}
-.pt-env .pt-card:first-child .pt-seg button.on{background:#e85d04;color:#fff}
+.pt-env .pt-card.pt-card-end .btn.sec{background:transparent;border:1.5px dashed #5b6f82;color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:800}
+.pt-env .pt-card.pt-card-end .btn.sec[onclick*=ptInverter]{background:#1d2b3a;border:1.5px solid #2b3d50;font-weight:700}
+.pt-env .pt-card.pt-card-end .pt-seg{gap:5px;background:#1d2b3a;padding:4px;border-radius:14px}
+.pt-env .pt-card.pt-card-end .pt-seg button{background:transparent;color:#cfd8e1;border:0;border-radius:11px;padding:9px 4px;font-size:13px}
+.pt-env .pt-card.pt-card-end .pt-seg button.on{background:#e85d04;color:#fff}
 .pt-env .pt-otim{background:#1d2b3a;border-color:#2b3d50;margin-top:6px;padding:8px 10px}
 .pt-env .pt-otim .muted{color:#8fa3b5}
 .pt-env .pt-obs summary{color:#8fa3b5;margin-top:2px}
-.pt-env .pt-card:first-child .muted{color:#8fa3b5}
+.pt-env .pt-card.pt-card-end .muted{color:#8fa3b5}
 .pt-env .pt-big{border-radius:14px;padding:12px;font-size:16px;margin-top:6px}
 .pt-env #peErr{margin:2px 0 0}
 .pt-titulo{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0 0 2px}
-.pt-env .pt-card:first-child{font-size:13px}
+.pt-env .pt-card.pt-card-end{font-size:13px}
 .pt-env .pt-passo{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;opacity:.85;margin-top:2px}
 .pt-env .pt-passo span{width:16px;height:16px;font-size:10px}
-.pt-env .pt-card:first-child .pt-in,.pt-env .pt-card:first-child input.ac{font-size:14px;padding:8px 10px}
+.pt-env .pt-card.pt-card-end .pt-in,.pt-env .pt-card.pt-card-end input.ac{font-size:14px;padding:8px 10px}
 .pt-env .sp-mic{width:30px;height:30px}
 .pt-env .pt-ext input{font-size:12.5px}
 .pt-env .pt-acoes .btn{padding:8px 6px;font-size:12.5px}
-.pt-env .pt-card:first-child .pt-seg button{padding:7px 2px;font-size:12.5px}
-.pt-env .pt-card:first-child .pt-seg{padding:3px;gap:3px}
+.pt-env .pt-card.pt-card-end .pt-seg button{padding:7px 2px;font-size:12.5px}
+.pt-env .pt-card.pt-card-end .pt-seg{padding:3px;gap:3px}
 .pt-env .pt-obs summary{font-size:12px}
 .pt-env #peCalc{position:sticky;bottom:70px;z-index:5;box-shadow:0 -10px 16px #0d1b2a}
 /* ===== Tela de enviar — modelo L compacto, tela única e escura ===== */
@@ -610,7 +610,7 @@ body.so-env-dark .pt-stp-n b{color:#fff!important}
 body.so-env-dark .pt-abas{background:#0d1b2a!important;box-shadow:0 -8px 24px rgba(0,0,0,.45)!important}
 body.so-env-dark .pt-aba{color:#8fa3b5!important;background:transparent!important}body.so-env-dark .pt-aba.on{color:#e85d04!important}
 .pt-env2{display:block!important;padding:0 14px 170px!important}
-.pt-env2 .pt-card:first-child{background:transparent!important;border:0!important;padding:2px 0!important;gap:7px!important;color:#fff}
+.pt-env2 .pt-card.pt-card-end{background:transparent!important;border:0!important;padding:2px 0!important;gap:7px!important;color:#fff}
 .pt-ln{background:#fff;color:#0d1b2a;border-radius:16px;padding:6px 6px 6px 34px;position:relative;min-height:54px;flex:1;min-width:0;box-sizing:border-box}
 .pt-ln::before{content:"";position:absolute;left:14px;top:50%;width:11px;height:11px;margin-top:-5px;border-radius:3px;background:#0d1b2a}
 .pt-ln-r::before{border-radius:50%;background:#e85d04}
@@ -2194,7 +2194,7 @@ function ptEnviarTela(){
   const ICV={moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}, CV={moto:"Moto",carro:"Carro",utilitario:"Utilit.",caminhao:"Caminhão"};
   c.innerHTML=`<div class="pt-env pt-env2">
     <div id="peBloq"></div>
-    <div class="pt-card">
+    <div class="pt-card pt-card-end">
       <div class="pt-titulo">Para onde vai o serviço?</div>
       <div class="pt-ln pt-ln-r"><div class="pt-lb">RETIRADA</div><input class="ac pt-in" id="peRet" placeholder="Digite, fale ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>
       ${ptExtra("peRetX")}
@@ -2514,12 +2514,12 @@ async function ptBloqCarregar(){
     <b>#${p.numero} · ${brl(p.valor)}</b> · entregue ${dia(p.concluido_em)} ${hora(p.concluido_em)} · prazo ${dia(p.prazo)} às 23:59
     ${p.pago_em?`<span class="muted">· você informou o pagamento ${dia(p.pago_em)}, falta o motoboy confirmar</span>`:`<span style="color:var(--bad)">· pagamento não informado</span>`}</div>`;
   let h="";
-  if(V.length) h+=`<div class="pt-card" style="background:#fff5f5;border:1px solid #f3b3b3;margin-bottom:12px">
+  if(V.length) h+=`<div class="pt-card" style="background:#fff5f5;border:1px solid #f3b3b3;color:#16181d;margin-bottom:12px">
     <b style="color:#9f1d1d">🔒 Você está bloqueado para soltar serviço</b>
     <div class="small" style="margin-top:4px">${V.length} serviço${V.length>1?"s":""} ${V.length>1?"passaram":"passou"} do prazo de pagamento sem o motoboy confirmar que recebeu. Total <b>${brl(d.total)}</b>.</div>
     ${V.map(linha).join("")}
     <div class="small" style="margin-top:8px">Para liberar: pague e peça ao motoboy para tocar em <b>“Recebi o pagamento”</b> no app dele. Se já pagou e ele não confirma, fale com a administração pelo <b>Suporte</b>.</div></div>`;
-  else if(A.length) h+=`<div class="pt-card" style="background:#fff8ef;border:1px solid #f3d9b5;margin-bottom:12px">
+  else if(A.length) h+=`<div class="pt-card" style="background:#fff8ef;border:1px solid #f3d9b5;color:#16181d;margin-bottom:12px">
     <b style="color:#b45309">⏳ Pague hoje até 23:59</b>
     <div class="small" style="margin-top:4px">${A.length} serviço${A.length>1?"s":""} entregue${A.length>1?"s":""} aguardando pagamento. Passando do prazo sem o motoboy confirmar, você fica bloqueado para soltar serviço.</div>
     ${A.map(linha).join("")}</div>`;
@@ -6557,7 +6557,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="15944e54d8";
+<script>(function(){var V="79c6871c28";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
