@@ -2044,8 +2044,10 @@ function gsCSV(){
 /* ---------- quem ENVIA: orçamento limpo e decisivo ---------- */
 function ptEnviarTela(){
   const c=$("#ptConteudo"); PTA.rota=null; PTA.foco=null; clearTimeout(PTA.tAuto);
+  setTimeout(ptBloqCarregar,0);
   const ICV={moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}, CV={moto:"Moto",carro:"Carro",utilitario:"Utilit.",caminhao:"Caminhão"};
   c.innerHTML=`<div class="pt-env pt-env2">
+    <div id="peBloq"></div>
     <div class="pt-card">
       <div class="pt-titulo">Para onde vai o serviço?</div>
       <div class="pt-ln pt-ln-r"><div class="pt-lb">RETIRADA</div><input class="ac pt-in" id="peRet" placeholder="Digite, fale ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>
@@ -2338,8 +2340,34 @@ async function ptExcluir(id){
   const r=await sbc.rpc("servico_excluir",{p_id:id}); if(r.error){ toast(r.error.message); return; }
   toast("Serviço excluído da sua lista"); ptMeus();
 }
+/* Pagamento no mesmo dia: quem envia tem até 23:59 (horário de Brasília) do dia da entrega.
+   Passando disso, sem o motoboy ter confirmado o recebimento, não dá para soltar serviço.
+   Sai do bloqueio de dois jeitos: o motoboy confirmar, ou um admin liberar. */
+async function ptBloqCarregar(){
+  const box=$("#peBloq"); if(!box) return;
+  const r=await sbc.rpc("meu_bloqueio_pagamento"); if(r.error){ box.innerHTML=""; return; }
+  const d=r.data||{}, V=d.vencidos||[], A=d.a_vencer||[];
+  PTA.bloq=d;
+  const hora=x=>x?new Date(x).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";
+  const dia=x=>x?new Date(x).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}):"";
+  const linha=p=>`<div class="small" style="border-top:1px solid rgba(0,0,0,.08);padding:6px 0">
+    <b>#${p.numero} · ${brl(p.valor)}</b> · entregue ${dia(p.concluido_em)} ${hora(p.concluido_em)} · prazo ${dia(p.prazo)} às 23:59
+    ${p.pago_em?`<span class="muted">· você informou o pagamento ${dia(p.pago_em)}, falta o motoboy confirmar</span>`:`<span style="color:var(--bad)">· pagamento não informado</span>`}</div>`;
+  let h="";
+  if(V.length) h+=`<div class="pt-card" style="background:#fff5f5;border:1px solid #f3b3b3;margin-bottom:12px">
+    <b style="color:#9f1d1d">🔒 Você está bloqueado para soltar serviço</b>
+    <div class="small" style="margin-top:4px">${V.length} serviço${V.length>1?"s":""} ${V.length>1?"passaram":"passou"} do prazo de pagamento sem o motoboy confirmar que recebeu. Total <b>${brl(d.total)}</b>.</div>
+    ${V.map(linha).join("")}
+    <div class="small" style="margin-top:8px">Para liberar: pague e peça ao motoboy para tocar em <b>“Recebi o pagamento”</b> no app dele. Se já pagou e ele não confirma, fale com a administração pelo <b>Suporte</b>.</div></div>`;
+  else if(A.length) h+=`<div class="pt-card" style="background:#fff8ef;border:1px solid #f3d9b5;margin-bottom:12px">
+    <b style="color:#b45309">⏳ Pague hoje até 23:59</b>
+    <div class="small" style="margin-top:4px">${A.length} serviço${A.length>1?"s":""} entregue${A.length>1?"s":""} aguardando pagamento. Passando do prazo sem o motoboy confirmar, você fica bloqueado para soltar serviço.</div>
+    ${A.map(linha).join("")}</div>`;
+  box.innerHTML=h;
+}
 async function ptMeus(){
   const box=$("#peMeus"); if(!box) return;
+  ptBloqCarregar();
   const r=await sbc.from("servicos").select("*").eq("criado_por",PT.uid).is("excluido_em",null).order("criado_em",{ascending:false}).range(0,19);
   if(r.error){ box.textContent=r.error.message; return; }
   PTA.meus=r.data||[];
@@ -3391,8 +3419,33 @@ async function ctCarregar(){
   prvCarregar(CT.lista.filter(x=>["aceito","em_andamento"].includes(x.status)).map(x=>x.id));
   clearTimeout(CT.t); CT.t=setTimeout(()=>{ if($("#v-central").classList.contains("on")) ctCarregar(); },30000);
 }
+/* empresas bloqueadas por passar das 23:59 sem o motoboy confirmar o recebimento */
+async function ctBloqueios(){
+  let box=$("#ctBloq");
+  if(!box){ const al=$("#ctAlertas"); if(!al) return; al.insertAdjacentHTML("beforebegin",'<div id="ctBloq"></div>'); box=$("#ctBloq"); }
+  const r=await sbc.rpc("adm_bloqueios_pagamento"); if(r.error){ box.innerHTML=""; return; }
+  const L=r.data||[]; CT.bloq=L;
+  box.innerHTML=L.length?`<div class="panel" style="border:1px solid #f3b3b3;background:#fff5f5;margin-bottom:12px"><div style="padding:12px 16px">
+    <b style="color:#9f1d1d">🔒 Bloqueadas por não pagar (${L.length})</b>
+    <div class="muted small">Não conseguem soltar serviço até o motoboy confirmar o recebimento ou você liberar aqui. Liberar não dá baixa no pagamento.</div>
+    ${L.map(a=>`<div class="row" style="gap:10px;align-items:center;border-top:1px solid #f3d0d0;padding:10px 0;flex-wrap:wrap">
+      <div style="flex:1;min-width:240px"><b>${esc(a.quem||"—")}</b> ${a.telefone?`<a href="https://wa.me/55${soNum(a.telefone)}" target="_blank" rel="noopener">📱 ${esc(fmtTel(a.telefone))}</a>`:""}
+        <div class="small">${a.quantos} serviço${a.quantos>1?"s":""} · <b>${brl(a.total)}</b> · ${esc(a.numeros||"")}</div>
+        <div class="muted small">mais antigo concluído ${ptHa(a.mais_antigo)}</div></div>
+      <button class="btn sm sec" onclick="ctPagLiberar('${(a.ids||[]).join(",")}',${JSON.stringify(a.quem||"")},${JSON.stringify(a.numeros||"")})">🔓 Liberar</button></div>`).join("")}
+    </div></div>`:"";
+}
+async function ctPagLiberar(idsTxt, quem, numeros){
+  const ids=String(idsTxt||"").split(",").filter(Boolean); if(!ids.length) return;
+  const m=prompt(`Liberar ${quem} para soltar serviço de novo?\n\nIsso NÃO dá baixa no pagamento: ${numeros} continuam pendentes.\n\nMotivo (fica registrado na conversa do serviço):`,"");
+  if(m===null) return;
+  if(String(m).trim().length<3){ toast("Escreva o motivo da liberação"); return; }
+  for(const id of ids){ const r=await sbc.rpc("pag_liberar",{p_id:id,p_motivo:String(m).trim()}); if(r.error){ toast(r.error.message); return; } }
+  toast("🔓 "+quem+" liberada para soltar serviço"); ctBloqueios();
+}
 async function ctAlertas(){
   const box=$("#ctAlertas"); if(!box) return;
+  ctBloqueios();
   const r=await sbc.rpc("adm_alertas_pagamento"); if(r.error){ box.innerHTML=""; return; }
   const L=r.data||[]; CT.alertas=L;
   box.innerHTML=L.length?`<div class="panel" style="border:1px solid #f3b3b3;background:#fff7f7;margin-bottom:12px"><div style="padding:12px 16px"><b style="color:#9f1d1d">⚠️ Pagamentos para verificar (${L.length})</b>
@@ -6344,7 +6397,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="eddb695171";
+<script>(function(){var V="07160d68b5";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
