@@ -338,6 +338,7 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-aum{display:inline-block;background:#fff4e5;color:#b45309;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
 .pt-up{background:#fff8ef;border:1px solid #f3d9b5;border-radius:12px;padding:12px}.pt-up b{display:block;margin-bottom:2px}
 .ex-rota{display:flex;gap:10px;align-items:center;background:#eef4ff;border:1px solid #cfe0ff;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.oc-mail{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-gps{border:1.5px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .pt-gps b{font-size:16px}.pt-gps.on{border-color:#0f9d58;background:#e6f4ea}.pt-gps.err{border-color:var(--bad);background:var(--bad-l)}
 .pt-serv{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff;margin-top:10px}
@@ -968,13 +969,14 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
 
   <section class="view" id="v-ocorrencias">
     <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap;align-items:flex-start">
-      <div style="flex:1;min-width:260px"><h2>⚠️ Ocorrências</h2><p class="sub" style="margin:0">Histórico e score de cada motoboy, motorista e empresa. Só a administração vê esta tela — o score não aparece para o usuário.</p></div>
+      <div style="flex:1;min-width:260px"><h2>⚠️ Ocorrências</h2><p class="sub" style="margin:0">Todos os usuários do sistema, com quem está online agora, score e histórico. O que o sistema consegue apontar sozinho já entra na ficha da pessoa. Só a administração vê esta tela — o score não aparece para o usuário.</p></div>
       <button class="btn in" id="ocAbaOc" onclick="ocAba('oc')">⚠️ Ocorrências</button>
       <button class="btn sec" id="ocAbaCm" onclick="ocAba('cm')">📢 Comunicados</button>
     </div>
     <div id="ocPainel">
       <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
         <input id="ocBusca" placeholder="Buscar por nome, e-mail ou placa…" autocomplete="off" oninput="ocBuscar()" style="flex:1;min-width:220px">
+        <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ocSoOn" style="width:auto" onchange="ocCarregar()"> 🟢 Só quem está online</label>
         <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ocSoCom" style="width:auto" onchange="ocCarregar()"> Só quem tem ocorrência</label>
         <button class="btn sec" onclick="ocCarregar()">Atualizar</button>
       </div>
@@ -1918,21 +1920,30 @@ function ocScoreTag(n){ n=Number(n);
 async function ocCarregar(){
   const box=$("#ocTab"); if(!box) return;
   await ocTipos();
-  const r=await sbc.rpc("ocorrencias_painel",{p_q:val("ocBusca")||null,p_so_com:!!($("#ocSoCom")||{}).checked});
+  const r=await sbc.rpc("ocorrencias_painel",{p_q:val("ocBusca")||null,p_so_com:!!($("#ocSoCom")||{}).checked,p_so_online:!!($("#ocSoOn")||{}).checked});
   if(r.error){ box.innerHTML=`<p class="small" style="color:var(--bad);padding:14px 16px">${esc(r.error.message)}</p>`; return; }
   OC.lista=r.data||[]; ocDesenhar();
+}
+const OC_PAPEL={prestador:"🏍 motoboy",contratante:"📦 empresa",equipe:"🛡 equipe",acesso:"· só criou o acesso"};
+function ocQuem(u){
+  if(u.papel==="prestador") return (VEIC_ICO[u.veiculo]||"🏍")+" "+esc(CAD_VEIC[u.veiculo]||"motoboy");
+  return OC_PAPEL[u.papel]||esc(u.papel||"—");
 }
 function ocDesenhar(){
   const box=$("#ocTab"); if(!box) return; const L=OC.lista;
   if(!L.length){ box.innerHTML=`<p class="muted small" style="padding:14px 16px">Ninguém encontrado.</p>`; return; }
-  box.innerHTML=`<table class="tbl"><thead><tr><th>Pessoa</th><th>É</th><th>Score</th><th>Ocorrências</th><th>Última</th><th></th></tr></thead><tbody>
+  const on=L.filter(u=>u.online).length;
+  box.innerHTML=`<div class="small muted" style="padding:10px 16px 0">${L.length} usuário${L.length>1?"s":""} · <b style="color:#0f9d58">🟢 ${on} online agora</b></div>
+    <table class="tbl"><thead><tr><th></th><th>Pessoa</th><th>É</th><th>Score</th><th>Ocorrências</th><th>Visto</th><th></th></tr></thead><tbody>
     ${L.map(u=>{ const tel=String(u.telefone||"").replace(/\D/g,"");
-      return `<tr><td><b>${esc(u.nome||"—")}</b>${u.placa?` <span class="muted small">${esc(String(u.placa).toUpperCase())}</span>`:""}
+      return `<tr><td style="width:14px" title="${u.online?"online agora":u.visto_em?"visto "+ptHa(u.visto_em):"nunca entrou"}">${u.online?`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0f9d58"></span>`:`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#cfd6de"></span>`}</td>
+        <td><b>${esc(u.nome||"—")}</b>${u.placa?` <span class="muted small">${esc(String(u.placa).toUpperCase())}</span>`:""}
+          <div class="muted small oc-mail">${esc(u.email||"")}</div>
           ${tel.length>=10?`<div class="small"><a href="https://wa.me/55${tel}" target="_blank" rel="noopener">${esc(fmtTel(tel))}</a></div>`:""}</td>
-        <td class="small">${u.tipo==="prestador"?(VEIC_ICO[u.veiculo]||"🏍")+" "+esc(CAD_VEIC[u.veiculo]||"motoboy"):"📦 empresa"}${u.cadastro&&u.cadastro!=="aprovado"?`<div class="muted small">${esc(u.cadastro)}</div>`:""}</td>
+        <td class="small">${ocQuem(u)}${u.cadastro&&u.cadastro!=="aprovado"?`<div class="muted small">${esc(u.cadastro)}</div>`:""}</td>
         <td>${ocScoreTag(u.score)}</td>
         <td class="small">${u.total?`<b>${u.ano}</b> no ano${Number(u.total)>Number(u.ano)?` · ${u.total} no total`:""}${u.ultimo_tipo?`<div class="muted small">${esc(ocRot(u.ultimo_tipo))}</div>`:""}`:`<span class="muted">nenhuma</span>`}</td>
-        <td class="small">${u.ultima?ptHa(u.ultima):"—"}</td>
+        <td class="small">${u.online?`<b style="color:#0f9d58">online</b>`:u.visto_em?ptHa(u.visto_em):`<span class="muted">nunca entrou</span>`}</td>
         <td><button class="btn sm sec" onclick="ocAbrir('${u.user_id}',${JSON.stringify(u.nome||"")})">Abrir</button></td></tr>`; }).join("")}
     </tbody></table>`;
 }
@@ -1975,7 +1986,7 @@ async function ocHistorico(uid){
         <div class="spacer"></div>
         ${o.removido_em?"":`<button class="btn sm sec" onclick="ocDesfazer('${o.id}','${OC.uid}')">Desfazer</button>`}</div>
       <div class="small">${esc(o.descricao)}</div>
-      <div class="muted small">${new Date(o.criado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})} · por ${esc(o.quem||"—")}${o.removido_em?` · desfeita por ${esc(o.quem_removeu||"—")}: “${esc(o.removido_motivo||"")}”`:""}</div></div>`;
+      <div class="muted small">${new Date(o.criado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})} · ${o.quem?"por "+esc(o.quem):"<b>apontada pelo sistema</b>"}${o.removido_em?` · desfeita por ${esc(o.quem_removeu||"—")}: “${esc(o.removido_motivo||"")}”`:""}</div></div>`;
   }).join("");
 }
 async function ocCriar(uid, nome){
@@ -2064,6 +2075,18 @@ async function cmCriar(){
 async function cmDecidir(id,ok){ if(ok&&!confirm("Enviar esta mensagem agora?")) return;
   const r=await sbc.rpc("comunicado_decidir",{p_id:id,p_aprovar:ok}); if(r.error){ toast(r.error.message||"Erro"); return; } toast(ok?"Mensagem enviada":"Mensagem recusada"); cmAdmLista(); }
 async function cmCancelar(id){ await sbc.rpc("comunicado_cancelar",{p_id:id}); cmAdmLista(); }
+/* marca presença: é o que faz o painel de ocorrências saber quem está online.
+   Vale para qualquer usuário — motoboy, empresa ou equipe. */
+async function ocPresenca(){ try{
+  if(document.visibilityState!=="visible") return;
+  if(typeof sbc==="undefined"||!sbc) return;
+  const u=(typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid); if(!u) return;
+  await sbc.rpc("estou_aqui");
+}catch(e){} }
+setTimeout(ocPresenca,4000); setInterval(ocPresenca,60000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") ocPresenca(); });
+/* enquanto o admin está olhando o painel, atualiza quem entrou e quem saiu */
+setInterval(()=>{ if(document.querySelector("#v-ocorrencias.on")&&OC.aba==="oc"&&document.visibilityState==="visible"&&!document.querySelector("#ov.show")) ocCarregar(); },30000);
 setInterval(()=>{ if(document.querySelector("#v-ocorrencias.on")&&OC.aba==="cm"&&document.visibilityState==="visible") cmAdmLista(); },10000);
 setInterval(async()=>{ try{ if(typeof S!=="undefined"&&S.uid&&["dono","admin"].includes(S.papel)&&document.visibilityState==="visible"&&document.getElementById("cmBadge")){ const r=await sbc.rpc("comunicados_adm"); if(!r.error&&Array.isArray(r.data)){ const p=r.data.filter(x=>x.status==="pendente"&&!x.meu).length; const bd=$("#cmBadge"); bd.textContent=p; bd.style.display=p?"":"none"; } } }catch(e){} },30000);
 
@@ -6534,7 +6557,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="446286bf59";
+<script>(function(){var V="15944e54d8";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
