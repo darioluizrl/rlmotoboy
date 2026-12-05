@@ -14,6 +14,7 @@ import android.util.Base64;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.provider.MediaStore;
 import java.io.File;
@@ -41,6 +42,8 @@ public class MainActivity extends Activity {
     private static final int REQ_ARQUIVO = 11;
     private static final int REQ_AVISOS = 12;
     private static final int REQ_VOZ = 13;
+    private static final int REQ_MIC = 14;
+    private PermissionRequest micReq = null;
 
     /** Comprovante compartilhado pelo app do banco: fica na memória até a página (logada) pegar e anexar ao serviço. */
     private static final int MAX_COMPROVANTE = 8 * 1024 * 1024;
@@ -94,6 +97,18 @@ public class MainActivity extends Activity {
                 geoOrigem = origem; geoCallback = cb;
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCAL);
+            }
+            // microfone (gravar áudio no chat de suporte): pede a permissão do Android e libera só para as páginas do app
+            @Override
+            public void onPermissionRequest(final PermissionRequest r) {
+                boolean mic = false;
+                for (String x : r.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x)) mic = true;
+                if (!mic || !hostInterno(r.getOrigin())) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); return;
+                }
+                micReq = r;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             }
             // envio de documentos e fotos: câmera na hora + galeria/arquivos
             @Override
@@ -280,6 +295,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == REQ_MIC && micReq != null) {
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) micReq.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else micReq.deny();
+            micReq = null;
+        }
         if (req == REQ_LOCAL && geoCallback != null) {
             geoCallback.invoke(geoOrigem, temLocalizacao(), false);
             geoCallback = null; geoOrigem = null;

@@ -6,3 +6,4 @@ Aviso de nova versão dentro do app (1.0.9)
 Compartilhar comprovante do banco para o app (Soltou, Pegou) — 2026-12-04
 Atualização dentro do app baixa de soltoupegou.com.br (sem o nome do GitHub) — 2026-12-04
 Falar o endereço com o microfone, como no Google Maps (1.0.20) — 2026-12-04
+Gravar e enviar áudio no chat de suporte (microfone) — 2026-12-05

@@ -1,0 +1,1 @@
+-- 65: suporte com imagens, áudios e nome do atendente. Aplicada via migration 'suporte_midia_atendente': colunas tipo/midia/atendente em suporte_msgs, bucket privado 'suporte' (policies por pasta = id do usuário ou admin), suporte_enviar(texto,user,tipo,midia), suporte_listar (devolve tipo/midia/atendente) e suporte_assumir(user) que registra 'X abriu a conversa'.

@@ -610,6 +610,9 @@ body.so-env-dark .pt-aba{color:#8fa3b5!important;background:transparent!importan
 .pt-acoes .btn:not(:first-child){flex:0 0 auto}
 .pt-acoes .btn.on{background:#ffb703!important;color:#0d1b2a!important;border-color:#ffb703!important}
 @media(max-width:430px){.pt-acoes .btn{font-size:11.5px!important;padding:8px 5px!important}}
+.chat-sys{align-self:center;text-align:center;background:#e9edf1;color:#52606d;border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700;margin:4px auto;max-width:90%}
+.sup-img{display:block;max-width:100%;width:240px;border-radius:10px;cursor:pointer;background:#eee;min-height:60px}.sup-aud{display:block;width:240px;max-width:100%;height:40px}
+.sup-ic{flex:none;padding:0 12px;min-width:44px}.sup-ic.rec{background:#d92d20!important;color:#fff!important;border-color:#d92d20!important;animation:supRec 1s infinite}@keyframes supRec{50%{opacity:.6}}
 .pt-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .pt-tiles button{background:#1d2b3a;color:#fff;border:0;border-radius:14px;padding:9px 2px;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
 .pt-tiles i{font-style:normal;font-size:19px;line-height:1}
@@ -948,7 +951,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
     <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><div><h2>💬 Suporte — conversas com motoboys e empresas</h2><p class="sub" style="margin:0">Quem escreve pelo botão “Suporte” do app aparece aqui. Responda direto.</p></div><div class="spacer"></div><button class="btn sec" onclick="supLista()">Atualizar</button></div>
     <div class="sup-grid"><div class="panel"><div id="supLista"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
     <div class="panel"><div class="panel-h" id="supTit">Escolha uma conversa</div><div class="chat-msgs" id="supMsgs" style="height:46vh"></div>
-      <form class="chat-form" id="supF" style="display:none"><textarea id="supT" rows="1" maxlength="1000" placeholder="Responder…"></textarea><button class="btn">Enviar</button></form></div></div>
+      <form class="chat-form" id="supF" style="display:none"><button type="button" class="btn sec sup-ic" onclick="supAnexar('a')" title="Enviar imagem">📎</button><button type="button" class="btn sec sup-ic" id="supMicA" onclick="supGravar('a')" title="Gravar áudio">🎤</button><textarea id="supT" rows="1" maxlength="1000" placeholder="Responder…"></textarea><button class="btn">Enviar</button></form></div></div>
   </section>
 
   <section class="view" id="v-comunicados">
@@ -1758,18 +1761,48 @@ function ptUsoMudou(){ const mb=$("#ptMarcaBox"), en=$("#ptEnv"); if(mb&&en) mb.
 /* ================= CHAT COM A ADMINISTRAÇÃO ================= */
 const SUP={ult:0,uid:null,t:null,cb:null};
 function supMsgHtml(m,meuAdmin){ const meu=!!m.de_admin===meuAdmin; const h=new Date(m.criado_em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-  return `<div class="chat-b ${meu?"eu":""}${m.de_admin?" rl":""}"><div class="chat-n">${meu?"Você":m.de_admin?"🛡 Administração":"Usuário"}</div>${esc(m.texto).replace(/\n/g,"<br>")}<div class="chat-h">${h}</div></div>`; }
+  if(m.tipo==="sistema") return `<div class="chat-sys">${esc(m.texto)} · ${h}</div>`;
+  const nome=m.de_admin?"🛡 "+esc(m.atendente||"Administração"):(meuAdmin?"Usuário":"Você");
+  const corpo=m.tipo==="imagem"&&m.midia?`<img class="sup-img" data-mp="${esc(m.midia)}" alt="Imagem" onclick="if(this.src)window.open(this.src,'_blank')">`
+    :m.tipo==="audio"&&m.midia?`<audio class="sup-aud" controls preload="none" data-mp="${esc(m.midia)}"></audio>`
+    :esc(m.texto).replace(/\n/g,"<br>");
+  return `<div class="chat-b ${meu?"eu":""}${m.de_admin?" rl":""}"><div class="chat-n">${nome}</div>${corpo}<div class="chat-h">${h}</div></div>`; }
+const SUPM={c:{},rec:null};
+async function supUrl(p){ if(SUPM.c[p]) return SUPM.c[p]; const r=await sbc.storage.from("suporte").createSignedUrl(p,3600); if(r.error||!r.data) return null; return (SUPM.c[p]=r.data.signedUrl); }
+async function supMidia(box){ if(!box) return; for(const el of box.querySelectorAll("[data-mp]:not([data-ok])")){ el.dataset.ok="1"; const u=await supUrl(el.dataset.mp); if(u){ el.src=u; } else if(el.tagName==="IMG"){ el.alt="Não foi possível abrir a imagem"; } } }
+function supCtx(c){ return c==="a"?{box:$("#supMsgs"),user:SUP.uid,adm:true}:{box:$("#supMsgsU"),user:null,adm:false}; }
+async function supEnviarArq(c,blob,tipo,ext){ const x=supCtx(c); if(c==="a"&&!SUP.uid){ toast("Escolha uma conversa"); return; }
+  const dono=c==="a"?SUP.uid:((typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid)); if(!dono){ toast("Entre para enviar"); return; }
+  const path=dono+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+  toast(tipo==="imagem"?"Enviando imagem…":"Enviando áudio…");
+  const up=await sbc.storage.from("suporte").upload(path,blob,{contentType:blob.type||undefined}); if(up.error){ toast("Não consegui enviar: "+up.error.message); return; }
+  const r=await sbc.rpc("suporte_enviar",{p_texto:"",p_user:x.user,p_tipo:tipo,p_midia:path}); if(r.error){ toast(r.error.message); return; }
+  supCarregar(x.user,x.box,x.adm); }
+function supReduz(file){ return new Promise(res=>{ const im=new Image(), u=URL.createObjectURL(file); im.onload=()=>{ const m=1600, k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>res(b||file),"image/jpeg",.82); }; im.onerror=()=>{ URL.revokeObjectURL(u); res(file); }; im.src=u; }); }
+function supAnexar(c){ const inp=document.createElement("input"); inp.type="file"; inp.accept="image/*"; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(!f) return; if(!/^image\//.test(f.type)){ toast("Escolha uma imagem"); return; } const b=await supReduz(f); await supEnviarArq(c,b,"imagem","jpg"); }; inp.click(); }
+async function supGravar(c){
+  const btn=document.getElementById(c==="a"?"supMicA":"supMicU");
+  if(SUPM.rec){ SUPM.rec.stop(); return; }
+  if(!navigator.mediaDevices||!window.MediaRecorder){ toast("Este aparelho não grava áudio aqui. Envie por texto ou imagem."); return; }
+  let st; try{ st=await navigator.mediaDevices.getUserMedia({audio:true}); }catch(e){ toast("Permita o microfone para gravar áudio"); return; }
+  const tipos=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"]; const mt=tipos.find(t=>MediaRecorder.isTypeSupported(t))||"";
+  const rec=new MediaRecorder(st,mt?{mimeType:mt}:undefined), pedacos=[]; let t0=Date.now(), tm=null, cancelado=false;
+  rec.ondataavailable=e=>{ if(e.data&&e.data.size) pedacos.push(e.data); };
+  rec.onstop=async()=>{ clearInterval(tm); st.getTracks().forEach(t=>t.stop()); SUPM.rec=null; if(btn){ btn.textContent="🎤"; btn.classList.remove("rec"); }
+    if(cancelado||Date.now()-t0<700) return; const tp=(rec.mimeType||mt||"audio/webm").split(";")[0]; const blob=new Blob(pedacos,{type:tp}); const ext=tp.includes("mp4")?"m4a":tp.includes("ogg")?"ogg":"webm"; await supEnviarArq(c,blob,"audio",ext); };
+  SUPM.rec=rec; rec.start(); if(btn){ btn.classList.add("rec"); btn.textContent="⏹ 0:00"; tm=setInterval(()=>{ const s=Math.floor((Date.now()-t0)/1000); btn.textContent="⏹ "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); if(s>=120) rec.stop(); },500); }
+}
 async function supCarregar(user,box,meuAdmin){
   const r=await sbc.rpc("suporte_listar",{p_user:user||null,p_depois:SUP.ult}); if(r.error){ box.innerHTML=`<p style="color:var(--bad);padding:10px">${esc(r.error.message)}</p>`; return; }
   const n=r.data||[]; if(!SUP.ult) box.innerHTML=n.length?"":`<p class="muted small" style="text-align:center;padding:14px">Nenhuma mensagem ainda. ${meuAdmin?"":"Escreva abaixo: a administração responde por aqui."}</p>`;
   if(!n.length) return; if(box.querySelector("p.muted")) box.innerHTML="";
-  n.forEach(m=>{ SUP.ult=Math.max(SUP.ult,m.id); box.insertAdjacentHTML("beforeend",supMsgHtml(m,meuAdmin)); }); box.scrollTop=box.scrollHeight; supBadge(); }
+  n.forEach(m=>{ SUP.ult=Math.max(SUP.ult,m.id); box.insertAdjacentHTML("beforeend",supMsgHtml(m,meuAdmin)); }); box.scrollTop=box.scrollHeight; supMidia(box).then(()=>{ box.scrollTop=box.scrollHeight; }); supBadge(); }
 function supFechar(){ clearInterval(SUP.t); SUP.t=null; }
 /* usuário (motoboy/empresa) */
 function supAbrir(){ supFechar(); SUP.ult=0;
   openModal(`<div class="modal-h">💬 Falar com a administração</div><div class="chat-info">Dúvida, problema com um serviço ou cadastro? Escreva aqui. A equipe responde nesta tela.</div>
     <div class="chat-msgs" id="supMsgsU"><p class="muted small" style="text-align:center">Carregando…</p></div>
-    <form class="chat-form" id="supFU"><textarea id="supTU" rows="1" maxlength="1000" placeholder="Escreva sua mensagem…"></textarea><button class="btn">Enviar</button></form>
+    <form class="chat-form" id="supFU"><button type="button" class="btn sec sup-ic" onclick="supAnexar('u')" title="Enviar imagem">📎</button><button type="button" class="btn sec sup-ic" id="supMicU" onclick="supGravar('u')" title="Gravar áudio">🎤</button><textarea id="supTU" rows="1" maxlength="1000" placeholder="Escreva sua mensagem…"></textarea><button class="btn">Enviar</button></form>
     <div class="modal-f"><button class="btn sec" onclick="supFechar();closeModal()">Fechar</button></div>`);
   $("#modal").style.maxWidth="560px"; const box=$("#supMsgsU");
   $("#supFU").onsubmit=async e=>{ e.preventDefault(); const t=$("#supTU").value.trim(); if(!t) return; $("#supTU").value="";
@@ -1787,6 +1820,8 @@ async function supConversa(uid){ SUP.uid=uid; SUP.ult=0; const box=$("#supMsgs")
   $("#supF").onsubmit=async e=>{ e.preventDefault(); const t=$("#supT").value.trim(); if(!t||!SUP.uid) return; $("#supT").value="";
     const r=await sbc.rpc("suporte_enviar",{p_texto:t,p_user:SUP.uid}); if(r.error){ toast(r.error.message); $("#supT").value=t; return; } supCarregar(SUP.uid,box,true); };
   $("#supT").onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#supF").requestSubmit(); } };
+  let eu=""; try{ const a=await sbc.rpc("suporte_assumir",{p_user:uid}); if(!a.error) eu=a.data||""; }catch(e){}
+  if(eu) $("#supTit").innerHTML=esc($("#supTit").textContent)+` <small class="muted" style="font-weight:600">· você está atendendo: ${esc(eu)}</small>`;
   await supCarregar(uid,box,true); supLista(); }
 async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{ const r=await sbc.rpc("suporte_nao_lidas"); const n=+r.data||0;
   [["supBadge"],["supBadgeU"]].forEach(([id])=>{ const b=document.getElementById(id); if(b){ b.textContent=n; b.style.display=n>0?"":"none"; } }); }catch(e){} }
