@@ -325,7 +325,9 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-stp{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#fff4ea;border:1.5px solid #f3d9c4;border-radius:24px;margin-top:6px}
 .pt-stp-b{width:56px;height:56px;border-radius:50%;border:1.5px solid #e5c9b3;background:#fff;color:#1f1f1f;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;flex:none;padding:0}
 .pt-stp-b.mais{background:var(--brand);border-color:var(--brand);color:#fff}.pt-stp-b:disabled{cursor:not-allowed}
-.pt-stp-v{text-align:center;min-width:0}.pt-stp-v>div{display:flex;align-items:baseline;justify-content:center;gap:6px}.pt-stp-v span{font-weight:800;font-size:18px}.pt-stp-v b{font-size:48px;line-height:1;font-weight:800;letter-spacing:-.5px}.pt-stp-v small{display:block;margin-top:6px;font-size:13px;color:#6b7280}
+.pt-stp-v{text-align:center;min-width:0}.pt-stp-v>div{display:flex;align-items:baseline;justify-content:center;gap:6px}.pt-stp-v span{font-weight:800;font-size:18px}.pt-stp-v b{font-size:48px;line-height:1;font-weight:800;letter-spacing:-.5px}
+.pt-stp-i{font-size:48px;line-height:1;font-weight:800;letter-spacing:-.5px;width:4.2ch;max-width:100%;border:none;background:transparent;padding:0;text-align:center;color:inherit;font-family:inherit;border-bottom:2px dashed #e5c9b3;border-radius:0}
+.pt-stp-i:focus{outline:none;border-bottom-color:var(--brand)}.pt-stp-v small{display:block;margin-top:6px;font-size:13px;color:#6b7280}
 .pt-stp-n{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:#6b7280;margin:10px 0 4px}.pt-stp-n svg{flex:none;margin-top:2px}.pt-stp-n b{color:#1f1f1f}
 .sp-ex{color:#b93c00}.sp-ex b{color:#b93c00}
 .pt-extra{display:inline-block;background:var(--brand);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
@@ -674,7 +676,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
     <button data-v="relatorios">Relatórios</button>
     <button data-v="central" class="so-central">🛰 Soltou, Pegou</button>
     <button data-v="suporte" class="so-central">💬 Suporte <span id="supBadge" class="sup-badge" style="display:none"></span></button>
-    <button data-v="comunicados" class="so-central">📢 Comunicados <span id="cmBadge" class="sup-badge" style="display:none"></span></button>
+    <button data-v="ocorrencias" class="so-central">⚠️ Ocorrências <span id="cmBadge" class="sup-badge" style="display:none"></span></button>
     <button data-v="config" class="so-dono">⚙ Configurações gerais</button>
   </nav>
   <div id="userBar" style="display:flex;gap:8px;align-items:center;color:#cbd5e1;font-size:12.5px"></div>
@@ -957,7 +959,21 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
       <form class="chat-form" id="supF" style="display:none"><button type="button" class="btn sec sup-ic" onclick="supAnexar('a')" title="Enviar imagem">📎</button><button type="button" class="btn sec sup-ic" id="supMicA" onclick="supGravar('a')" title="Gravar áudio">🎤</button><textarea id="supT" rows="1" maxlength="1000" placeholder="Responder…"></textarea><button class="btn">Enviar</button></form></div></div>
   </section>
 
-  <section class="view" id="v-comunicados">
+  <section class="view" id="v-ocorrencias">
+    <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:260px"><h2>⚠️ Ocorrências</h2><p class="sub" style="margin:0">Histórico e score de cada motoboy, motorista e empresa. Só a administração vê esta tela — o score não aparece para o usuário.</p></div>
+      <button class="btn in" id="ocAbaOc" onclick="ocAba('oc')">⚠️ Ocorrências</button>
+      <button class="btn sec" id="ocAbaCm" onclick="ocAba('cm')">📢 Comunicados</button>
+    </div>
+    <div id="ocPainel">
+      <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <input id="ocBusca" placeholder="Buscar por nome, e-mail ou placa…" autocomplete="off" oninput="ocBuscar()" style="flex:1;min-width:220px">
+        <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ocSoCom" style="width:auto" onchange="ocCarregar()"> Só quem tem ocorrência</label>
+        <button class="btn sec" onclick="ocCarregar()">Atualizar</button>
+      </div>
+      <div class="panel"><div class="tbl-wrap" id="ocTab"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
+    </div>
+    <div id="ocComunicados" style="display:none">
     <div class="cm-chat">
       <div class="cm-top"><b>📢 Comunicados</b><span class="muted small">Mensagens para o app dos usuários · quem recebe só fecha tocando em “Li e entendi”</span></div>
       <div class="cm-msgs" id="cmLista"><p class="muted small" style="text-align:center">Carregando…</p></div>
@@ -971,6 +987,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
       <div id="cmPessoaBox" style="display:none;padding:0 10px 6px"><input id="cmBusca" placeholder="Buscar pessoa por nome ou e-mail…" autocomplete="off" oninput="cmBuscarPessoa()" style="width:100%"><div id="cmAch"></div></div>
       <div class="cm-info small muted" id="cmInfo">Vai para <b>todos</b>. Outro administrador precisa aprovar antes de enviar.</div>
       <form class="cm-form" onsubmit="cmCriar();return false"><textarea id="cmTxt" maxlength="1000" rows="1" placeholder="Escreva a mensagem…"></textarea><button class="btn" id="cmEnv" type="submit" aria-label="Enviar">➤</button></form>
+    </div>
     </div>
   </section>
 
@@ -1108,7 +1125,7 @@ function show(v){
   if(S.papel==="orcamento" && v!=="operacional") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
-  if((v==="central"||v==="suporte") && !document.body.classList.contains("perfil-central")) v="painel";
+  if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on", el.id==="v-"+v));
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
   render();
@@ -1872,6 +1889,108 @@ setInterval(()=>{ if(document.visibilityState==="visible") avBuscar(); },8000);
 setInterval(()=>{ if(document.visibilityState!=="visible") avBuscar(); },30000);
 window.addEventListener("load",()=>setTimeout(avBuscar,3000));
 
+/* ---------- Ocorrências: histórico e score de cada usuário (só administradores) ----------
+   O score nasce em 100 e conta o que pesou nos últimos 12 meses. O histórico inteiro fica
+   guardado, mas falta velha para de contar — senão com o tempo todo mundo zera. Nada disso
+   aparece para o usuário. */
+const OC={lista:[],tipos:null,aba:"oc",tm:null,uid:null};
+function ocAba(a){ OC.aba=a;
+  const p=$("#ocPainel"), c=$("#ocComunicados"); if(!p||!c) return;
+  p.style.display=a==="oc"?"":"none"; c.style.display=a==="cm"?"":"none";
+  const bo=$("#ocAbaOc"), bc=$("#ocAbaCm");
+  if(bo){ bo.className="btn "+(a==="oc"?"in":"sec"); } if(bc){ bc.className="btn "+(a==="cm"?"in":"sec"); }
+  if(a==="cm") cmAdmLista(); else ocCarregar();
+}
+function ocBuscar(){ clearTimeout(OC.tm); OC.tm=setTimeout(ocCarregar,350); }
+async function ocTipos(){ if(OC.tipos) return OC.tipos;
+  const r=await sbc.rpc("ocorrencia_tipos"); OC.tipos=(!r.error&&r.data)||[]; return OC.tipos; }
+const ocRot = t => ((OC.tipos||[]).find(x=>x.t===t)||{}).r||t||"";
+function ocScoreTag(n){ n=Number(n);
+  const [cor,fundo]=n>=85?["#0f6b3f","#e7f6ec"]:n>=60?["#92400e","#fff4e5"]:["#9f1d1d","#fde8e8"];
+  return `<b style="background:${fundo};color:${cor};border-radius:999px;padding:3px 10px;font-size:14px">${n}</b>`; }
+async function ocCarregar(){
+  const box=$("#ocTab"); if(!box) return;
+  await ocTipos();
+  const r=await sbc.rpc("ocorrencias_painel",{p_q:val("ocBusca")||null,p_so_com:!!($("#ocSoCom")||{}).checked});
+  if(r.error){ box.innerHTML=`<p class="small" style="color:var(--bad);padding:14px 16px">${esc(r.error.message)}</p>`; return; }
+  OC.lista=r.data||[]; ocDesenhar();
+}
+function ocDesenhar(){
+  const box=$("#ocTab"); if(!box) return; const L=OC.lista;
+  if(!L.length){ box.innerHTML=`<p class="muted small" style="padding:14px 16px">Ninguém encontrado.</p>`; return; }
+  box.innerHTML=`<table class="tbl"><thead><tr><th>Pessoa</th><th>É</th><th>Score</th><th>Ocorrências</th><th>Última</th><th></th></tr></thead><tbody>
+    ${L.map(u=>{ const tel=String(u.telefone||"").replace(/\D/g,"");
+      return `<tr><td><b>${esc(u.nome||"—")}</b>${u.placa?` <span class="muted small">${esc(String(u.placa).toUpperCase())}</span>`:""}
+          ${tel.length>=10?`<div class="small"><a href="https://wa.me/55${tel}" target="_blank" rel="noopener">${esc(fmtTel(tel))}</a></div>`:""}</td>
+        <td class="small">${u.tipo==="prestador"?(VEIC_ICO[u.veiculo]||"🏍")+" "+esc(CAD_VEIC[u.veiculo]||"motoboy"):"📦 empresa"}${u.cadastro&&u.cadastro!=="aprovado"?`<div class="muted small">${esc(u.cadastro)}</div>`:""}</td>
+        <td>${ocScoreTag(u.score)}</td>
+        <td class="small">${u.total?`<b>${u.ano}</b> no ano${Number(u.total)>Number(u.ano)?` · ${u.total} no total`:""}${u.ultimo_tipo?`<div class="muted small">${esc(ocRot(u.ultimo_tipo))}</div>`:""}`:`<span class="muted">nenhuma</span>`}</td>
+        <td class="small">${u.ultima?ptHa(u.ultima):"—"}</td>
+        <td><button class="btn sm sec" onclick="ocAbrir('${u.user_id}',${JSON.stringify(u.nome||"")})">Abrir</button></td></tr>`; }).join("")}
+    </tbody></table>`;
+}
+async function ocAbrir(uid, nome){
+  OC.uid=uid; await ocTipos();
+  const u=(OC.lista||[]).find(x=>x.user_id===uid)||{};
+  openModal(`<div class="modal-h">⚠️ ${esc(nome)} · score ${u.score!=null?u.score:"—"}</div>
+    <div class="modal-b" style="grid-template-columns:1fr;gap:12px">
+      <div class="pt-card" style="background:#f7f9fc">
+        <b>Registrar ocorrência</b>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+          <select id="ocTipo" style="flex:1;min-width:200px" onchange="ocTipoMudou()">${(OC.tipos||[]).map(t=>`<option value="${t.t}" data-p="${t.p}">${esc(t.r)} (${t.p>0?"+":""}${t.p})</option>`).join("")}</select>
+          <input id="ocPts" type="number" min="-50" max="20" step="1" style="width:92px" title="Pontos" value="${((OC.tipos||[])[0]||{}).p||-5}">
+        </div>
+        <textarea id="ocDesc" rows="2" maxlength="500" placeholder="O que aconteceu? (fica no histórico)" style="margin-top:8px"></textarea>
+        <div class="row" style="gap:8px;align-items:center;margin-top:8px"><span class="muted small">Pontos de -50 a +20. O score volta sozinho depois de 12 meses.</span><div class="spacer"></div>
+          <button class="btn" id="ocSalvar" onclick="ocCriar('${uid}',${JSON.stringify(nome||"")})">Registrar</button></div>
+      </div>
+      <div id="ocHist"><p class="muted small">Carregando histórico…</p></div>
+    </div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+  ocHistorico(uid);
+}
+function ocTipoMudou(){ const sel=$("#ocTipo"), p=$("#ocPts"); if(!sel||!p) return;
+  const o=sel.options[sel.selectedIndex]; if(o&&o.dataset.p!==undefined) p.value=o.dataset.p; }
+async function ocHistorico(uid){
+  const box=$("#ocHist"); if(!box) return;
+  const r=await sbc.rpc("ocorrencias_de",{p_user:uid});
+  if(r.error){ box.innerHTML=`<p class="small" style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
+  const L=r.data||[];
+  if(!L.length){ box.innerHTML=`<p class="muted small">Nenhuma ocorrência registrada.</p>`; return; }
+  box.innerHTML=`<b class="small">Histórico (${L.length})</b>`+L.map(o=>{
+    const velha=new Date(o.criado_em)<new Date(Date.now()-365*864e5);
+    return `<div style="border-top:1px solid var(--line);padding:8px 0;${o.removido_em?"opacity:.55":""}">
+      <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+        <b>${esc(ocRot(o.tipo))}</b>
+        <span class="tag ${o.pontos<0?"bad":"ok"}">${o.pontos>0?"+":""}${o.pontos}</span>
+        ${o.numero?`<span class="muted small">serviço #${o.numero}</span>`:""}
+        ${o.removido_em?`<span class="tag">desfeita</span>`:velha?`<span class="muted small">(mais de 12 meses — não conta no score)</span>`:""}
+        <div class="spacer"></div>
+        ${o.removido_em?"":`<button class="btn sm sec" onclick="ocDesfazer('${o.id}','${OC.uid}')">Desfazer</button>`}</div>
+      <div class="small">${esc(o.descricao)}</div>
+      <div class="muted small">${new Date(o.criado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})} · por ${esc(o.quem||"—")}${o.removido_em?` · desfeita por ${esc(o.quem_removeu||"—")}: “${esc(o.removido_motivo||"")}”`:""}</div></div>`;
+  }).join("");
+}
+async function ocCriar(uid, nome){
+  const tipo=val("ocTipo"), pts=Number(val("ocPts")), desc=val("ocDesc");
+  if(desc.trim().length<5){ toast("Descreva o que aconteceu"); $("#ocDesc").focus(); return; }
+  const b=$("#ocSalvar"); b.disabled=true; b.textContent="Salvando…";
+  const r=await sbc.rpc("ocorrencia_criar",{p_user:uid,p_tipo:tipo,p_pontos:pts,p_descricao:desc,p_servico:null});
+  b.disabled=false; b.textContent="Registrar";
+  if(r.error){ toast(r.error.message); return; }
+  $("#ocDesc").value=""; toast("Ocorrência registrada");
+  await ocCarregar(); const u=(OC.lista||[]).find(x=>x.user_id===uid);
+  const h=document.querySelector(".modal-h"); if(h&&u) h.textContent=`⚠️ ${nome} · score ${u.score}`;
+  ocHistorico(uid);
+}
+async function ocDesfazer(id, uid){
+  const m=prompt("Desfazer esta ocorrência?\n\nEla some do score mas continua no histórico, com o motivo.\n\nMotivo:","");
+  if(m===null) return;
+  if(String(m).trim().length<3){ toast("Diga por que está desfazendo"); return; }
+  const r=await sbc.rpc("ocorrencia_remover",{p_id:id,p_motivo:String(m).trim()});
+  if(r.error){ toast(r.error.message); return; }
+  toast("Ocorrência desfeita"); await ocCarregar(); ocHistorico(uid);
+}
 /* ---------- Comunicados gerais: um ADM escreve, OUTRO aprova, todos confirmam que leram ---------- */
 const CM={fila:[],aberto:null,uid:null};
 function cmCSS(){ if(document.getElementById("cmCss")) return; const st=document.createElement("style"); st.id="cmCss";
@@ -1938,7 +2057,7 @@ async function cmCriar(){
 async function cmDecidir(id,ok){ if(ok&&!confirm("Enviar esta mensagem agora?")) return;
   const r=await sbc.rpc("comunicado_decidir",{p_id:id,p_aprovar:ok}); if(r.error){ toast(r.error.message||"Erro"); return; } toast(ok?"Mensagem enviada":"Mensagem recusada"); cmAdmLista(); }
 async function cmCancelar(id){ await sbc.rpc("comunicado_cancelar",{p_id:id}); cmAdmLista(); }
-setInterval(()=>{ if(document.querySelector("#v-comunicados.on")&&document.visibilityState==="visible") cmAdmLista(); },10000);
+setInterval(()=>{ if(document.querySelector("#v-ocorrencias.on")&&OC.aba==="cm"&&document.visibilityState==="visible") cmAdmLista(); },10000);
 setInterval(async()=>{ try{ if(typeof S!=="undefined"&&S.uid&&["dono","admin"].includes(S.papel)&&document.visibilityState==="visible"&&document.getElementById("cmBadge")){ const r=await sbc.rpc("comunicados_adm"); if(!r.error&&Array.isArray(r.data)){ const p=r.data.filter(x=>x.status==="pendente"&&!x.meu).length; const bd=$("#cmBadge"); bd.textContent=p; bd.style.display=p?"":"none"; } } }catch(e){} },30000);
 
 
@@ -2294,10 +2413,10 @@ function ptMostrarRes(){
     <label style="margin-top:14px">Valor do frete para o ${PTA.veic==="moto"?"motoboy":"motorista"}</label>
     <div class="pt-stp">
       <button type="button" class="pt-stp-b" id="peMenos" aria-label="Diminuir R$ 1,00" onpointerdown="ptExtraHold(-1,event)" onpointerup="ptExtraSolta()" onpointerleave="ptExtraSolta()" onpointercancel="ptExtraSolta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ptExtraPasso(-1)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <div class="pt-stp-v"><div><span>R$</span><b id="peValor">${String(R.valor).replace(".",",")}</b></div><small id="peValSub"></small></div>
+      <div class="pt-stp-v"><div><span>R$</span><input id="peValor" class="pt-stp-i" inputmode="decimal" autocomplete="off" aria-label="Valor do frete" value="${String(R.valor).replace(".",",")}" oninput="ptValorDigita()" onblur="ptValorPronto()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></div><small id="peValSub"></small></div>
       <button type="button" class="pt-stp-b mais" aria-label="Aumentar R$ 1,00" onpointerdown="ptExtraHold(1,event)" onpointerup="ptExtraSolta()" onpointerleave="ptExtraSolta()" onpointercancel="ptExtraSolta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ptExtraPasso(1)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
-    <div class="pt-stp-n"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b93c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>A tabela oficial é o <b>mínimo</b>. Você pode oferecer mais para chamar mais motoboys, nunca menos. Cada toque soma R$ 1,00 (segure para subir mais rápido).</span></div>
+    <div class="pt-stp-n"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b93c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>A tabela oficial é o <b>mínimo</b>. Você pode oferecer mais para chamar mais motoboys, nunca menos. <b>Toque no valor e digite</b> quanto quer pagar, ou use o − e o + (segure para ir mais rápido).</span></div>
     <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}<div id="peExtraL" class="sp-ex"><span>Extra que você oferece</span><b></b></div></div>
     ${(T=>`<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`)(spTab())}
     <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${brl(taxa)} por serviço</b></div>
@@ -2309,8 +2428,21 @@ function ptEncUI(){ const sw=$("#peEncT"); if(!sw) return; const bl=ptEncBloq(PT
 function ptExtraPasso(d){ const R=PTA.rota; if(!R) return; const n=Math.max(0,Math.min(100,(PTA.extra||0)+d)); if(n===(PTA.extra||0)) return; PTA.extra=n; ptExtraAtual(); }
 function ptExtraHold(d,ev){ if(ev&&ev.preventDefault) ev.preventDefault(); ptExtraSolta(); ptExtraPasso(d); PTA.tEx0=setTimeout(()=>{ PTA.tEx=setInterval(()=>ptExtraPasso(d),110); },420); }
 function ptExtraSolta(){ clearTimeout(PTA.tEx0); clearInterval(PTA.tEx); }
-function ptExtraAtual(){ const R=PTA.rota; if(!R) return; const e=PTA.extra||0; R.valor=R.base+e;
-  const v=$("#peValor"); if(v) v.textContent=String(R.valor).replace(".",",");
+/* quem envia digita o valor direto; a tabela é o piso e o extra vai até R$ 100 (limite do servico_soltar) */
+const PT_EXTRA_MAX=100;
+const ptValorLe = el => { const t=String((el&&el.value)||"").replace(/[^\d,.]/g,"");
+  return Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):t); };
+function ptValorDigita(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return;
+  const v=ptValorLe(el); if(!isFinite(v)) return;
+  PTA.extra=Math.max(0,Math.min(PT_EXTRA_MAX,Math.round((v-R.base)*100)/100));
+  ptExtraAtual(true); }
+function ptValorPronto(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return;
+  const v=ptValorLe(el);
+  if(!isFinite(v)||v<R.base){ PTA.extra=0; if(el.value.trim()!=="") toast("A tabela oficial é o mínimo: "+brl(R.base)); }
+  else if(v>R.base+PT_EXTRA_MAX){ PTA.extra=PT_EXTRA_MAX; toast("O extra pode ser de no máximo "+brl(PT_EXTRA_MAX)); }
+  ptExtraAtual(); }
+function ptExtraAtual(digitando){ const R=PTA.rota; if(!R) return; const e=PTA.extra||0; R.valor=R.base+e;
+  const v=$("#peValor"); if(v&&!digitando) v.value=String(R.valor).replace(".",",");
   const sub=$("#peValSub"); if(sub) sub.textContent="Tabela "+brl(R.base)+(e?" · extra "+brl(e):"");
   const l=$("#peExtraL"); if(l){ l.style.display=e?"":"none"; l.querySelector("b").textContent="+ "+brl(e); }
   const m=$("#peMenos"); if(m){ m.disabled=!e; m.style.opacity=e?1:.4; }
@@ -3874,7 +4006,7 @@ function render(){
   if(v==="v-central" && document.body.classList.contains("perfil-central") && !render._ct){ render._ct=1; ctCarregar(); }
   if(v==="v-equipe"){ renderEquipe(); if(SB && window.RL_CENTRAL && ["admin","dono"].includes(S.papel) && !render._cad){ render._cad=1; renderCadastros(); setTimeout(()=>{render._cad=0;},15000); } }
   if(v==="v-suporte") supLista();
-  if(v==="v-comunicados") cmAdmLista();
+  if(v==="v-ocorrencias"){ if(OC.aba==="cm") cmAdmLista(); else ocCarregar(); }
   if(v==="v-relatorios") renderRelatorios();
   if(v==="v-operacional"){ renderOperacional(); if(document.body.classList.contains("perfil-central")) mmIniciar(); }
   if(v==="v-financeiro") renderFinanceiro();
