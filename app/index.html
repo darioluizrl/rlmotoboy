@@ -1001,7 +1001,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
       </div>
       <div class="cards" id="cfgKpis"></div>
       <div class="panel"><div class="tbl-wrap" id="cfgTab"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
-      <p class="muted small">Empresas, pessoas, motoboys e motoristas entram por <b>convite</b> (aba Motoboys e motoristas → Convites e cadastros). <b>Remover</b> tira o acesso e guarda o histórico; dá para restaurar depois.</p>
+      <p class="muted small">Empresas, pessoas, motoboys e motoristas normalmente entram por <b>convite</b> (aba Motoboys e motoristas → Convites e cadastros). Quem já criou o acesso e ficou em <b>Só criou o acesso</b> você também libera aqui, em <b>Liberar como…</b> — inclusive como empresa (solta serviço) ou motoboy/motorista: aí você preenche o cadastro dela e ele vai para a aprovação normal. <b>Remover</b> tira o acesso e guarda o histórico; dá para restaurar depois.</p>
     </div>
     <div id="cfgReg"><div class="cfg-grid" id="cfgRegBox"><p class="muted small">Carregando…</p></div></div>
   </section>
@@ -3440,6 +3440,12 @@ async function cfgCarregar(){
   if(r.error){ $("#cfgTab").innerHTML=`<p class="small" style="color:var(--bad);padding:14px 16px">${esc(r.error.message)}</p>`; return; }
   CFGU.lista=r.data||[]; cfgDesenhar(); render._cfg=0;
 }
+const CFG_EQUIPE=["admin","funcionario","orcamento"], CFG_USA=["contratante","prestador"];
+function cfgOpPapel(u,k){
+  const op=p=>`<option value="${p}" ${u.papel===p?"selected":""}>${CFG_PAPEL[p]}</option>`;
+  if(k!=="acesso") return CFG_EQUIPE.map(op).join("");                      /* já é da equipe: só troca entre os perfis da equipe */
+  return `<option value="">Liberar como…</option><optgroup label="Equipe do Soltou, Pegou">${CFG_EQUIPE.map(op).join("")}</optgroup><optgroup label="Quem usa o sistema">${CFG_USA.map(op).join("")}</optgroup>`;
+}
 function cfgDesenhar(){
   const L=CFGU.lista, g=u=>cfgGrupo(u);
   const n={equipe:0,contratante:0,prestador:0,acesso:0,bloq:0,removido:0};
@@ -3462,8 +3468,7 @@ function cfgDesenhar(){
     if(k==="dono") ac=`<span class="muted small">—</span>`;
     else if(k==="removido") ac=`<button class="btn sm sec" onclick="cfgRemover('${id}',false)">Restaurar</button>`;
     else {
-      if(k==="equipe"||k==="acesso") ac+=`<select style="width:auto;padding:5px 8px" title="Perfil na equipe" onchange='cfgPapel(${em},this.value,this)'>
-          ${k==="acesso"?`<option value="">Liberar como…</option>`:""}${["admin","funcionario","orcamento"].map(p=>`<option value="${p}" ${u.papel===p?"selected":""}>${CFG_PAPEL[p]}</option>`).join("")}</select>`;
+      if(k==="equipe"||k==="acesso") ac+=`<select style="width:auto;padding:5px 8px" title="${k==="acesso"?"Liberar como":"Perfil na equipe"}" onchange='cfgPapel(${em},this.value,this)'>${cfgOpPapel(u,k)}</select>`;
       if(u.envia && u.tipo) ac+= u.gestao?`<button class="btn sm in" title="Painel de gestão liberado — clique para desligar" onclick="cfgGestao('${id}',false)">📊 Gestão liberada</button>`
                                      :`<button class="btn sm sec" onclick="cfgGestao('${id}',true)">📊 Liberar gestão</button>`;
       if(k!=="acesso"){ const bl=st==="Bloqueado";
@@ -3477,9 +3482,54 @@ function cfgDesenhar(){
 }
 async function cfgPapel(email, papel, sel){
   if(!papel) return;
+  if(CFG_USA.includes(papel)){ if(sel) sel.value=""; return cfgLiberarPerfil(email,papel); }   /* motoboy / empresa: precisa dos dados do cadastro */
   const r=await sbc.rpc("cfg_definir_papel",{p_email:email,p_papel:papel});
   if(r.error){ toast(r.error.message); if(sel) cfgDesenhar(); return; }
   toast("Perfil: "+CFG_PAPEL[papel]); cfgCarregar();
+}
+/* liberar quem só criou o acesso como empresa (solta serviço) ou motoboy/motorista.
+   Pede os mesmos campos do cadastro que a pessoa faria, e o cadastro entra como
+   "Aguardando aprovação" em Cadastros, com os documentos, igual a qualquer outro. */
+function cfgLibDoc(){ const pj=val("clPes")==="pj";
+  $("#clDocL").textContent=pj?"CNPJ *":"CPF *"; $("#clNoL").textContent=pj?"Razão social *":"Nome completo *";
+  $("#clDoc").placeholder=pj?"00.000.000/0000-00":"000.000.000-00"; }
+async function cfgLiberarPerfil(email, tipo){
+  const rec=tipo==="prestador"; await veicLib(); bancosFill();
+  openModal(`<div class="modal-h">${rec?"🏍 Liberar como motoboy / motorista":"📦 Liberar como empresa / pessoa (solta serviço)"}</div>
+    <div class="modal-b" style="grid-template-columns:1fr 1fr">
+      <p class="muted small" style="margin:0;grid-column:1/-1">Para <b>${esc(email)}</b>, que já criou o acesso. Preencha o que a pessoa preencheria no cadastro dela. Depois o cadastro aparece em <b>Cadastros → Aguardando aprovação</b> e você aprova como sempre, conferindo os documentos.</p>
+      <div><label>Pessoa</label><select id="clPes" onchange="cfgLibDoc()"><option value="pf">Pessoa física (CPF)</option><option value="pj">Empresa / MEI (CNPJ)</option></select></div>
+      <div><label id="clDocL">CPF *</label><input id="clDoc" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></div>
+      <div style="grid-column:1/-1"><label id="clNoL">Nome completo *</label><input id="clNo" placeholder="Nome e sobrenome" autocomplete="off"></div>
+      <div><label>WhatsApp com DDD *</label><input id="clTe" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off"></div>
+      <div><label>Cidade</label><input id="clCi" placeholder="Ex.: São Bernardo do Campo" autocomplete="off"></div>
+      ${rec?`<div><label>Veículo *</label><select id="clVei"><option value="">Selecione…</option>${Object.entries(CAD_VEIC).map(([k,l])=>`<option value="${k}" ${veicOk(k)?"":"disabled"}>${l}${veicOk(k)?"":" (em breve)"}</option>`).join("")}</select></div>
+      <div><label>Placa *</label><input id="clPla" style="text-transform:uppercase" placeholder="ABC-1D23" autocomplete="off"></div>
+      <div><label>Modelo</label><input id="clMod" placeholder="Ex.: CG 160, Fiorino" autocomplete="off"></div>
+      <div><label>Validade da CNH</label><input type="date" id="clCnh"></div>`:""}
+      <div style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px"><b>💳 Dados PIX *</b> <span class="muted small">— obrigatório, igual no cadastro que a pessoa faz.</span></div>
+      <div><label>Tipo da chave *</label><select id="clPixT"><option value="">Selecione…</option>${PIX_TIPOS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div><label>Chave PIX *</label><input id="clPixK" autocomplete="off"></div>
+      <div><label>Nome do titular da conta *</label><input id="clPixN" placeholder="Como aparece no banco" autocomplete="off"></div>
+      <div><label>Banco *</label><input id="clPixB" list="bancosBR" placeholder="Ex.: Nubank, Itaú, Caixa" autocomplete="off"></div>
+    </div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="clOk">Criar cadastro</button></div>`);
+  $("#clOk").onclick=async()=>{
+    const pes=val("clPes"), doc=soNum(val("clDoc")), tel=soNum(val("clTe"));
+    if(val("clNo").length<3){ toast("Informe o nome completo"); $("#clNo").focus(); return; }
+    if(pes==="pf" && !cpfOk(doc)){ toast("CPF inválido. Confira os números."); $("#clDoc").focus(); return; }
+    if(pes==="pj" && !cnpjOk(doc)){ toast("CNPJ inválido. Confira os números."); $("#clDoc").focus(); return; }
+    if(tel.length<10||tel.length>11){ toast("WhatsApp com DDD inválido."); $("#clTe").focus(); return; }
+    const px=ptPixLer("cl"); if(px.erro){ toast(px.erro); return; }
+    const d={envia:!rec, recebe:rec, pessoa:pes, nome:val("clNo"), documento:doc, telefone:tel, cidade:val("clCi"), ...px.d};
+    if(rec){ if(!val("clVei")){ toast("Escolha o veículo."); $("#clVei").focus(); return; }
+      Object.assign(d,{veiculo:val("clVei"), placa:val("clPla").replace(/[^A-Za-z0-9]/g,""), modelo:val("clMod"), cnh_validade:val("clCnh")||null});
+      if(d.placa.length!==7){ toast("Placa inválida (7 letras e números)."); $("#clPla").focus(); return; } }
+    const b=$("#clOk"); b.disabled=true; b.textContent="Criando…";
+    const r=await sbc.rpc("cfg_liberar_perfil",{p_email:email,p_tipo:tipo,p_dados:d});
+    if(r.error){ b.disabled=false; b.textContent="Criar cadastro"; toast(r.error.message); return; }
+    closeModal(); toast(`Cadastro criado — aguardando aprovação em Cadastros`); cfgCarregar();
+  };
 }
 function cfgConfirmar(titulo, texto, botao, fn){
   openModal(`<div class="modal-h">${titulo}</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${texto}</p></div>
@@ -6152,7 +6202,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="36fb2649a1";
+<script>(function(){var V="586ba978b3";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
