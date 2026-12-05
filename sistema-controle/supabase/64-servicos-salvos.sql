@@ -1,0 +1,1 @@
+-- 64: serviços favoritos (modelos de O.S. salvos por quem envia). Aplicada via migration 'servicos_salvos': tabela servicos_salvos(user_id, apelido, dados jsonb) com RLS do dono.
