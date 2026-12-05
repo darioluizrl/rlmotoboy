@@ -598,31 +598,6 @@ body.so-portal #login{background:#f6f4f1}
 .pt-env .pt-obs summary{font-size:12px}
 .pt-env #peCalc{position:sticky;bottom:70px;z-index:5;box-shadow:0 -10px 16px #0d1b2a}
 /* ===== Tela de enviar — modelo L compacto, tela única e escura ===== */
-/* ===== tema escuro =====
-   O CSS do sistema é quase todo em variáveis, então o tema troca a paleta em vez de
-   remendar tela por tela. Os poucos lugares com branco cravado (inputs, .btn.sec, th e a
-   borda clara de .card/.panel) vêm logo abaixo. */
-body.tema-escuro{
-  --bg:#0d1b2a; --card:#15212e; --ink:#eef3f8; --ink2:#eef3f8; --muted:#8fa3b5; --line:#24354a;
-  --brand-l:#3a2013; --in-l:#12291f; --out-l:#13203a; --warn-l:#33280f; --bad-l:#331a1a;
-  background:#0d1b2a; color:#eef3f8;
-}
-body.tema-escuro .card,body.tema-escuro .panel,body.tema-escuro .cbox,body.tema-escuro .kt{border-color:var(--line)!important;box-shadow:none!important}
-body.tema-escuro input,body.tema-escuro select,body.tema-escuro textarea{background:#101c29;color:var(--ink);border-color:var(--line)}
-body.tema-escuro input::placeholder,body.tema-escuro textarea::placeholder{color:#64788c}
-body.tema-escuro .btn.sec{background:#1d2b3a;color:var(--ink);border-color:var(--line)}
-body.tema-escuro .btn.sec:hover{background:#26384c}
-body.tema-escuro th{background:#101c29;color:var(--muted)}
-/* o app: a casca e os cartões que tinham branco cravado */
-body.tema-escuro #login,body.tema-escuro #loginBox{background:var(--bg);color:var(--ink)}
-body.tema-escuro .pt-ganhos,body.tema-escuro .rel-btn,body.tema-escuro .pt-enc{background:#15212e;border-color:var(--line);color:var(--ink)}
-body.tema-escuro .pt-fixo{background:var(--bg)}
-body.tema-escuro .pt-abas{background:var(--bg)}
-body.tema-escuro .pt-aba{color:var(--muted)}body.tema-escuro .pt-aba.on{color:var(--brand)}
-/* botões de período da Gestão: eram <button> cru, pegavam o branco do navegador */
-body.tema-escuro .gs-fil>button{background:#1d2b3a;color:var(--ink);border-color:var(--line)}
-body.tema-escuro .gs-fil>button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
-body.tema-escuro tbody tr:hover{background:#1a2735}
 body.so-env-dark #login,body.so-env-dark #loginBox{background:#0d1b2a!important;color:#fff}
 body.so-env-dark .pt-fixo{background:#0d1b2a!important;box-shadow:none!important}
 body.so-env-dark .pt-fixo>div:first-child{border-bottom:0!important}
@@ -2133,7 +2108,7 @@ async function ptApp(){
   spSaldoAtualizar();
 }
 function ptAba(a){
-  PTA.aba=a; document.body.classList.add("tema-escuro"); document.body.classList.toggle("so-env-dark",a==="enviar"); if(PT.adm) lsSet("rl_modo_aba",a); document.querySelectorAll(".pt-aba").forEach(b=>b.classList.toggle("on",b.dataset.a===a));
+  PTA.aba=a; document.body.classList.toggle("so-env-dark",a==="enviar"); if(PT.adm) lsSet("rl_modo_aba",a); document.querySelectorAll(".pt-aba").forEach(b=>b.classList.toggle("on",b.dataset.a===a));
   if(a!=="receber" && !PT.p.disponivel) ptPararGps();
   $("#loginBox").style.maxWidth=a==="gestao"?"1240px":"980px";
   if(a==="enviar") ptEnviarTela(); else if(a==="gestao") ptGestaoTela(); else if(a==="receber") ptReceberTela(); else portalTela();
@@ -6582,7 +6557,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="ac3b9fe67f";
+<script>(function(){var V="79c6871c28";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
