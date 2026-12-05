@@ -1455,6 +1455,31 @@ const CAD_TIPO={prestador:"Prestador (motoboy / motorista)", contratante:"Contra
 const ptRecebe = p => p && (p.recebe!=null ? !!p.recebe : p.tipo==="prestador");
 const ptEnvia  = p => p && (p.envia!=null ? !!p.envia : p.tipo==="contratante");
 const tipoTxt  = p => ptEnvia(p)&&ptRecebe(p) ? "Envia e recebe serviços" : ptRecebe(p) ? "Recebe serviços (motoboy / motorista)" : "Envia serviços (empresa / pessoa)";
+/* o adm vê todos os tipos de cadastro, em palavras — e pode filtrar por tipo.
+   Um cadastro pode ser de mais de um tipo (motoboy que também solta serviço), então
+   os filtros se sobrepõem de propósito: "Motoboys" traz todo mundo que pega serviço de moto. */
+const CAD_TIPOS=[["","Todos os tipos"],["motoboy","Motoboys"],["motorista","Motoristas"],["empresa","Empresas (CNPJ)"],["pessoa","Pessoas (CPF)"],["ambos","Pega e solta"],["equipe","Equipe"]];
+const cadEhMoto = p => !p.veiculo || p.veiculo==="moto";
+function cadTipoNome(p){
+  const r=ptRecebe(p), e=ptEnvia(p), ico=VEIC_ICO[p.veiculo]||"🏍", veic=CAD_VEIC[p.veiculo]||"";
+  if(p.equipe) return "🛠 Equipe";
+  const base = r ? (cadEhMoto(p) ? "🏍 Motoboy" : `${ico} Motorista${veic?" ("+veic+")":""}`)
+                 : (p.pessoa==="pj" ? "🏢 Empresa" : "👤 Pessoa");
+  if(r&&e) return base+" · também solta serviço";
+  if(r) return base;
+  return base+" · solta serviço";
+}
+function cadTipoTem(p,k){
+  if(!k) return true;
+  if(k==="equipe") return !!p.equipe;
+  if(p.equipe) return false;
+  if(k==="motoboy")  return ptRecebe(p) && cadEhMoto(p);
+  if(k==="motorista") return ptRecebe(p) && !cadEhMoto(p);
+  if(k==="empresa")  return ptEnvia(p) && p.pessoa==="pj";
+  if(k==="pessoa")   return ptEnvia(p) && p.pessoa!=="pj";
+  if(k==="ambos")    return ptEnvia(p) && ptRecebe(p);
+  return true;
+}
 const CAD_VEIC={moto:"Moto", carro:"Carro", utilitario:"Utilitário", caminhao:"Caminhão"};
 const VEIC_ICO={moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"};
 /* que tipos de serviço cada veículo atende (igual ao banco) */
@@ -3408,7 +3433,7 @@ function ptDesenharLista(){
 }
 
 /* ---------- painel do administrador: convites e cadastros ---------- */
-const CAD={filtro:""};
+const CAD={filtro:"",tipo:""};
 async function renderCadastros(){
   const pn=$("#cadPanel"); if(!pn) return;
   if(!SB || !window.RL_CENTRAL || !["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; } pn.style.display="";
@@ -3422,12 +3447,12 @@ async function renderCadastros(){
   CAD.convites=cv.data; CAD.perfis=pf.data; CAD.docs=dc.data||[]; CAD.membros=(mb&&mb.data)||[];
   const pend=CAD.perfis.filter(p=>p.status==="pendente").length;
   $("#cadPend").textContent=pend?`${pend} aguardando aprovação`:"";
-  const lista=CAD.perfis.filter(p=>!CAD.filtro||(CAD.filtro==="faltando"?cadFaltando(p).length>0:p.status===CAD.filtro));
+  const lista=CAD.perfis.filter(p=>cadTipoTem(p,CAD.tipo)).filter(p=>!CAD.filtro||(CAD.filtro==="faltando"?cadFaltando(p).length>0:p.status===CAD.filtro));
   const nSt=k=>CAD.perfis.filter(p=>p.status===k).length, nFalta=CAD.perfis.filter(p=>cadFaltando(p).length).length;
   const kpis=[["Todos","",CAD.perfis.length],["Em análise","pendente",nSt("pendente")],["Com pendência","faltando",nFalta],["Aprovados","aprovado",nSt("aprovado")],["Recusados","recusado",nSt("recusado")],["Bloqueados","bloqueado",nSt("bloqueado")]];
   const ndocs=u=>new Set(CAD.docs.filter(d=>d.user_id===u).map(d=>d.tipo)).size;
   const conv=CAD.convites.map(c=>{ const venc=c.expira_em&&new Date(c.expira_em)<new Date(); const ok=c.ativo&&!venc&&c.usos<c.usos_max;
-    return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Prestador":"Contratante"}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
+    return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Motoboy / motorista":"Empresa / pessoa"}${c.ambos?`<div class="muted small">pega e solta</div>`:""}${c.para_user?`<div class="muted small">pessoal</div>`:""}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
       <td><span class="tag ${ok?"s-Concluída":"s-Cancelada"}">${ok?"Ativo":!c.ativo?"Desativado":venc?"Vencido":"Esgotado"}</span></td>
       <td style="white-space:nowrap">${ok?`<button class="btn ghost sm" onclick="cadCopiar('${esc(c.codigo)}')">Copiar link</button><a class="btn ghost sm" target="_blank" rel="noopener" href="${cadWhats(c)}">WhatsApp</a>`:""}
         <button class="btn ghost sm" onclick="cadConviteQuem('${esc(c.codigo)}')">👥 Quem entrou (${CAD.perfis.filter(p=>p.convite===c.codigo).length})</button>
@@ -3438,10 +3463,12 @@ async function renderCadastros(){
     <div class="tbl-wrap">${CAD.convites.length?`<table><tr><th>Código</th><th>Para</th><th>Usos</th><th>Validade</th><th>Situação</th><th></th></tr>${conv}</table>`:`<p class="muted small" style="padding:0 16px">Nenhum convite ainda. Crie um e mande o link no grupo de WhatsApp.</p>`}</div>
     <div style="padding:14px 16px 0" class="row"><b>Cadastros</b></div>
     <div class="cad-kpis">${kpis.map(([l,k,n])=>`<button class="cad-kpi ${CAD.filtro===k?"on":""} ${k==="faltando"&&n?"alerta":""}" onclick="CAD.filtro='${k}';renderCadastros()"><span>${l}</span><b>${n}</b></button>`).join("")}</div>
-    <div style="padding:4px 16px 4px" class="row"><div class="spacer"></div>
+    <div style="padding:4px 16px 4px" class="row">
+      <select style="width:auto" onchange="CAD.tipo=this.value;renderCadastros()">${CAD_TIPOS.map(([k,l])=>`<option value="${k}" ${CAD.tipo===k?"selected":""}>${l} (${CAD.perfis.filter(x=>cadTipoTem(x,k)).length})</option>`).join("")}</select>
+      <div class="spacer"></div>
       <select style="width:auto" onchange="CAD.filtro=this.value;renderCadastros()">${[["","Todos"],["pendente","Aguardando aprovação"],["faltando","Com algo faltando"],["aprovado","Aprovados"],["recusado","Recusados"],["bloqueado","Bloqueados"]].map(([k,l])=>`<option value="${k}" ${CAD.filtro===k?"selected":""}>${l}</option>`).join("")}</select></div>
     <div class="tbl-wrap">${lista.length?`<table><tr><th>Nome</th><th>Tipo</th><th>Veículo</th><th>WhatsApp</th><th>Docs</th><th>O que falta</th><th>Situação</th><th>Liberado por</th></tr>${lista.map(p=>`<tr class="clic" onclick="cadAbrir('${p.user_id}')">
-      <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}</div>${cadAcoesHtml(p)}</td><td>${ptEnvia(p)&&ptRecebe(p)?"Envia e recebe":ptRecebe(p)?"Recebe":"Envia"}${p.pessoa==="pj"?" · PJ":""}</td>
+      <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}</div>${cadAcoesHtml(p)}</td><td>${cadTipoNome(p)}<div class="muted small">${p.pessoa==="pj"?"CNPJ":"CPF"}</div></td>
       <td>${ptRecebe(p)?esc((CAD_VEIC[p.veiculo]||"")+" "+fmtPlaca(p.placa)):"—"}</td><td>${esc(fmtTel(p.telefone))}</td>
       <td>${ndocs(p.user_id)}/${cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td>${cadFaltaHtml(p)}</td><td><span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span><div class="muted small">desde ${dataBR(p.atualizado_em)}</div>${cadBloqInfo(p)}</td><td class="small">${cadLiberouHtml(p)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>`;
 }
@@ -6546,7 +6573,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="305a6db610";
+<script>(function(){var V="abf2bc3ff7";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
