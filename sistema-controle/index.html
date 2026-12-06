@@ -1124,7 +1124,7 @@ function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.appe
 function notice(msg){ const n=$("#notice"); n.textContent=msg||""; n.classList.toggle("show",!!msg); }
 
 /* ---------- navegação ---------- */
-const VIEWS = ["painel","dashboard","movs","orcamentos","operacional","clientes","equipe","financeiro","relatorios","central","suporte","config"];
+const VIEWS = ["painel","dashboard","movs","orcamentos","operacional","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config"];
 function show(v){
   if(!VIEWS.includes(v)) v="painel";
   if(S.papel==="orcamento" && v!=="operacional") v="orcamentos";
