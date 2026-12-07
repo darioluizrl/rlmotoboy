@@ -186,7 +186,8 @@ body:not(.perfil-central) .so-central{display:none!important}
 .cfg-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
 .cfg-card h3{margin:0 0 4px;font-size:15px}.cfg-card .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .cfg-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-body.perfil-orc #nav button:not([data-v="orcamentos"]):not([data-v="operacional"]){display:none}
+body.perfil-orc #nav button:not([data-v="orcamentos"]):not([data-v="painel"]){display:none}
+body.perfil-orc #pnResumo,body.perfil-orc #pnResumo2{display:none}
 .cad-acs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.cad-acs .btn{padding:4px 9px;font-size:12px}
 .sup-badge{background:#e03131;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:4px}
 .sup-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:12px}@media(max-width:820px){.sup-grid{grid-template-columns:1fr}}
@@ -677,7 +678,6 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
     <button data-v="movs">Entradas e saídas</button>
     <button data-v="orcamentos">Orçamentos</button>
     <button data-v="clientes">Clientes</button>
-    <button data-v="operacional">Operacional</button>
     <button data-v="equipe">Motoboys e motoristas</button>
     <button data-v="financeiro">Financeiro</button>
     <button data-v="relatorios">Relatórios</button>
@@ -692,29 +692,55 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
 <main>
   <div class="notice" id="notice"></div>
 
-  <!-- PAINEL -->
+  <!-- PAINEL (agora junto com o antigo "Operacional": o mapa em tempo real fica sempre visível aqui) -->
   <section class="view on" id="v-painel">
-    <div class="row" style="margin-bottom:14px">
-      <div><h2>Painel do dia</h2><p class="sub" id="hojeTxt" style="margin:0"></p></div>
+    <div id="pnResumo">
+      <div class="row" style="margin-bottom:14px">
+        <div><h2>Painel do dia</h2><p class="sub" id="hojeTxt" style="margin:0"></p></div>
+        <div class="spacer"></div>
+        <button class="btn mov-novo in" onclick="openMov('entrada')">+ Entrada</button>
+        <button class="btn mov-novo out" onclick="openMov('saida')">+ Saída</button>
+      </div>
+      <div class="cards" id="kpis"></div>
+    </div>
+
+    <!-- mapa da operação em tempo real (antes era a aba separada "Operacional") -->
+    <div class="row" style="margin:14px 0;flex-wrap:wrap;gap:8px">
+      <div><h2 style="font-size:17px;margin:0">🗺 Mapa da operação</h2><p class="sub" style="margin:0">Rastreio de todas as corridas · atualiza sozinho</p></div>
       <div class="spacer"></div>
-      <button class="btn mov-novo in" onclick="openMov('entrada')">+ Entrada</button>
-      <button class="btn mov-novo out" onclick="openMov('saida')">+ Saída</button>
+      <label class="small muted" style="display:flex;align-items:center;gap:6px">Mostrar rastreios dos últimos
+        <select id="opsDias" style="width:auto" onchange="renderOperacional(true)"><option value="1">24 horas</option><option value="3" selected>3 dias</option><option value="7">7 dias</option></select></label>
+      <button class="btn sec" onclick="renderOperacional(true)">Atualizar</button>
+      <a class="btn" id="opsFull" target="_blank" rel="noopener" href="#">🔴 Abrir mapa ao vivo ↗</a>
     </div>
-    <div class="cards" id="kpis"></div>
-    <div class="panel" id="pnMapaBox" style="display:none"><div class="panel-h">🗺 Mapa ao vivo <span class="muted small" id="pnMapaInfo" style="font-weight:500"></span><span class="spacer"></span><button class="btn sm sec" onclick="show('operacional')">Abrir mapa completo</button></div><div id="pnMapa" style="height:300px"></div></div>
-    <div class="grid2">
-      <div class="panel">
-        <div class="panel-h">Em andamento <span class="muted small" id="andCount"></span></div>
-        <div class="tbl-wrap"><table id="tAndamento"></table></div>
+    <div class="panel mm-panel so-central"><div class="mm-head"><b>🗺 Mapa da operação</b><span class="muted small" id="mmInfo"></span></div>
+      <div class="mm-grid"><div id="mmMapa" class="mm-mapa"></div><div class="mm-lado"><div class="mm-cnt" id="mmCnt"></div>
+        <div class="mm-fil"><button class="on" data-f="" onclick="mmFil('')">Todos</button><button data-f="livre" onclick="mmFil('livre')">Livres</button><button data-f="ocupado" onclick="mmFil('ocupado')">Em serviço</button></div>
+        <div id="mmLista" class="mm-lista"></div></div></div></div>
+    <div class="panel" id="opsFrameBox" style="padding:0;overflow:hidden"><iframe id="opsFrame" title="Mapa da operação" style="width:100%;height:74vh;border:0;display:block"></iframe></div>
+    <div class="panel ops-nat" id="opsNat" style="display:none">
+      <div class="ops-mapa"><img id="opsImg" alt="Mapa da operação"><div id="opsMapMsg" class="muted small"></div></div>
+      <div class="ops-lado"><div id="opsCnt" class="ops-cnt"></div>
+        <div class="ops-fil"><button class="btn sec on" id="opsFA" onclick="opsFil('ativos')">Em andamento</button><button class="btn sec" id="opsFT" onclick="opsFil('todos')">Todos</button></div>
+        <div id="opsLst"></div><p class="muted small" id="opsHora"></p></div>
+    </div>
+    <p class="muted small" id="opsInfo" style="margin-top:8px"></p>
+
+    <div id="pnResumo2">
+      <div class="grid2">
+        <div class="panel">
+          <div class="panel-h">Em andamento <span class="muted small" id="andCount"></span></div>
+          <div class="tbl-wrap"><table id="tAndamento"></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h">Equipe hoje</div>
+          <div class="tbl-wrap"><table id="tEquipeHoje"></table></div>
+        </div>
       </div>
       <div class="panel">
-        <div class="panel-h">Equipe hoje</div>
-        <div class="tbl-wrap"><table id="tEquipeHoje"></table></div>
+        <div class="panel-h">Últimos lançamentos</div>
+        <div class="tbl-wrap"><table id="tUltimos"></table></div>
       </div>
-    </div>
-    <div class="panel">
-      <div class="panel-h">Últimos lançamentos</div>
-      <div class="tbl-wrap"><table id="tUltimos"></table></div>
     </div>
   </section>
 
@@ -1031,28 +1057,6 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
   </section>
 
   <!-- RELATÓRIOS -->
-  <section class="view" id="v-operacional">
-    <div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:8px">
-      <div><h2>Operacional</h2><p class="sub" style="margin:0">Mapa com o rastreio de todas as corridas · atualiza sozinho</p></div>
-      <div class="spacer"></div>
-      <label class="small muted" style="display:flex;align-items:center;gap:6px">Mostrar rastreios dos últimos
-        <select id="opsDias" style="width:auto" onchange="renderOperacional(true)"><option value="1">24 horas</option><option value="3" selected>3 dias</option><option value="7">7 dias</option></select></label>
-      <button class="btn sec" onclick="renderOperacional(true)">Atualizar</button>
-      <a class="btn" id="opsFull" target="_blank" rel="noopener" href="#">🔴 Abrir mapa ao vivo ↗</a>
-    </div>
-    <div class="panel mm-panel so-central"><div class="mm-head"><b>🗺 Mapa da operação</b><span class="muted small" id="mmInfo"></span></div>
-      <div class="mm-grid"><div id="mmMapa" class="mm-mapa"></div><div class="mm-lado"><div class="mm-cnt" id="mmCnt"></div>
-        <div class="mm-fil"><button class="on" data-f="" onclick="mmFil('')">Todos</button><button data-f="livre" onclick="mmFil('livre')">Livres</button><button data-f="ocupado" onclick="mmFil('ocupado')">Em serviço</button></div>
-        <div id="mmLista" class="mm-lista"></div></div></div></div>
-    <div class="panel" id="opsFrameBox" style="padding:0;overflow:hidden"><iframe id="opsFrame" title="Mapa da operação" style="width:100%;height:74vh;border:0;display:block"></iframe></div>
-    <div class="panel ops-nat" id="opsNat" style="display:none">
-      <div class="ops-mapa"><img id="opsImg" alt="Mapa da operação"><div id="opsMapMsg" class="muted small"></div></div>
-      <div class="ops-lado"><div id="opsCnt" class="ops-cnt"></div>
-        <div class="ops-fil"><button class="btn sec on" id="opsFA" onclick="opsFil('ativos')">Em andamento</button><button class="btn sec" id="opsFT" onclick="opsFil('todos')">Todos</button></div>
-        <div id="opsLst"></div><p class="muted small" id="opsHora"></p></div>
-    </div>
-    <p class="muted small" id="opsInfo" style="margin-top:8px"></p>
-  </section>
 
   <section class="view" id="v-relatorios">
     <div class="row" style="margin-bottom:14px">
@@ -1127,10 +1131,10 @@ function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.appe
 function notice(msg){ const n=$("#notice"); n.textContent=msg||""; n.classList.toggle("show",!!msg); }
 
 /* ---------- navegação ---------- */
-const VIEWS = ["painel","dashboard","movs","orcamentos","operacional","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config"];
+const VIEWS = ["painel","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config"];
 function show(v){
   if(!VIEWS.includes(v)) v="painel";
-  if(S.papel==="orcamento" && v!=="operacional") v="orcamentos";
+  if(S.papel==="orcamento" && v!=="painel") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
   if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
@@ -3693,7 +3697,7 @@ async function mmIniciar(){
   mmAtualizar();
 }
 let MM_SEG=5; /* a cada quantos segundos o mapa do Operacional se atualiza */
-function mmAgendar(){ clearTimeout(MM.t); MM.t=setTimeout(()=>{ if($("#v-operacional").classList.contains("on") && document.visibilityState!=="hidden") mmAtualizar(); else mmAgendar(); },MM_SEG*1000); }
+function mmAgendar(){ clearTimeout(MM.t); MM.t=setTimeout(()=>{ if($("#v-painel").classList.contains("on") && document.visibilityState!=="hidden") mmAtualizar(); else mmAgendar(); },MM_SEG*1000); }
 async function mmAtualizar(){
   clearTimeout(MM.t);
   if(MM.busy) return; MM.busy=1;
@@ -3716,7 +3720,7 @@ async function mmAtualizar2(){
   $("#mmInfo").textContent="atualizado às "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · 🔴 ao vivo, atualiza a cada "+MM_SEG+" s";
   mmDesenhar();
 }
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && MM.map && $("#v-operacional")?.classList.contains("on")) mmAtualizar(); });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && MM.map && $("#v-painel")?.classList.contains("on")) mmAtualizar(); });
 function mmFil(f){ MM.fil=f; document.querySelectorAll(".mm-fil button").forEach(b=>b.classList.toggle("on",b.dataset.f===f)); mmDesenhar(); }
 function mmHa(t){ const s=Math.max(0,Math.round((MM.agora-new Date(t))/1000)); return s<60?`há ${s} s`:`há ${Math.round(s/60)} min`; }
 function mmItens(){
@@ -4044,7 +4048,7 @@ function sortMovs(arr){ return [...arr].sort((a,b)=>((b.data||"")+(b.hora||"")).
 function render(){
   renderSelects();
   const v = (document.querySelector(".view.on")||{}).id;
-  if(v==="v-painel") renderPainel();
+  if(v==="v-painel"){ renderPainel(); renderOperacional(); if(document.body.classList.contains("perfil-central")) mmIniciar(); }
   if(v==="v-dashboard") renderDashboard();
   if(v==="v-movs") renderMovs();
   if(v==="v-orcamentos"){ renderOrcamentos(); renderCfg(); if(SB && !render._usu){ render._usu=1; renderUsuarios(); } }
@@ -4055,7 +4059,6 @@ function render(){
   if(v==="v-suporte") supLista();
   if(v==="v-ocorrencias"){ if(OC.aba==="cm") cmAdmLista(); else ocCarregar(); }
   if(v==="v-relatorios") renderRelatorios();
-  if(v==="v-operacional"){ renderOperacional(); if(document.body.classList.contains("perfil-central")) mmIniciar(); }
   if(v==="v-financeiro") renderFinanceiro();
 }
 
@@ -4121,29 +4124,8 @@ async function apkConferir(){
 }
 window.addEventListener("load",()=>setTimeout(apkConferir,2500));
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") setTimeout(apkConferir,800); });
-/* ---------- Painel do dia: mapa ao vivo compacto (mesmos dados do mapa do Operacional) ---------- */
-const PM={map:null,mk:null,t:null,busy:0};
-const PM_COR={livre:"#0f9d58",escolhido:"#2563eb",em_servico:"#e8590c"};
-async function pnMapa(){
-  const pn=$("#pnMapaBox"); if(!pn) return;
-  if(!window.RL_CENTRAL||!SB||!["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; }
-  pn.style.display=""; if(PM.busy) return; PM.busy=1; clearTimeout(PM.t);
-  try{
-    await mmLeaflet();
-    if(window.L&&!PM.map){ PM.map=L.map("pnMapa",{zoomControl:false,attributionControl:false}).setView([-23.55,-46.63],11);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(PM.map); PM.mk=L.layerGroup().addTo(PM.map); }
-    setTimeout(()=>PM.map&&PM.map.invalidateSize(),200);
-    const r=await sbc.rpc("adm_motoboys"); if(r.error) throw r.error;
-    const T=(r.data||[]).filter(m=>m.lat!=null&&m.lon!=null), pts=[]; PM.mk.clearLayers();
-    T.forEach(m=>{ L.circleMarker([m.lat,m.lon],{radius:9,color:"#fff",weight:3,fillColor:PM_COR[m.situacao]||"#9ca3af",fillOpacity:1}).bindTooltip(esc(m.nome||"")).addTo(PM.mk); pts.push([m.lat,m.lon]); });
-    if(pts.length) PM.map.fitBounds(pts,{padding:[30,30],maxZoom:14});
-    const li=T.filter(m=>m.situacao==="livre").length, sv=T.filter(m=>m.situacao==="em_servico").length;
-    $("#pnMapaInfo").innerHTML=`· <span style="color:#0f9d58">● ${li} livre${li===1?"":"s"}</span> <span style="color:#e8590c">● ${sv} em serviço</span>`;
-  }catch(e){ const i=$("#pnMapaInfo"); if(i) i.textContent="· sem conexão com o mapa"; }
-  finally{ PM.busy=0; PM.t=setTimeout(()=>{ if($("#v-painel").classList.contains("on")&&document.visibilityState!=="hidden") pnMapa(); },15000); }
-}
 function renderPainel(){
-  const d=new Date(); try{ pnMapa(); }catch(e){}
+  const d=new Date();
   $("#hojeTxt").textContent = d.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const hoje = S.movs.filter(m=>m.data===today() && m.status!=="Cancelada");
   const ent = hoje.filter(m=>m.tipo==="entrada").length, sai = hoje.filter(m=>m.tipo==="saida").length;
@@ -5428,7 +5410,7 @@ function opsNatRender(forcar){
     : `Nenhuma corrida com rastreio no período. Gere os links em <b>Orçamentos → Gerar O.S. → 📍 Gerar links de rastreio</b>.`;
   opsNatDesenhar();
   clearInterval(OPSN.timer);
-  OPSN.timer=setInterval(()=>{ if(!$("#v-operacional").classList.contains("on")){ clearInterval(OPSN.timer); return; } opsNatBuscar(); },5000);
+  OPSN.timer=setInterval(()=>{ if(!$("#v-painel").classList.contains("on")){ clearInterval(OPSN.timer); return; } opsNatBuscar(); },5000);
   opsNatBuscar(forcar);
 }
 async function opsNatBuscar(forcar){
@@ -6573,7 +6555,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="9be41bbbcf";
+<script>(function(){var V="6084a475aa";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
