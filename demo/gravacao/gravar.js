@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir: 'saida', size: { width: 1600, height: 900 } } });
   const pg = await ctx.newPage();
   pg.on('console', m => { if (m.type() === 'error') console.log('console:', m.text()); });
-  await pg.goto('https://darioluizrl.github.io/rlmotoboy/demo/?gravar=1&t=' + Date.now());
+  await pg.goto('https://soltoupegou.com.br/demo/?gravar=1&t=' + Date.now());
   const t0 = Date.now();
   // espera a história chegar ao último passo e terminar
   await pg.waitForFunction(() => document.querySelector('#passoN')?.textContent === '6', null, { timeout: 180000 });
