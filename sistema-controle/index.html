@@ -1979,7 +1979,7 @@ function ocDesenhar(){
         <td>${ocScoreTag(u.score)}</td>
         <td class="small">${u.total?`<b>${u.ano}</b> no ano${Number(u.total)>Number(u.ano)?` · ${u.total} no total`:""}${u.ultimo_tipo?`<div class="muted small">${esc(ocRot(u.ultimo_tipo))}</div>`:""}`:`<span class="muted">nenhuma</span>`}</td>
         <td class="small">${u.online?`<b style="color:#0f9d58">online</b>`:u.visto_em?ptHa(u.visto_em):`<span class="muted">nunca entrou</span>`}</td>
-        <td><button class="btn sm sec" onclick="ocAbrir('${u.user_id}',${JSON.stringify(u.nome||"")})">Abrir</button></td></tr>`; }).join("")}
+        <td><button class="btn sm sec" onclick="ocAbrir('${u.user_id}',${esc(JSON.stringify(u.nome||""))})">Abrir</button></td></tr>`; }).join("")}
     </tbody></table>`;
 }
 async function ocAbrir(uid, nome){
@@ -1995,7 +1995,7 @@ async function ocAbrir(uid, nome){
         </div>
         <textarea id="ocDesc" rows="2" maxlength="500" placeholder="O que aconteceu? (fica no histórico)" style="margin-top:8px"></textarea>
         <div class="row" style="gap:8px;align-items:center;margin-top:8px"><span class="muted small">Pontos de -50 a +20. O score volta sozinho depois de 12 meses.</span><div class="spacer"></div>
-          <button class="btn" id="ocSalvar" onclick="ocCriar('${uid}',${JSON.stringify(nome||"")})">Registrar</button></div>
+          <button class="btn" id="ocSalvar" onclick="ocCriar('${uid}',${esc(JSON.stringify(nome||""))})">Registrar</button></div>
       </div>
       <div id="ocHist"><p class="muted small">Carregando histórico…</p></div>
     </div>
