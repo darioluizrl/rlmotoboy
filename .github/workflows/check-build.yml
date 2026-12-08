@@ -1,0 +1,17 @@
+name: Checar geração dos apps
+
+on:
+  pull_request:
+    paths: ['src/**', 'build.js', 'app/index.html', 'sistema-controle/index.html', 'megaentregas/index.html']
+  push:
+    branches: [main]
+    paths: ['src/**', 'build.js', 'app/index.html', 'sistema-controle/index.html', 'megaentregas/index.html']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir se app/, sistema-controle/ e megaentregas/ batem com src/app-template.html
+        run: node build.js --check

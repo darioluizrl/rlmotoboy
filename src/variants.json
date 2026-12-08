@@ -1,0 +1,34 @@
+[
+  {
+    "out": "app/index.html",
+    "title": "RL Motoboy — Controle Logístico",
+    "robots": true,
+    "pwa": false,
+    "updater": true,
+    "supabase": {
+      "url": "https://uemtwxukdclxujffltfs.supabase.co",
+      "key": "sb_publishable_z2P88k5F3LQGcUWqzELxIw_JSlfYxYg",
+      "central": false
+    }
+  },
+  {
+    "out": "sistema-controle/index.html",
+    "title": "RL Motoboy — Controle Logístico",
+    "robots": false,
+    "pwa": false,
+    "updater": false,
+    "supabase": null
+  },
+  {
+    "out": "megaentregas/index.html",
+    "title": "Soltou, Pegou — Entrega rápida, perto de você",
+    "robots": true,
+    "pwa": true,
+    "updater": true,
+    "supabase": {
+      "url": "https://glkltcsulanqsbzpwcdf.supabase.co",
+      "key": "sb_publishable_8h9FIs5NBKLtTajVgs4FxA_MIMPOmJ1",
+      "central": true
+    }
+  }
+]
