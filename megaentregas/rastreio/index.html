@@ -62,7 +62,7 @@ function soltarCanal(v){ const ch=canais[v]; if(ch){ try{ sb.removeChannel(ch); 
 /* move o marcador suavemente até a nova posição */
 function deslizar(m,lat,lon){
   if(!m) return; const a=m.getLatLng?m.getLatLng():null; if(!a||!window.requestAnimationFrame){ m.setLatLng([lat,lon]); return; }
-  const t0=performance.now(), d=5000;   /* anda devagar entre um ponto e outro */ cancelAnimationFrame(m._anim);
+  const t0=performance.now(), d=3500;   /* anda devagar entre um ponto e outro */ cancelAnimationFrame(m._anim);
   const passo=t=>{ const k=Math.min(1,(t-t0)/d), e=k;
     m.setLatLng([a.lat+(lat-a.lat)*e, a.lng+(lon-a.lng)*e]); if(k<1) m._anim=requestAnimationFrame(passo); };
   m._anim=requestAnimationFrame(passo);
@@ -109,9 +109,9 @@ async function iniciar(){
 }
 async function enviar(p){
   const agora=Date.now();
-  if(V && agora-ultimoAoVivo>=6000){   /* ao vivo: 1 posição a cada 6 s (economiza a cota de mensagens) */ ultimoAoVivo=agora;
+  if(V && agora-ultimoAoVivo>=4000){   /* ao vivo: 1 posição a cada 4 s (o motoboy pode mandar rápido, o servidor é que limita) */ ultimoAoVivo=agora;
     try{ canal(V).send({type:"broadcast",event:"pos",payload:{lat:p.coords.latitude,lon:p.coords.longitude,prec:Math.round(p.coords.accuracy||0),t:agora}}); }catch(e){} }
-  if(enviando || agora-ultimoEnvio<12000) return;   /* banco: a cada 12 s */
+  if(enviando || agora-ultimoEnvio<5000) return;   /* banco: a cada 5 s (o servidor não aceita mais rápido que 4 s) */
   enviando=true; ultimoEnvio=agora;
   try{
     const {data,error}=await sb.rpc("rastreio_posicao",{p_moto:M,p_lat:p.coords.latitude,p_lon:p.coords.longitude,p_prec:Math.round(p.coords.accuracy||0)});
@@ -137,7 +137,7 @@ async function acompanhar(){
   app.innerHTML=`<div id="stBox"></div><div id="map"></div><div class="card" id="info" style="margin-top:12px"></div>`;
   map=L.map("map",{zoomControl:true}).setView([-23.6,-46.57],11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
-  await atualizar(); setInterval(atualizar,10000);
+  await atualizar(); setInterval(atualizar,5000);
   canal(V,p=>{ if(p.fim){ atualizar(); return; } if(p.lat==null) return;
     VIVO.t=Date.now(); try{ trilhaLive(p.lat,p.lon); }catch(e){}
     if(!mk) mk=L.marker([p.lat,p.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(map).bindPopup("Motoboy"); else deslizar(mk,p.lat,p.lon);
@@ -204,7 +204,7 @@ async function atualizar(){
 let PREV=null, prevT=0;
 async function previsao(){
   const el=$("#prev"); if(!el) return;
-  if(Date.now()-prevT>20000||!PREV){ prevT=Date.now(); try{ const {data,error}=await sb.rpc("servico_previsao_publica",{p_ver:V}); PREV=error?null:data; }catch(e){ PREV=null; } }
+  if(Date.now()-prevT>10000||!PREV){ prevT=Date.now(); try{ const {data,error}=await sb.rpc("servico_previsao_publica",{p_ver:V}); PREV=error?null:data; }catch(e){ PREV=null; } }
   if(!PREV){ el.innerHTML=""; return; }
   const h=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const em=t=>{ const m=Math.round((new Date(t)-Date.now())/60000); return m<=1?"chegando":"em ~"+m+" min"; };
@@ -230,7 +230,7 @@ async function operacao(){
   map=L.map("map").setView([-23.6,-46.57],11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
   if(!OPS.length){ $("#lst").innerHTML=`<div class="st ag">Nenhum rastreio gerado ainda<small>Gere os links de rastreio nas O.S. do sistema.</small></div>`; return; }
-  await opsAtualizar(); setInterval(opsAtualizar,10000); setInterval(opsVivoTxt,1000);
+  await opsAtualizar(); setInterval(opsAtualizar,5000); setInterval(opsVivoTxt,1000);
 }
 const OVIVO={};   /* v -> hora da última posição ao vivo */
 function opsOuvir(){
