@@ -7,8 +7,12 @@
 -- não quiser tirar) ao registrar "Retirei a carga" — assim todas as paradas do serviço têm a
 -- opção de foto em algum momento do fluxo.
 --
--- Adiciona o parâmetro no fim com default null, então a chamada antiga (sem foto) continua
--- funcionando sem qualquer migração de app pendente.
+-- CREATE OR REPLACE com um parâmetro novo no fim cria uma SEGUNDA função (sobrecarga) em vez
+-- de substituir a de 2 argumentos — e aí toda chamada fica ambígua para o Postgres ("could not
+-- choose the best candidate function"). Por isso a versão antiga é derrubada de propósito antes
+-- de criar a nova (o app já está atualizado para sempre mandar os 3 argumentos).
+
+drop function if exists public.servico_retirada(uuid, text);
 
 create or replace function public.servico_retirada(p_id uuid, p_nome text, p_foto text default null)
  returns text
