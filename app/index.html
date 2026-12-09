@@ -3392,7 +3392,7 @@ async function compFotos(id){
   box.innerHTML=`<div class="small" style="font-weight:700;margin-top:6px">📷 Fotos do serviço</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">`+
     (r.data||[]).map((u,k)=>u&&u.signedUrl?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(u.signedUrl)}" alt="${esc(L[k].rot)}" style="width:100%;border-radius:8px"><figcaption class="small muted">${esc(L[k].rot)}${L[k].q?" · "+L[k].q:""}</figcaption></figure>`:"").join("")+`</div>`;
 }
-/* link de acompanhamento por cliente: cada um vê só a entrega dele */
+/* link de acompanhamento do serviço: um só link, com todos os pontos e o status completo */
 let LNK=[];
 async function ptLinksCliente(id){
   const r=await sbc.rpc("servico_links_clientes",{p_id:id}); if(r.error){ toast(r.error.message); return; }
@@ -3400,16 +3400,18 @@ async function ptLinksCliente(id){
   const num=((PTA.meus||[]).concat(PTA.gest||[],CT.lista||[]).find(x=>x.id===id)||{}).numero||"";
   const sv=(PTA.meus||[]).concat(PTA.gest||[],CT.lista||[],PTA.trab||[]).find(x=>x.id===id)||{}, quem=sv.quem_envia||sv.quem_enviou||(PT&&PT.p&&(PT.p.marca_nome||PT.p.nome))||"";
   const slug=semAcento(quem).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32);
-  /* link mascarado: endereço do Soltou, Pegou com o nome de quem enviou (a página é a mesma do rastreio) */
-  LNK=L.map(x=>({u:(window.RL_CENTRAL?"https://soltoupegou.com.br/rastreio/?de="+encodeURIComponent(slug||"entrega")+"&":RAST_BASE+"?")+"v="+d.ver+"&e="+x.tok,e:x.e,ponto:x.ponto,feito:x.feito_em,quem}));
-  openModal(`<div class="modal-h">📲 Link para o cliente · serviço #${esc(num)}</div><div class="modal-b" style="grid-template-columns:1fr">
-    <div class="small muted">Cada cliente recebe um link só da entrega dele: vê a previsão, o motoboy no mapa e a foto do comprovante. Os outros endereços não aparecem.</div>
-    ${LNK.map((x,k)=>`<div class="pt-trab" style="display:grid;gap:6px"><b>${LNK.length>1?"Entrega "+x.ponto:"Entrega"}${x.feito?" ✅":""}</b><div class="small muted">${esc(String(x.e||"").split(",").slice(0,3).join(","))}</div>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm in" onclick="ptLinkWpp(${k})">💬 Enviar no WhatsApp</button><button class="btn sm sec" onclick="copiarTxt(LNK[${k}].u)">📋 Copiar link</button></div></div>`).join("")}</div>
+  /* link completo (sem máscara por entrega): mostra todos os pontos e o status do serviço inteiro */
+  const u=(window.RL_CENTRAL?"https://soltoupegou.com.br/rastreio/?de="+encodeURIComponent(slug||"entrega")+"&":RAST_BASE+"?")+"v="+d.ver;
+  LNK=[{u,quem}];
+  openModal(`<div class="modal-h">📲 Link de rastreio · serviço #${esc(num)}</div><div class="modal-b" style="grid-template-columns:1fr">
+    <div class="small muted">Um único link com todos os pontos do serviço (retirada${L.length>1?" e as "+L.length+" entregas":" e a entrega"}) e o status completo: previsão, o motoboy no mapa e as fotos do comprovante.</div>
+    <div class="pt-trab" style="display:grid;gap:6px">
+      ${L.map(x=>`<div class="small muted">📍 Entrega${L.length>1?" "+x.ponto:""}${x.feito?" ✅":""}: ${esc(String(x.e||"").split(",").slice(0,3).join(","))}</div>`).join("")}
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px"><button class="btn sm in" onclick="ptLinkWpp(0)">💬 Enviar no WhatsApp</button><button class="btn sm sec" onclick="copiarTxt(LNK[0].u)">📋 Copiar link</button></div></div></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
 }
 function ptLinkWpp(k){ const x=LNK[k]; if(!x) return;
-  const t="Olá! Acompanhe a sua entrega"+(x.quem?" de "+x.quem:"")+" em tempo real (previsão, entregador no mapa e foto da entrega): "+x.u;
+  const t="Olá! Acompanhe o serviço"+(x.quem?" de "+x.quem:"")+" em tempo real (previsão, entregador no mapa e foto da entrega): "+x.u;
   window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener"); }
 /* rastreio ao vivo do serviço em andamento (mesmo canal da página de acompanhamento) */
 async function ptRastLigar(id){
@@ -6761,7 +6763,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="1c330a17f6";
+<script>(function(){var V="adbabfb530";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
