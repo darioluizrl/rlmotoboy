@@ -39,6 +39,9 @@ main{max-width:1200px;margin:0 auto;padding:20px}
   body:not(.so-portal) .nav-ham{display:inline-flex;align-items:center;justify-content:center}
   body:not(.so-portal) header>#nav{display:none}
   body:not(.so-portal) main{padding-bottom:76px}
+  /* sem isso, os botões do userBar (Soltar/pegar, Ver como adm, e-mail, Senha, Sair) ficam numa
+     linha só e os últimos somem cortados pela borda da tela (o body tem overflow-x:hidden) */
+  body:not(.so-portal) #userBar{flex-wrap:wrap;row-gap:6px}
   body:not(.so-portal) #navBottom{display:flex;position:fixed;left:0;right:0;bottom:0;background:#12151b;border-top:1px solid #1f242d;padding:6px 2px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;z-index:60}
   body:not(.so-portal) #navBottom button{background:transparent;border:0;color:#9ca3af;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:10px;font-weight:600;padding:4px 2px;border-radius:8px;cursor:pointer;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body:not(.so-portal) #navBottom button .ic{font-size:18px;line-height:1}
@@ -6755,7 +6758,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="ed82a6b5d2";
+<script>(function(){var V="d78f4edc1b";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
