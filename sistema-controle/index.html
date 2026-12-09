@@ -673,6 +673,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
   </div>
   <nav id="nav">
     <button data-v="painel" class="on">Painel</button>
+    <button data-v="calor" class="so-dono">🔥 Mapa de calor</button>
     <button data-v="dashboard">Dashboard</button>
     <button data-v="movs">Entradas e saídas</button>
     <button data-v="orcamentos">Orçamentos</button>
@@ -741,6 +742,19 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
         <div class="tbl-wrap"><table id="tUltimos"></table></div>
       </div>
     </div>
+  </section>
+
+  <!-- MAPA DE CALOR (só dono) -->
+  <section class="view" id="v-calor">
+    <div class="row" style="margin-bottom:12px"><div><h2>🔥 Mapa de calor</h2><p class="sub" style="margin:0">Onde os serviços mais acontecem (vermelho) e onde seus motoboys/motoristas estão agora (azul) — só você vê isto. Em teste: vale observar um tempo antes de usar pra decisão.</p></div></div>
+    <div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+      <select id="calorDias" style="width:auto" onchange="cfgCalorCarregar()"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
+      <button class="btn sec" onclick="cfgCalorCarregar()">Atualizar</button>
+      <div class="spacer"></div>
+      <span class="muted small" id="calorInfo"></span>
+    </div>
+    <div class="cards" id="calorKpis"></div>
+    <div class="panel" style="padding:0;overflow:hidden"><div id="calorMapa" style="height:62vh"></div></div>
   </section>
 
   <!-- DASHBOARD -->
@@ -1038,21 +1052,10 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
   <!-- CONFIGURAÇÃO (só a RL) -->
   <section class="view" id="v-config">
     <div class="row" style="margin-bottom:12px"><div><h2>⚙ Configurações gerais</h2><p class="sub" style="margin:0">Só o dono vê esta tela. Aqui você muda o raio de busca de cada tipo de veículo, o que os administradores podem fazer, os créditos, e gerencia os usuários.</p></div></div>
-    <div class="cfg-tabs"><button class="btn sec on" id="cfgTR" onclick="cfgAba('regras')">🎛 Geral</button><button class="btn sec" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários e perfis</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button><button class="btn sec" id="cfgTH" onclick="cfgAba('calor')">🔥 Mapa de calor</button><button class="btn sec" id="cfgTM" onclick="cfgAba('menu')">🗂 Menu completo</button></div>
+    <div class="cfg-tabs"><button class="btn sec on" id="cfgTR" onclick="cfgAba('regras')">🎛 Geral</button><button class="btn sec" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários e perfis</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button><button class="btn sec" id="cfgTM" onclick="cfgAba('menu')">🗂 Menu completo</button></div>
     <div id="cfgMenu" style="display:none">
       <p class="sub" style="margin:0 0 12px">Atalho para toda função do sistema, num lugar só — só o dono vê isto.</p>
       <div id="cfgMenuGrid" class="cards"></div>
-    </div>
-    <div id="cfgCalor" style="display:none">
-      <p class="sub" style="margin:0 0 12px">Onde os serviços mais acontecem (vermelho) e onde seus motoboys/motoristas estão agora (azul) — só você vê isto. Em teste: vale observar um tempo antes de usar pra decisão.</p>
-      <div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
-        <select id="calorDias" style="width:auto" onchange="cfgCalorCarregar()"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
-        <button class="btn sec" onclick="cfgCalorCarregar()">Atualizar</button>
-        <div class="spacer"></div>
-        <span class="muted small" id="calorInfo"></span>
-      </div>
-      <div class="cards" id="calorKpis"></div>
-      <div class="panel" style="padding:0;overflow:hidden"><div id="calorMapa" style="height:62vh"></div></div>
     </div>
     <div id="cfgCred" style="display:none"></div>
     <div id="cfgUsu" style="display:none">
@@ -1145,11 +1148,12 @@ function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.appe
 function notice(msg){ const n=$("#notice"); n.textContent=msg||""; n.classList.toggle("show",!!msg); }
 
 /* ---------- navegação ---------- */
-const VIEWS = ["painel","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config"];
+const VIEWS = ["painel","calor","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config"];
 function show(v){
   if(!VIEWS.includes(v)) v="painel";
   if(S.papel==="orcamento" && v!=="painel") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
+  if(v==="calor" && S.papel!=="dono") v="painel";
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
   if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on", el.id==="v-"+v));
@@ -3807,8 +3811,8 @@ async function ctAbrir(id){
 /* ================= CONFIGURAÇÃO (só a RL / perfil "dono") ================= */
 const CFG_PAPEL={dono:"Dono (você)",admin:"Administrador",funcionario:"Funcionário",orcamento:"Orçamentos e operacional",contratante:"Empresa / pessoa (solta serviço)",prestador:"Motoboy / motorista"};
 const CFGU={lista:[],aba:"regras",regras:{}};
-function cfgAba(a){ CFGU.aba=a; $("#cfgUsu").style.display=a==="usu"?"":"none"; $("#cfgReg").style.display=a==="regras"?"":"none"; $("#cfgCred").style.display=a==="cred"?"":"none"; $("#cfgMenu").style.display=a==="menu"?"":"none"; $("#cfgCalor").style.display=a==="calor"?"":"none";
-  $("#cfgTU").classList.toggle("on",a==="usu"); $("#cfgTR").classList.toggle("on",a==="regras"); $("#cfgTC").classList.toggle("on",a==="cred"); $("#cfgTM").classList.toggle("on",a==="menu"); $("#cfgTH").classList.toggle("on",a==="calor"); if(a==="regras") cfgRegras(); if(a==="cred") credCarregar(); if(a==="menu") cfgMenuDesenhar(); if(a==="calor") cfgCalorIniciar(); }
+function cfgAba(a){ CFGU.aba=a; $("#cfgUsu").style.display=a==="usu"?"":"none"; $("#cfgReg").style.display=a==="regras"?"":"none"; $("#cfgCred").style.display=a==="cred"?"":"none"; $("#cfgMenu").style.display=a==="menu"?"":"none";
+  $("#cfgTU").classList.toggle("on",a==="usu"); $("#cfgTR").classList.toggle("on",a==="regras"); $("#cfgTC").classList.toggle("on",a==="cred"); $("#cfgTM").classList.toggle("on",a==="menu"); if(a==="regras") cfgRegras(); if(a==="cred") credCarregar(); if(a==="menu") cfgMenuDesenhar(); }
 
 /* Menu completo (só dono): atalho para toda tela e ação do sistema, num lugar só. */
 function cfgMenuIrPara(v, aba){
@@ -3838,7 +3842,7 @@ function cfgMenuDesenhar(){
     { titulo:"Configuração geral (dono)", itens:[
       ["🎛 Regras gerais", ()=>cfgMenuIrPara("config","regras")],
       ["👥 Usuários e perfis", ()=>cfgMenuIrPara("config","usu")],
-      ["🔥 Mapa de calor", ()=>cfgMenuIrPara("config","calor")],
+      ["🔥 Mapa de calor", ()=>cfgMenuIrPara("calor")],
     ]},
   ];
   if(central){
@@ -4160,6 +4164,7 @@ function render(){
   if(v==="v-orcamentos"){ renderOrcamentos(); renderCfg(); if(SB && !render._usu){ render._usu=1; renderUsuarios(); } }
   if(v==="v-clientes"){ renderRanking(); renderClientes(); }
   if(v==="v-config" && S.papel==="dono" && !render._cfg){ render._cfg=1; cfgCarregar(); cfgAba(CFGU.aba||"regras"); }
+  if(v==="v-calor" && S.papel==="dono") cfgCalorIniciar();
   if(v==="v-central" && document.body.classList.contains("perfil-central") && !render._ct){ render._ct=1; ctCarregar(); }
   if(v==="v-equipe"){ renderEquipe(); if(SB && window.RL_CENTRAL && ["admin","dono"].includes(S.papel) && !render._cad){ render._cad=1; renderCadastros(); setTimeout(()=>{render._cad=0;},15000); } }
   if(v==="v-suporte") supLista();
