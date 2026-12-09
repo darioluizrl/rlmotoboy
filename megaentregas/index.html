@@ -1042,10 +1042,21 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
   <!-- CONFIGURAÇÃO (só a RL) -->
   <section class="view" id="v-config">
     <div class="row" style="margin-bottom:12px"><div><h2>⚙ Configurações gerais</h2><p class="sub" style="margin:0">Só o dono vê esta tela. Aqui você muda o raio de busca de cada tipo de veículo, o que os administradores podem fazer, os créditos, e gerencia os usuários.</p></div></div>
-    <div class="cfg-tabs"><button class="btn sec on" id="cfgTR" onclick="cfgAba('regras')">🎛 Geral</button><button class="btn sec" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários e perfis</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button><button class="btn sec" id="cfgTM" onclick="cfgAba('menu')">🗂 Menu completo</button></div>
+    <div class="cfg-tabs"><button class="btn sec on" id="cfgTR" onclick="cfgAba('regras')">🎛 Geral</button><button class="btn sec" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários e perfis</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button><button class="btn sec" id="cfgTH" onclick="cfgAba('calor')">🔥 Mapa de calor</button><button class="btn sec" id="cfgTM" onclick="cfgAba('menu')">🗂 Menu completo</button></div>
     <div id="cfgMenu" style="display:none">
       <p class="sub" style="margin:0 0 12px">Atalho para toda função do sistema, num lugar só — só o dono vê isto.</p>
       <div id="cfgMenuGrid" class="cards"></div>
+    </div>
+    <div id="cfgCalor" style="display:none">
+      <p class="sub" style="margin:0 0 12px">Onde os serviços mais acontecem (vermelho) e onde seus motoboys/motoristas estão agora (azul) — só você vê isto. Em teste: vale observar um tempo antes de usar pra decisão.</p>
+      <div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+        <select id="calorDias" style="width:auto" onchange="cfgCalorCarregar()"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
+        <button class="btn sec" onclick="cfgCalorCarregar()">Atualizar</button>
+        <div class="spacer"></div>
+        <span class="muted small" id="calorInfo"></span>
+      </div>
+      <div class="cards" id="calorKpis"></div>
+      <div class="panel" style="padding:0;overflow:hidden"><div id="calorMapa" style="height:62vh"></div></div>
     </div>
     <div id="cfgCred" style="display:none"></div>
     <div id="cfgUsu" style="display:none">
@@ -3800,8 +3811,8 @@ async function ctAbrir(id){
 /* ================= CONFIGURAÇÃO (só a RL / perfil "dono") ================= */
 const CFG_PAPEL={dono:"Dono (você)",admin:"Administrador",funcionario:"Funcionário",orcamento:"Orçamentos e operacional",contratante:"Empresa / pessoa (solta serviço)",prestador:"Motoboy / motorista"};
 const CFGU={lista:[],aba:"regras",regras:{}};
-function cfgAba(a){ CFGU.aba=a; $("#cfgUsu").style.display=a==="usu"?"":"none"; $("#cfgReg").style.display=a==="regras"?"":"none"; $("#cfgCred").style.display=a==="cred"?"":"none"; $("#cfgMenu").style.display=a==="menu"?"":"none";
-  $("#cfgTU").classList.toggle("on",a==="usu"); $("#cfgTR").classList.toggle("on",a==="regras"); $("#cfgTC").classList.toggle("on",a==="cred"); $("#cfgTM").classList.toggle("on",a==="menu"); if(a==="regras") cfgRegras(); if(a==="cred") credCarregar(); if(a==="menu") cfgMenuDesenhar(); }
+function cfgAba(a){ CFGU.aba=a; $("#cfgUsu").style.display=a==="usu"?"":"none"; $("#cfgReg").style.display=a==="regras"?"":"none"; $("#cfgCred").style.display=a==="cred"?"":"none"; $("#cfgMenu").style.display=a==="menu"?"":"none"; $("#cfgCalor").style.display=a==="calor"?"":"none";
+  $("#cfgTU").classList.toggle("on",a==="usu"); $("#cfgTR").classList.toggle("on",a==="regras"); $("#cfgTC").classList.toggle("on",a==="cred"); $("#cfgTM").classList.toggle("on",a==="menu"); $("#cfgTH").classList.toggle("on",a==="calor"); if(a==="regras") cfgRegras(); if(a==="cred") credCarregar(); if(a==="menu") cfgMenuDesenhar(); if(a==="calor") cfgCalorIniciar(); }
 
 /* Menu completo (só dono): atalho para toda tela e ação do sistema, num lugar só. */
 function cfgMenuIrPara(v, aba){
@@ -3831,6 +3842,7 @@ function cfgMenuDesenhar(){
     { titulo:"Configuração geral (dono)", itens:[
       ["🎛 Regras gerais", ()=>cfgMenuIrPara("config","regras")],
       ["👥 Usuários e perfis", ()=>cfgMenuIrPara("config","usu")],
+      ["🔥 Mapa de calor", ()=>cfgMenuIrPara("config","calor")],
     ]},
   ];
   if(central){
@@ -3850,6 +3862,48 @@ function cfgMenuDesenhar(){
     const g = grupos.find(x=>x.titulo===titulo);
     btn.onclick = g.itens[+i][1];
   });
+}
+
+/* Mapa de calor (só dono, em teste): onde os serviços acontecem x onde os motoboys/motoristas estão agora. */
+const CALOR={map:null,heat:null,mk:{},carregado:false};
+function calorHeatLib(){
+  if(window.L && window.L.heatLayer) return Promise.resolve();
+  if(CALOR._ld) return CALOR._ld;
+  return CALOR._ld=new Promise((ok,erro)=>{
+    const j=document.createElement("script"); j.src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"; j.onload=ok; j.onerror=()=>erro(new Error("Não consegui carregar a camada de calor")); document.head.appendChild(j);
+  });
+}
+async function cfgCalorIniciar(){
+  try{ await mmLeaflet(); await calorHeatLib(); }catch(e){ $("#calorMapa").innerHTML=`<p class="muted small" style="padding:14px">${esc(e.message)}</p>`; return; }
+  if(window.L && !CALOR.map){
+    CALOR.map=L.map("calorMapa",{zoomControl:true}).setView([-23.55,-46.63],10);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(CALOR.map);
+  }
+  setTimeout(()=>CALOR.map&&CALOR.map.invalidateSize(),200);
+  cfgCalorCarregar();
+}
+async function cfgCalorCarregar(){
+  if(!CALOR.map) return;
+  const dias=Number($("#calorDias").value||30), desde=new Date(Date.now()-dias*864e5).toISOString();
+  $("#calorInfo").textContent="carregando…";
+  const r=await sbc.from("servicos").select("retirada,paradas,criado_em").gte("criado_em",desde).is("excluido_em",null).limit(2000);
+  if(r.error){ $("#calorInfo").textContent="erro ao carregar: "+r.error.message; return; }
+  const pontos=[];
+  (r.data||[]).forEach(s=>{
+    if(s.retirada&&s.retirada.la!=null&&s.retirada.lo!=null) pontos.push([s.retirada.la,s.retirada.lo,0.6]);
+    (s.paradas||[]).forEach(p=>{ if(p.la!=null&&p.lo!=null) pontos.push([p.la,p.lo,1]); });
+  });
+  const rl=await sbc.from("localizacoes").select("user_id,lat,lon,atualizado_em").gte("atualizado_em",new Date(Date.now()-2*3600e3).toISOString());
+  const motos=(rl.data||[]).filter(x=>x.lat!=null&&x.lon!=null);
+  $("#calorKpis").innerHTML=`<div class="card kpi"><div class="lbl">Pontos de coleta/entrega</div><div class="val">${pontos.length}</div><div class="hint">últimos ${dias} dias</div></div>
+    <div class="card kpi"><div class="lbl">Motoboys/motoristas com sinal</div><div class="val">${motos.length}</div><div class="hint">últimas 2 horas</div></div>`;
+  $("#calorInfo").textContent="atualizado às "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  if(CALOR.heat){ CALOR.map.removeLayer(CALOR.heat); CALOR.heat=null; }
+  if(pontos.length) CALOR.heat=L.heatLayer(pontos,{radius:28,blur:22,maxZoom:14,gradient:{0.3:"#2563eb",0.6:"#e8590c",1:"#dc2626"}}).addTo(CALOR.map);
+  Object.values(CALOR.mk).forEach(m=>CALOR.map.removeLayer(m)); CALOR.mk={};
+  motos.forEach(m=>{ CALOR.mk[m.user_id]=L.circleMarker([m.lat,m.lon],{radius:7,color:"#fff",weight:2,fillColor:"#2563eb",fillOpacity:1}).addTo(CALOR.map).bindTooltip("Motoboy/motorista",{direction:"top"}); });
+  const b=[...pontos.map(p=>[p[0],p[1]]),...motos.map(m=>[m.lat,m.lon])];
+  if(b.length && !CALOR._fit){ CALOR._fit=1; CALOR.map.fitBounds(b,{padding:[30,30],maxZoom:13}); }
 }
 function cfgGrupo(u){
   if(u.removido_em) return "removido";
@@ -6611,7 +6665,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="1292193fc2";
+<script>(function(){var V="540ff6cafe";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
