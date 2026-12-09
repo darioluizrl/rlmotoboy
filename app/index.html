@@ -3163,7 +3163,7 @@ async function ptTrabalhos(){
   PTA.trab=r.data||[]; ptGuarda(); ptGanhos();
   { const o=ptOcupado(); if(o!==PTA.ocupAnt){ PTA.ocupAnt=o; ptDesenharLista(); } }
   { const eid=PTA.trab.filter(t=>t.minha==="escolhida"&&t.status==="aceito").map(t=>t.id); if(PTA.escV&&eid.some(i=>!PTA.escV.has(i))) ptSom(); PTA.escV=new Set(eid); }
-  const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&t.status==="em_andamento");
+  const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status));
   if(andamento) ptRastLigar(andamento.id); else ptRastDesligar();
   if(PTA.execId && $("#exBox")) ptExecDesenhar();
   setTimeout(()=>prvCarregar(PTA.trab.filter(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)).map(t=>t.id)),50);
@@ -3419,7 +3419,7 @@ async function compFotos(id){
 let LNK=[];
 async function ptLinksCliente(id){
   const r=await sbc.rpc("servico_links_clientes",{p_id:id}); if(r.error){ toast(r.error.message); return; }
-  const d=r.data||{}, L=d.links||[]; if(!d.ver||!L.length){ toast("O link aparece quando o motoboy inicia o serviço"); return; }
+  const d=r.data||{}, L=d.links||[]; if(!d.ver||!L.length){ toast("O link aparece assim que um motoboy for escolhido"); return; }
   const num=((PTA.meus||[]).concat(PTA.gest||[],CT.lista||[]).find(x=>x.id===id)||{}).numero||"";
   const sv=(PTA.meus||[]).concat(PTA.gest||[],CT.lista||[],PTA.trab||[]).find(x=>x.id===id)||{}, quem=sv.quem_envia||sv.quem_enviou||(PT&&PT.p&&(PT.p.marca_nome||PT.p.nome))||"";
   const slug=semAcento(quem).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32);
@@ -6786,7 +6786,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="92b3c7fa99";
+<script>(function(){var V="0bcc250765";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

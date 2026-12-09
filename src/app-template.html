@@ -3160,7 +3160,7 @@ async function ptTrabalhos(){
   PTA.trab=r.data||[]; ptGuarda(); ptGanhos();
   { const o=ptOcupado(); if(o!==PTA.ocupAnt){ PTA.ocupAnt=o; ptDesenharLista(); } }
   { const eid=PTA.trab.filter(t=>t.minha==="escolhida"&&t.status==="aceito").map(t=>t.id); if(PTA.escV&&eid.some(i=>!PTA.escV.has(i))) ptSom(); PTA.escV=new Set(eid); }
-  const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&t.status==="em_andamento");
+  const andamento=PTA.trab.find(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status));
   if(andamento) ptRastLigar(andamento.id); else ptRastDesligar();
   if(PTA.execId && $("#exBox")) ptExecDesenhar();
   setTimeout(()=>prvCarregar(PTA.trab.filter(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)).map(t=>t.id)),50);
@@ -3416,7 +3416,7 @@ async function compFotos(id){
 let LNK=[];
 async function ptLinksCliente(id){
   const r=await sbc.rpc("servico_links_clientes",{p_id:id}); if(r.error){ toast(r.error.message); return; }
-  const d=r.data||{}, L=d.links||[]; if(!d.ver||!L.length){ toast("O link aparece quando o motoboy inicia o serviço"); return; }
+  const d=r.data||{}, L=d.links||[]; if(!d.ver||!L.length){ toast("O link aparece assim que um motoboy for escolhido"); return; }
   const num=((PTA.meus||[]).concat(PTA.gest||[],CT.lista||[]).find(x=>x.id===id)||{}).numero||"";
   const sv=(PTA.meus||[]).concat(PTA.gest||[],CT.lista||[],PTA.trab||[]).find(x=>x.id===id)||{}, quem=sv.quem_envia||sv.quem_enviou||(PT&&PT.p&&(PT.p.marca_nome||PT.p.nome))||"";
   const slug=semAcento(quem).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32);
