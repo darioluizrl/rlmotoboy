@@ -3215,7 +3215,7 @@ function ptExecDesenhar(){
         ${ag?ptExecAcoes(t,p):""}</div>
         <a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=two-wheeler">Ir ↗</a></div>`; }).join("")}</div>
     <div class="ex-total"><span>Repasse até agora</span><b id="exTot">${brl(Number(t.valor)+Number(t.espera_valor||0))}</b></div>`;
-  ptExecRelogio(); exFotoPrev(); chFotoPrev();
+  ptExecRelogio(); exFotoPrev(); chFotoPrev(); retFotoPrev();
 }
 function ptExecAba(a){ PTA.exAba=a; ptExecDesenhar(); }
 function ptInfo(id){ ptExec(id,"info"); }
@@ -3285,6 +3285,10 @@ function ptExecAcoes(t,p){
   const {g}=PT_ESP();
   return `<div class="ex-esp" id="exEsp" data-ini="${esc(p.chegou_em)}">⏱ Espera <b>00:00</b> · grátis até ${g} min</div>
     ${p._i===0?`<label>Nome de quem entregou a carga *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Ex.: Maria da recepção">
+      <label>Foto da carga retirada <span class="muted">(opcional)</span></label>
+      <input type="file" id="retFoto" accept="image/*" style="display:none" onchange="retFotoEscolhida(this)">
+      <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('retFoto').click()">📷 Tirar foto da carga</button>
+      <div id="retFotoPrev"></div>
       <button class="btn pt-big pt-go" onclick="ptRetirei('${t.id}')">📦 Retirei a carga</button>`
     :`<label>Nome de quem recebeu *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Nome completo">
       <label>RG de quem recebeu *</label><input class="pt-in" id="exRg" maxlength="16" placeholder="Ex.: 12.345.678-9">
@@ -3334,9 +3338,26 @@ async function ptChegou(id,i){
   const r=await sbc.rpc("servico_chegou",{p_id:id,p_ponto:i,p_foto:caminho});
   if(r.error){ volta(); toast(r.error.message); return; }
   CHFOTO=null; await ptTrabalhos(); }
+/* ===== foto (opcional) da carga retirada ===== */
+let RETFOTO=null;
+function retFotoPrev(){ const pv=document.getElementById("retFotoPrev"); if(!pv) return;
+  pv.innerHTML=RETFOTO?`<img src="${URL.createObjectURL(RETFOTO)}" alt="Foto da carga retirada" style="max-width:100%;max-height:180px;border-radius:10px;margin-top:6px">`:""; }
+function retFotoEscolhida(inp){ RETFOTO=(inp.files&&inp.files[0])||null; retFotoPrev(); }
 async function ptRetirei(id){
   const n=val("exNome"); if(n.length<2){ toast("Digite o nome de quem entregou a carga"); return; }
-  const r=await sbc.rpc("servico_retirada",{p_id:id,p_nome:n}); if(r.error){ toast(r.error.message); return; }
+  const b=document.querySelector(".pt-go[onclick*=\"ptRetirei('"+id+"')\"]"); const volta=()=>{ if(b){ b.disabled=false; b.textContent="📦 Retirei a carga"; } };
+  let caminho=null;
+  if(RETFOTO){
+    if(b){ b.disabled=true; b.textContent="Enviando a foto…"; }
+    try{
+      let blob; try{ blob=await fotoReduzir(RETFOTO); }catch(e){ blob=RETFOTO; }
+      caminho=`${id}/retirada-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
+      const up=await sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false});
+      if(up.error) throw up.error;
+    }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
+  }
+  const r=await sbc.rpc("servico_retirada",{p_id:id,p_nome:n,p_foto:caminho}); if(r.error){ volta(); toast(r.error.message); return; }
+  RETFOTO=null;
   toast("Retirada registrada"); await ptTrabalhos();
 }
 /* ===== foto do comprovante de entrega ===== */
@@ -3373,9 +3394,10 @@ async function ptEntreguei(id,i){
   EXFOTO=null;
   toast(r.data==="concluido"?"🏁 Serviço concluído!":"Entrega registrada"); await ptTrabalhos();
 }
-/* foto de uma entrega (quem soltou, quem pegou e a equipe veem) */
+/* foto de uma parada (retirada ou entrega — quem soltou, quem pegou e a equipe veem) */
 async function fotoVer(id,i){
-  const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[]),...(PTA.trab||[])].find(x=>x.id===id); const p=s&&s.paradas&&s.paradas[i-1]; if(!p||!p.foto){ toast("Sem foto nesta entrega"); return; }
+  const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[]),...(PTA.trab||[])].find(x=>x.id===id);
+  const p=s&&(i===0?s.retirada:s.paradas&&s.paradas[i-1]); if(!p||!p.foto){ toast("Sem foto nesta parada"); return; }
   const r=await sbc.storage.from("entregas").createSignedUrl(p.foto,600); if(r.error||!r.data){ toast("Não consegui abrir a foto"); return; }
   window.open(r.data.signedUrl,"_blank","noopener");
 }
@@ -3385,6 +3407,7 @@ async function compFotos(id){
   /* a foto da frente do local (chegada) entra junto com a foto da entrega */
   const L=[];
   if(s.retirada&&s.retirada.foto_chegada) L.push({f:s.retirada.foto_chegada,rot:"Chegada na retirada",q:hora(s.retirada.chegou_em)});
+  if(s.retirada&&s.retirada.foto) L.push({f:s.retirada.foto,rot:"Retirada",q:hora(s.retirada.feito_em)});
   (s.paradas||[]).forEach((p,i)=>{ const nm=(s.paradas.length>1?"entrega "+(i+1):"entrega");
     if(p.foto_chegada) L.push({f:p.foto_chegada,rot:"Chegada na "+nm,q:hora(p.chegou_em)});
     if(p.foto) L.push({f:p.foto,rot:nm.charAt(0).toUpperCase()+nm.slice(1),q:hora(p.feito_em)}); });
@@ -6764,7 +6787,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="8bdd6cc4d9";
+<script>(function(){var V="8b634c16c3";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
