@@ -29,7 +29,29 @@ nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
 nav button{background:transparent;border:0;color:#cbd5e1;padding:8px 12px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
 nav button:hover{background:#262a33;color:#fff}
 nav button.on{background:var(--brand);color:#fff}
+.nav-ham{display:none;background:transparent;border:0;color:#fff;font-size:20px;line-height:1;padding:6px 10px;border-radius:8px;cursor:pointer}
+.nav-ham:hover{background:#262a33}
+#navBottom{display:none}
+#navDrawer{display:none}
 main{max-width:1200px;margin:0 auto;padding:20px}
+@media(max-width:1099px){
+  body:not(.so-portal) .nav-ham{display:inline-flex;align-items:center;justify-content:center}
+  body:not(.so-portal) header>#nav{display:none}
+  body:not(.so-portal) main{padding-bottom:76px}
+  body:not(.so-portal) #navBottom{display:flex;position:fixed;left:0;right:0;bottom:0;background:#12151b;border-top:1px solid #1f242d;padding:6px 2px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;z-index:60}
+  body:not(.so-portal) #navBottom button{background:transparent;border:0;color:#9ca3af;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:10px;font-weight:600;padding:4px 2px;border-radius:8px;cursor:pointer;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body:not(.so-portal) #navBottom button .ic{font-size:18px;line-height:1}
+  body:not(.so-portal) #navBottom button.on{color:var(--brand)}
+  body:not(.so-portal) #navDrawer.open{display:block;position:fixed;inset:0;z-index:70}
+  body:not(.so-portal) #navDrawer .nav-drawer-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+  body:not(.so-portal) #navDrawer .nav-drawer-panel{position:absolute;left:0;top:0;bottom:0;width:78vw;max-width:300px;background:#12151b;overflow-y:auto;padding:18px 14px;box-sizing:border-box}
+  body:not(.so-portal) .nav-drawer-group{margin-bottom:14px}
+  body:not(.so-portal) .nav-drawer-h{font-size:10.5px;color:#7a8291;font-weight:700;letter-spacing:.04em;margin:0 0 6px;padding:0 6px;text-transform:uppercase}
+  body:not(.so-portal) .nav-drawer-panel button{display:flex;align-items:center;width:100%;text-align:left;background:transparent;border:0;color:#cbd2dc;padding:10px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;margin-bottom:2px}
+  body:not(.so-portal) .nav-drawer-panel button .ic{margin-right:8px}
+  body:not(.so-portal) .nav-drawer-panel button:hover{background:#1d222b;color:#fff}
+  body:not(.so-portal) .nav-drawer-panel button.on{background:#1d222b;color:#fff;box-shadow:inset 3px 0 0 var(--brand)}
+}
 .notice{background:var(--warn-l);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:500;display:none}
 .notice.show{display:block}
 h2{font-size:20px;margin:0 0 4px}
@@ -670,6 +692,7 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
 </head>
 <body>
 <header>
+  <button type="button" class="nav-ham" aria-label="Abrir menu" onclick="navDrawerToggle()">☰</button>
   <div class="logo">
     <img id="hdrLogo" alt="RL Motoboy" style="width:40px;height:40px;border-radius:9px;object-fit:cover">
     <div>RL Motoboy<small>Controle logístico</small></div>
@@ -689,6 +712,8 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
     <button data-v="ocorrencias" class="so-central">⚠️ Ocorrências <span id="cmBadge" class="sup-badge" style="display:none"></span></button>
     <button data-v="config" class="so-dono">⚙ Configurações gerais</button>
   </nav>
+  <nav id="navBottom"></nav>
+  <div id="navDrawer"><div class="nav-drawer-backdrop" onclick="navDrawerToggle(false)"></div><nav class="nav-drawer-panel" id="navDrawerPanel"></nav></div>
   <div id="userBar" style="display:flex;gap:8px;align-items:center;color:#cbd5e1;font-size:12.5px"></div>
 </header>
 
@@ -1161,7 +1186,48 @@ function show(v){
   if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on", el.id==="v-"+v));
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
+  navMobileSync(v);
   render();
+}
+
+/* Menu mobile (<1100px): barra inferior com os itens mais usados + gaveta lateral com o resto, agrupado.
+   Não duplica a lógica de permissão: só reorganiza visualmente os botões que já existem em #nav. */
+const NAV_CATS = [
+  ["Operação", ["painel","calor","dashboard"]],
+  ["Financeiro", ["movs","financeiro","orcamentos","relatorios"]],
+  ["Pessoas", ["clientes","equipe"]],
+  ["Central", ["central","suporte","ocorrencias"]],
+  ["Sistema", ["config"]],
+];
+const NAV_ICONS = {painel:"🏠",calor:"🔥",dashboard:"📊",movs:"💵",orcamentos:"🧾",clientes:"🏆",equipe:"👥",financeiro:"💰",relatorios:"📑",central:"🛰",suporte:"💬",ocorrencias:"⚠️",config:"⚙"};
+const NAV_PIN_PRIORIDADE = ["painel","calor","dashboard","financeiro","equipe","clientes","movs","orcamentos","relatorios","central","suporte","ocorrencias","config"];
+function navVisiveis(){ return [...document.querySelectorAll("#nav button[data-v]")].filter(b=>getComputedStyle(b).display!=="none"); }
+function navLabel(b){ return (b.textContent||"").replace(/\s+/g," ").trim(); }
+function navMobileBuild(){
+  const vis = navVisiveis(); const porV={}; vis.forEach(b=>porV[b.dataset.v]=b);
+  const pinV = NAV_PIN_PRIORIDADE.filter(v=>porV[v]).slice(0,5); const pinSet=new Set(pinV);
+  const nb = $("#navBottom");
+  if(nb) nb.innerHTML = pinV.map(v=>`<button type="button" data-v="${v}" onclick="show('${v}')"><span class="ic">${NAV_ICONS[v]||"•"}</span>${esc(navLabel(porV[v]))}</button>`).join("");
+  const dp = $("#navDrawerPanel");
+  if(dp){
+    let html="";
+    NAV_CATS.forEach(([titulo, vs])=>{
+      const itens = vs.filter(v=>porV[v] && !pinSet.has(v));
+      if(!itens.length) return;
+      html += `<div class="nav-drawer-group"><p class="nav-drawer-h">${esc(titulo)}</p>${itens.map(v=>`<button type="button" data-v="${v}" onclick="show('${v}');navDrawerToggle(false)"><span class="ic">${NAV_ICONS[v]||"•"}</span>${esc(navLabel(porV[v]))}</button>`).join("")}</div>`;
+    });
+    dp.innerHTML = html;
+  }
+  navMobileSync();
+}
+function navMobileSync(v){
+  const atual = v || ((document.querySelector(".view.on")||{}).id||"").replace("v-","");
+  if(!atual) return;
+  document.querySelectorAll("#navBottom button, #navDrawerPanel button").forEach(b=>b.classList.toggle("on", b.dataset.v===atual));
+}
+function navDrawerToggle(force){
+  const el = $("#navDrawer"); if(!el) return;
+  el.classList.toggle("open", force===undefined ? !el.classList.contains("open") : force);
 }
 $("#nav").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b){ location.hash=b.dataset.v; show(b.dataset.v);} });
 window.addEventListener("hashchange", ()=>show(location.hash.slice(1)));
@@ -1336,6 +1402,7 @@ async function sbIniciarSessao(session){
   if(window.RL_CENTRAL && S.papel!=="dono") ["financeiro","movs"].forEach(v=>{ const fb=document.querySelector(`#nav button[data-v="${v}"]`); if(fb) fb.remove(); });
   if(window.RL_CENTRAL && ["dono","admin"].includes(S.papel)) document.body.classList.add("perfil-central");
   if(S.papel==="orcamento"){ document.body.classList.add("perfil-orc"); show("orcamentos"); }
+  navMobileBuild();
   try{ await sbCarregar(); }catch(e){ notice("Não foi possível carregar os dados: "+e.message); return null; }
   if(window.RL_CENTRAL && !mbToken()){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor&&r.data.valor.token) window.RL_MAPBOX_TOKEN=r.data.valor.token; }catch(e){} }
   sbc.channel("docs-rt").on("postgres_changes",{event:"*",schema:"public",table:"docs"},pl=>{
@@ -6669,7 +6736,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="11cc7f6f29";
+<script>(function(){var V="85c2c37325";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
