@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <script>window.RL_SUPABASE={url:"https://glkltcsulanqsbzpwcdf.supabase.co",key:"sb_publishable_8h9FIs5NBKLtTajVgs4FxA_MIMPOmJ1"};window.RL_CENTRAL=true;</script>
 
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Soltou, Pegou — Entrega rápida, perto de você</title>
 <link rel="icon" href="../marca/soltoupegou-192.png"><link rel="apple-touch-icon" href="../marca/soltoupegou-192.png"><meta name="apple-mobile-web-app-title" content="Soltou, Pegou"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#E8590C">
@@ -22,7 +22,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
-header{background:#16181d;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{background:#16181d;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:.2px}
 .logo .mark{width:36px;height:36px;border-radius:10px;background:var(--brand);display:grid;place-items:center}
 .logo small{display:block;font-weight:500;font-size:11px;color:#9ca3af;letter-spacing:.4px;text-transform:uppercase}
@@ -448,7 +448,7 @@ body.modo-demo-embed::before{display:none}
 @media(max-width:600px){
   body.so-portal #login{padding:0!important;background:#f2f3f5!important}
   body.so-portal #loginBox{max-width:none!important;width:100%;min-height:100vh;border-radius:0;margin:0!important;background:#f2f3f5;box-shadow:none;padding-bottom:96px}
-  body.so-portal .pt-fixo{position:sticky;top:0;background:#111318;border-radius:0 0 22px 22px;box-shadow:none}
+  body.so-portal .pt-fixo{position:sticky;top:0;background:#111318;border-radius:0 0 22px 22px;box-shadow:none;padding-top:env(safe-area-inset-top)}
   body.so-portal .pt-fixo>div:first-child{border-bottom:0!important}body.so-portal .pt-fixo>div:first-child b{color:#fff}
   body.so-portal .pt-fixo .btn.sec{background:#22252d;color:#e9ebef;border-color:#3a3f4a}
   body.so-portal .pt-abas{position:fixed;left:12px;right:12px;bottom:12px;z-index:92;background:#111318;border-radius:20px;padding:6px!important;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border:0;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:visible}
@@ -6758,7 +6758,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="d78f4edc1b";
+<script>(function(){var V="076f718fc3";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

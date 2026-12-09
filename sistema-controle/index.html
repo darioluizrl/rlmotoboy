@@ -4,7 +4,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RL Motoboy — Controle Logístico</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,7 +18,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
-header{background:#16181d;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{background:#16181d;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:.2px}
 .logo .mark{width:36px;height:36px;border-radius:10px;background:var(--brand);display:grid;place-items:center}
 .logo small{display:block;font-weight:500;font-size:11px;color:#9ca3af;letter-spacing:.4px;text-transform:uppercase}
@@ -444,7 +444,7 @@ body.modo-demo-embed::before{display:none}
 @media(max-width:600px){
   body.so-portal #login{padding:0!important;background:#f2f3f5!important}
   body.so-portal #loginBox{max-width:none!important;width:100%;min-height:100vh;border-radius:0;margin:0!important;background:#f2f3f5;box-shadow:none;padding-bottom:96px}
-  body.so-portal .pt-fixo{position:sticky;top:0;background:#111318;border-radius:0 0 22px 22px;box-shadow:none}
+  body.so-portal .pt-fixo{position:sticky;top:0;background:#111318;border-radius:0 0 22px 22px;box-shadow:none;padding-top:env(safe-area-inset-top)}
   body.so-portal .pt-fixo>div:first-child{border-bottom:0!important}body.so-portal .pt-fixo>div:first-child b{color:#fff}
   body.so-portal .pt-fixo .btn.sec{background:#22252d;color:#e9ebef;border-color:#3a3f4a}
   body.so-portal .pt-abas{position:fixed;left:12px;right:12px;bottom:12px;z-index:92;background:#111318;border-radius:20px;padding:6px!important;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border:0;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:visible}
