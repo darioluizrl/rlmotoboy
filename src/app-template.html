@@ -2327,6 +2327,7 @@ function ptEnviarTela(){
       <div id="peParadas"></div>
       <div class="pt-acoes"><button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button><button type="button" class="btn sec sm" id="peFav" onclick="ptFavoritar()" title="Salvar este serviço nos favoritos">☆ Favoritar</button><button type="button" class="btn sec sm" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
       <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
+      <label id="peRetBox" class="pt-otim"><input type="checkbox" id="peRetorno" ${PTA.retorno?"checked":""} onchange="PTA.retorno=this.checked;ptSujo()"><span><b>🔁 Com retorno</b><br><span class="muted small">No final, volta para o <b>mesmo endereço da retirada</b>.</span></span></label>
       <div class="pt-tiles"><button type="button" onclick="ptFavoritos()"><i>⭐</i>Favoritos</button><button type="button" onclick="ptAtalho('mapa')"><i>📍</i>Mapa</button><button type="button" onclick="ptSalvarEnd()"><i>📌</i>Salvar endereço</button><button type="button" onclick="ptRecibo()"><i>🧾</i>Recibo</button></div>
       <div class="pt-seg pt-veic" id="peVei">${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')"><i>${ICV[k]||"🚚"}</i>${CV[k]||l}</button>`).join("")}</div>
       <div class="pt-duo">
@@ -2547,10 +2548,13 @@ async function ptCalcular(abrir){
       pts=[pts[0],...ord.map(i=>pts[i])]; nomes=[nomes[0],...ord.map(i=>nomes[i])];
       ptBar("Calculando…");
     }
+    /* com retorno: sempre volta para o endereço de retirada atual (pts[0]), não importa
+       a ordem das entregas nem se foi invertido — por isso é adicionado só aqui no final */
+    if(PTA.retorno){ pts=[...pts, pts[0]]; nomes=[...nomes, nomes[0]+" (retorno à retirada)"]; }
     let km=0,min=0; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; }
     km=Math.round(km*10)/10;
     const url=`https://www.google.com/maps/dir/?api=1&origin=${pts[0].lat},${pts[0].lon}&destination=${pts[pts.length-1].lat},${pts[pts.length-1].lon}${pts.length>2?"&waypoints="+pts.slice(1,-1).map(p=>p.lat+","+p.lon).join("|"):""}&travelmode=${PTA.veic==="moto"?"two-wheeler":"driving"}`;
-    PTA.extra=0; PTA.rota={pts, nomes, km, min, url, valor:null, otim};
+    PTA.extra=0; PTA.rota={pts, nomes, km, min, url, valor:null, otim, retorno:!!PTA.retorno};
     ptMostrarRes(); if(abrir) ptDet(true);
     if(vagos.length) err.innerHTML=`<span style="color:var(--warn)">⚠ Não achei o número exato em: <b>${esc(vagos.join(", "))}</b>. O ponto ficou no meio da rua e o km pode sair errado — confira o número, o bairro e a cidade.</span>`;
   }catch(e){ err.textContent=mapboxErr(e)||"Não consegui calcular a rota."; ptBar(); }
@@ -2564,7 +2568,7 @@ function ptMostrarRes(){
     <div id="peViag">${ptViagBanner(R)}</div>
     <div class="pt-km"><b>${fmtKm(R.km)}</b><span>· cerca de ${R.min} min${R.pts.length>2?` · ${R.pts.length-1} entregas`:""}</span></div>
     ${R.otim?`<div class="pt-otim-ok">🧭 ${R.otim.mudou?`Rota organizada pelo <b>menor percurso de moto</b>${R.otim.economia>=0.1?` · economia de cerca de <b>${fmtKm(R.otim.economia)}</b>`:""}.`:`A ordem que você digitou já é o <b>menor percurso</b>.`}</div>`:""}
-    <ol class="pt-trajeto">${R.nomes.map((n,i)=>`<li><span>${i?(R.pts.length>2?`<b class="pt-n">${String.fromCharCode(65+i)}</b>`:"📦"):"🏁"}</span>${esc(n)}</li>`).join("")}</ol>
+    <ol class="pt-trajeto">${R.nomes.map((n,i)=>`<li><span>${i===0?"🏁":(R.retorno&&i===R.nomes.length-1?"🔁":(R.pts.length>2?`<b class="pt-n">${String.fromCharCode(65+i)}</b>`:"📦"))}</span>${esc(n)}</li>`).join("")}</ol>
     <a class="small" href="${esc(R.url)}" target="_blank" rel="noopener">Ver rota no Google Maps ↗</a>
     <label style="margin-top:14px">Valor do frete para o ${PTA.veic==="moto"?"motoboy":"motorista"}</label>
     <div class="pt-stp">
