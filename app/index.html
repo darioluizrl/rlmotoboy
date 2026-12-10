@@ -1359,6 +1359,9 @@ function telaCarregando(erro){
   $("#login").classList.add("show");
 }
 function loadScriptT(src,ms){ return Promise.race([loadScript(src), new Promise((_,f)=>setTimeout(()=>f(new Error("tempo")),ms))]); }
+/* evita ficar preso no "Carregando..." pra sempre: se o pedido ao servidor não voltar em ms,
+   desiste (rejeita) em vez de deixar o await pendurado indefinidamente numa conexão ruim */
+function pz(promise,ms){ return Promise.race([promise, new Promise((_,f)=>setTimeout(()=>f(new Error("tempo")),ms))]); }
 async function initSupabase(){
   telaCarregando(false);
   /* modo DEMONSTRAÇÃO (?demo_u=...): banco simulado no navegador, nada vai para o banco real */
@@ -1376,7 +1379,9 @@ async function initSupabase(){
   sbc=window.supabase.createClient(SB.url, SB.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
   if(window.RL_DEMO){ window.DEMO_SBC=sbc; window.DEMO_MM=MM; }
   sbc.auth.onAuthStateChange((ev)=>{ if(ev==="PASSWORD_RECOVERY") telaLogin("nova"); });
-  const {data:{session}}=await sbc.auth.getSession();
+  let session=null;
+  try{ const r=await pz(sbc.auth.getSession(),15000); session=r.data.session; }
+  catch(e){ telaCarregando(true); return null; }
   const cvUrl=new URLSearchParams(location.search).get("convite");
   if(cvUrl && window.RL_CENTRAL){ lsSet("rl_convite",cvUrl.trim().toUpperCase()); history.replaceState(null,"",location.pathname+location.hash); }
   if(location.hash.includes("type=recovery")) { telaLogin("nova"); return null; }
@@ -1390,24 +1395,24 @@ async function sbIniciarSessao(session){
   if(session.user.user_metadata && session.user.user_metadata.trocar_senha) setTimeout(()=>senhaTrocar(true),300);
   else if(emailProvisorio(session.user.email)) setTimeout(()=>emailCadastrar(),300);
   let me=null;
-  try{ const r=await sbc.from("membros").select(window.RL_CENTRAL?"papel,ativo,removido_em":"papel,ativo").eq("user_id",session.user.id).maybeSingle(); me=r.data; }catch(e){}
+  try{ const r=await pz(sbc.from("membros").select(window.RL_CENTRAL?"papel,ativo,removido_em":"papel,ativo").eq("user_id",session.user.id).maybeSingle(),15000); me=r.data; }catch(e){}
   if(window.RL_CENTRAL && me && me.removido_em){ telaLogin("removido", session.user.email); return null; }
   if(window.RL_CENTRAL && me && !me.ativo && ["admin","funcionario","orcamento"].includes(me.papel)){ telaLogin("bloqueado", session.user.email); return null; }
   if(window.RL_CENTRAL && me && (me.papel==="prestador"||me.papel==="contratante")) return await portal(session);
   if(window.RL_CENTRAL && !me && lsGet("rl_convite")) return await portal(session);
   /* liberado pelo admin: acha o convite pessoal sozinho, sem precisar digitar código */
   if(window.RL_CENTRAL && !me){
-    try{ const r=await sbc.rpc("meu_convite");
+    try{ const r=await pz(sbc.rpc("meu_convite"),10000);
       if(r.data&&r.data.codigo){ MEU_CV=r.data; lsSet("rl_convite",r.data.codigo); return await portal(session); } }catch(e){}
   }
-  if(!me){ try{ const r=await sbc.rpc("primeiro_admin"); if(r.data==="admin") me={papel:"admin",ativo:true}; }catch(e){} }
+  if(!me){ try{ const r=await pz(sbc.rpc("primeiro_admin"),10000); if(r.data==="admin") me={papel:"admin",ativo:true}; }catch(e){} }
   if(!me || !me.ativo){
     telaLogin("aguardando", session.user.email); return null;
   }
   S.papel=me.papel; S.uid=session.user.id; S.papelReal=me.papel;
   /* equipe que estava no modo "soltar/pegar serviço" volta para ele se a página recarregar (WebView do celular recarrega ao voltar do segundo plano) */
   if(window.RL_CENTRAL && ["dono","admin"].includes(me.papel) && lsGet("rl_modo_moto")==="1" && location.hash!=="#suporte"){
-    try{ const pf=await sbc.from("perfis").select("user_id").eq("user_id",session.user.id).maybeSingle();
+    try{ const pf=await pz(sbc.from("perfis").select("user_id").eq("user_id",session.user.id).maybeSingle(),10000);
       if(pf.data){ PT.adm=true; const ab=lsGet("rl_modo_aba"); if(ab) PTA.aba=ab; return await portal(session); } }catch(e){} }
   if(window.RL_CENTRAL && me.papel==="dono"){
     let verAdm=false; try{ verAdm=sessionStorage.getItem("rl_ver_adm")==="1"; }catch(e){}
@@ -1637,7 +1642,11 @@ async function telaConvite(){ $("#login").classList.add("sp-fundo");
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="440px";
   const cod=lsGet("rl_convite");
   const topo=`<div style="text-align:center;padding:22px 20px 6px"><img src="${LOGO_ME}" style="width:84px;height:84px;border-radius:20px"><h2 style="margin:10px 0 2px">Soltou, Pegou</h2><p class="muted small" style="margin:0">Cadastro por convite</p></div>`;
-  let tipo=null; try{ const r=await sbc.rpc("verificar_convite",{p_codigo:cod}); tipo=r.data; }catch(e){}
+  let tipo=null, semConexao=false; try{ const r=await pz(sbc.rpc("verificar_convite",{p_codigo:cod}),15000); tipo=r.data; }catch(e){ semConexao=true; }
+  if(semConexao){
+    box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0;text-align:center;color:var(--bad)">Não foi possível conectar. Verifique a internet.</p></div>
+      <div class="modal-f"><button class="btn" onclick="telaConvite()">Tentar de novo</button></div>`; return;
+  }
   if(!tipo){
     box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0;text-align:center;color:var(--bad)"><b>Este convite não é válido</b><br><span class="small">Ele pode ter vencido ou já ter sido usado. Peça um novo link para o Soltou, Pegou.</span></p></div>
       <div class="modal-f"><button class="btn sec" onclick="lsSet('rl_convite','');telaLogin('entrar')">Já tenho conta</button></div>`; return;
@@ -6853,7 +6862,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="40f0bf81d1";
+<script>(function(){var V="cadf9f0420";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
