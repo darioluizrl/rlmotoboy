@@ -3395,7 +3395,17 @@ async function ptEntreguei(id,i){
   const r=await comLimite(sbc.rpc("servico_entrega",{p_id:id,p_ponto:i,p_nome:n,p_rg:rg,p_foto:caminho})).catch(e=>({error:e}));
   if(r.error){ volta(); toast(r.error.message); return; }
   EXFOTO=null;
-  toast(r.data==="concluido"?"🏁 Serviço concluído!":"Entrega registrada"); await ptTrabalhos();
+  await ptTrabalhos();
+  if(r.data==="concluido"){
+    /* a entrega da última parada já fecha o serviço no banco — isso não muda.
+       mas o motoboy pediu um "ok" explícito dele pra formalizar, em vez de só
+       um toast passageiro que pode passar despercebido */
+    openModal(`<div class="modal-h">🏁 Serviço concluído!</div><div class="modal-b" style="grid-template-columns:1fr">
+      <p style="margin:0">Todas as entregas desse serviço foram registradas e ele já está marcado como concluído.</p>
+      <div class="modal-f"><button class="btn" onclick="closeModal()">Ok, confirmo a finalização</button></div></div>`);
+  } else {
+    toast("Entrega registrada");
+  }
 }
 /* foto de uma parada (retirada ou entrega — quem soltou, quem pegou e a equipe veem) */
 async function fotoVer(id,i){
