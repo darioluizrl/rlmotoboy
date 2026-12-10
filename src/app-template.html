@@ -374,7 +374,11 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-vagas span{font-size:12px;color:var(--muted);margin-left:6px}
 .pt-cand-ok{margin-top:8px;background:#e6f4ea;color:#0f9d58;border-radius:8px;padding:6px 10px;font-weight:700;font-size:13px}
 .pt-quero{background:#0f9d58;border-color:#0f9d58;padding:10px 16px}
-.pt-trab{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.pt-trab.ok b{color:#0f9d58}
+.pt-trab{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap}.pt-trab.ok b{color:#0f9d58}
+.pt-trab-info{flex:1;min-width:220px}
+.pt-trab-ac{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.pt-trab-ac2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+@media(max-width:560px){.pt-trab{flex-direction:column;align-items:stretch}.pt-trab-ac{width:100%}.pt-trab-ac .btn{width:100%;justify-content:center}}
 .pt-cand{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .pt-quem{display:flex;gap:10px;align-items:center;background:#FFF4EC;border:1px solid #F6D2B8;border-radius:12px;padding:9px 12px}
 .pt-quem-i{font-size:22px}.pt-quem-l{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9A3412}.pt-quem-n{font-size:19px;font-weight:800;line-height:1.15;color:#16181d}
@@ -3173,14 +3177,14 @@ async function ptTrabalhos(){
   const emS=ptEmServico()?`<div class="pg-alerta" style="border-color:#E8590C"><b>🛵 Serviço em andamento</b><div class="small" style="margin-top:4px">Não saia nem feche o app enquanto estiver com um serviço: a empresa acompanha você pelo mapa. O botão Voltar só minimiza.</div></div>`:"";
   box.innerHTML=(L.length||ban)?emS+ban+`<div class="pt-card"><b>📋 Meus trabalhos</b>${L.map(t=>{ const ult=t.paradas[t.paradas.length-1]||{};
     if(t.minha==="escolhida"&&t.status==="concluido") return ptTrabPag(t);
-    return t.minha==="escolhida" ? `<div class="pt-trab ok"><div style="flex:1"><b>${t.status==="em_andamento"?"🚦 Em andamento":"✅ Você foi escolhido"} · #${t.numero} · ${brl(t.valor)}</b> ${fpTag(t)}
+    return t.minha==="escolhida" ? `<div class="pt-trab ok"><div class="pt-trab-info"><b>${t.status==="em_andamento"?"🚦 Em andamento":"✅ Você foi escolhido"} · #${t.numero} · ${brl(t.valor)}</b> ${fpTag(t)}
         ${t.quem_enviou?`<div class="small" style="font-weight:600">🏪 ${esc(t.quem_enviou)}</div>`:""}
-        <div class="small">🏁 ${esc(t.retirada.e)}<br>📦 ${esc(ult.e||"")}${t.paradas.length>1?` <span class="muted">(+${t.paradas.length-1} entrega${t.paradas.length>2?"s":""})</span>`:""}</div><div class="prv-1" data-prv="${t.id}">${PRV[t.id]?prvLinha(PRV[t.id]):""}</div><div class="muted small">Quem enviou: <b>${esc(t.quem_enviou||"")}</b> · ${t.agendado_para?"📅 "+new Date(t.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"⚡ Agora"}</div></div>
-        <div style="display:flex;flex-direction:column;gap:6px">${t.status==="aceito"?`<button class="btn pt-quero" onclick="ptIniciar('${t.id}')">▶ Iniciar serviço</button>`:`<button class="btn pt-quero" onclick="ptExec('${t.id}')">🚦 Continuar serviço</button>`}
-        <button class="btn sec" onclick="ptInfo('${t.id}')">ℹ️ Informações</button>
-        <button class="btn sec" onclick="ptChat('${t.id}','Serviço #${t.numero}')">💬 Conversar</button>
-        ${t.status==="aceito"?`<button class="btn sec" style="color:var(--bad)" onclick="ptDesistirAceito('${t.id}',${t.numero})">Desistir</button>`:`<div class="muted small" style="max-width:120px">Para cancelar, fale com quem enviou pelo chat.</div>`}</div></div>`
-      : `<div class="pt-trab"><div style="flex:1"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"";
+        <div class="small">🏁 ${esc(t.retirada.e)}<br>📦 ${esc(ult.e||"")}${t.paradas.length>1?` <span class="muted">(+${t.paradas.length-1} entrega${t.paradas.length>2?"s":""})</span>`:""}</div><div class="prv-1" data-prv="${t.id}">${PRV[t.id]?prvLinha(PRV[t.id]):""}</div><div class="muted small">${t.agendado_para?"📅 "+new Date(t.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"⚡ Agora"}</div></div>
+        <div class="pt-trab-ac">${t.status==="aceito"?`<button class="btn pt-quero" onclick="ptIniciar('${t.id}')">▶ Iniciar serviço</button>`:`<button class="btn pt-quero" onclick="ptExec('${t.id}')">🚦 Continuar serviço</button>`}
+        <div class="pt-trab-ac2"><button class="btn sec" onclick="ptInfo('${t.id}')">ℹ️ Informações</button>
+        <button class="btn sec" onclick="ptChat('${t.id}','Serviço #${t.numero}')">💬 Conversar</button></div>
+        ${t.status==="aceito"?`<button class="btn sec" style="color:var(--bad)" onclick="ptDesistirAceito('${t.id}',${t.numero})">Desistir</button>`:`<div class="muted small">Para cancelar, fale com quem enviou pelo chat.</div>`}</div></div>`
+      : `<div class="pt-trab"><div class="pt-trab-info"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"";
 }
 /* ---------- execução do serviço (quem pegou) ---------- */
 async function ptIniciar(id){
