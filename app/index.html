@@ -695,7 +695,18 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
 .pt-env .pt-ext input{grid-row:1/3;min-height:0}
 .pt-env .pt-ext .pt-mv{width:30px;height:100%;font-size:10px;grid-column:4;padding:0}
 .pt-env .pt-ext .pt-mv:first-of-type{grid-row:1}.pt-env .pt-ext .pt-mv:last-of-type{grid-row:2}
+.pt-env .pt-ext.sem-mv{grid-template-columns:.9fr 1fr 1.2fr}
+.pt-env .pt-ext.sem-mv .pt-mv{display:none}
 .pt-env .pt-acoes .btn{white-space:nowrap}.pt-env .pt-acoes .btn:first-child{flex:1}
+input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pt-add-full{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;background:transparent;border:1.5px dashed #5b6f82;color:#cfe0ee;border-radius:14px;padding:12px;font-weight:700;font-size:14px;cursor:pointer}
+.pt-add-full:active{background:#1d2b3a}
+.pt-acoes2{display:flex;justify-content:center;gap:18px;margin-top:2px}
+.pt-acoes2 .lnk{background:none;border:0;color:#8fa3b5;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 2px}
+.pt-acoes2 .lnk.on{color:#ffb703}
+.pt-tiles{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.pt-tiles button{flex:1 0 auto;background:#1d2b3a;color:#fff;border:0;border-radius:12px;padding:8px 10px;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;white-space:nowrap}
+.pt-tiles i{font-style:normal;font-size:15px;line-height:1}
 </style>
 </head>
 <body>
@@ -2330,12 +2341,14 @@ function ptEnviarTela(){
     <div id="peBloq"></div>
     <div class="pt-card pt-card-end">
       <div class="pt-titulo">Para onde vai o serviço?</div>
-      <div class="pt-ln pt-ln-r"><div class="pt-lb">RETIRADA</div><input class="ac pt-in" id="peRet" placeholder="Digite, fale ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>
+      <div class="pt-ln pt-ln-r"><div class="pt-lb">RETIRADA</div><input class="ac pt-in" id="peRet" placeholder="Digite ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>
       ${ptExtra("peRetX")}
       <div id="peParadas"></div>
-      <div class="pt-acoes"><button type="button" class="btn sec sm" onclick="ptAddParada()">+ Adicionar outra entrega</button><button type="button" class="btn sec sm" id="peFav" onclick="ptFavoritar()" title="Salvar este serviço nos favoritos">☆ Favoritar</button><button type="button" class="btn sec sm" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
+      <button type="button" class="pt-add-full" onclick="ptAddParada()">+ Adicionar outra entrega</button>
+      <div class="pt-acoes2"><button type="button" class="lnk" id="peFav" onclick="ptFavoritar()" title="Salvar este serviço nos favoritos">☆ Favoritar</button><button type="button" class="lnk" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
       <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
-      <label id="peRetBox" class="pt-otim"><input type="checkbox" id="peRetorno" ${PTA.retorno?"checked":""} onchange="PTA.retorno=this.checked;ptSujo()"><span><b>🔁 Com retorno</b><br><span class="muted small">No final, volta para o <b>mesmo endereço da retirada</b>.</span></span></label>
+      <div class="pt-enc"><span>🔁 Com retorno</span><button type="button" id="peRetT" class="pt-sw ${PTA.retorno?"on":""}" role="switch" aria-checked="${!!PTA.retorno}" onclick="ptRetSet(!PTA.retorno)"></button></div>
+      <div class="muted small" id="peRetH" style="margin-top:-2px">No final, volta para o <b>mesmo endereço da retirada</b>.</div>
       <div class="pt-tiles"><button type="button" onclick="ptFavoritos()"><i>⭐</i>Favoritos</button><button type="button" onclick="ptAtalho('mapa')"><i>📍</i>Mapa</button><button type="button" onclick="ptSalvarEnd()"><i>📌</i>Salvar endereço</button><button type="button" onclick="ptRecibo()"><i>🧾</i>Recibo</button></div>
       <div class="pt-seg pt-veic" id="peVei">${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')"><i>${ICV[k]||"🚚"}</i>${CV[k]||l}</button>`).join("")}</div>
       <div class="pt-duo">
@@ -2498,7 +2511,7 @@ function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), 
 function ptAddParada(){
   const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=20){ toast("Máximo de 20 entregas"); return; }
   const d=document.createElement("div"); d.className="pt-par";
-  d.innerHTML=`<div class="pt-parl"><div class="pt-ln"><div class="pt-lb">ENTREGA${n?" "+(n+1):""}</div><input class="ac pt-in" placeholder="Digite, fale ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptSujo()">✕</button>`:""}</div>${ptExtra()}`;
+  d.innerHTML=`<div class="pt-parl"><div class="pt-ln"><div class="pt-lb">ENTREGA${n?" "+(n+1):""}</div><input class="ac pt-in" placeholder="Digite ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptSujo()">✕</button>`:""}</div>${ptExtra()}`;
   box.appendChild(d); ptSujo();
 }
 /* ordem dos endereços (como no Google Maps): subir/descer qualquer ponto e inverter tudo */
@@ -2512,7 +2525,7 @@ function ptMover(btn,d){ const rows=ptRows(), i=rows.findIndex(r=>r.ext===btn.cl
 function ptInverter(){ const rows=ptRows(); if(rows.length<2) return; const v=rows.map(ptLerRow).reverse(); rows.forEach((r,i)=>ptEscRow(r,v[i])); ptManual(); toast("Endereços invertidos"); }
 function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota){ ptMostrarRes(); PTA.extra=0; setTimeout(()=>ptAuto(false),50); } }
 function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; const d=$("#peAgDica"); if(d) d.style.display=q==="agendar"?"":"none"; }
-function ptSujo(){ { const fv=$("#peFav"); if(fv&&fv.classList.contains("on")){ fv.classList.remove("on"); fv.textContent="☆ Favoritar"; } const R=ptRows(); R.forEach((r,i)=>{ const bs=r.ext.querySelectorAll(".pt-mv"); if(bs[0]) bs[0].disabled=i===0; if(bs[1]) bs[1].disabled=i===R.length-1; }); } const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
+function ptSujo(){ { const fv=$("#peFav"); if(fv&&fv.classList.contains("on")){ fv.classList.remove("on"); fv.textContent="☆ Favoritar"; } const R=ptRows(); const semMv=R.length<=2; R.forEach((r,i)=>{ r.ext.classList.toggle("sem-mv",semMv); const bs=r.ext.querySelectorAll(".pt-mv"); if(bs[0]) bs[0].disabled=i===0; if(bs[1]) bs[1].disabled=i===R.length-1; }); } const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
   ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ r.classList.remove("aberto"); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } const v=$("#peVeu"); if(v) v.classList.remove("on"); ptBar(); }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
 const SP_CARRO_PADRAO={ate_km:23,valor:70,por_km:3,ponto_extra:5};
@@ -2716,6 +2729,7 @@ function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const r
 function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
 function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; const sw=$("#peEncT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
 function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
+function ptRetSet(v){ PTA.retorno=!!v; const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
   if(s.nao_recebi_em) return `<span class="tag bad">⚠️ Motoboy informou que não recebeu</span>`;
@@ -6833,7 +6847,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="71f249c13f";
+<script>(function(){var V="7d03b36d50";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
