@@ -1609,7 +1609,9 @@ function fmtDoc(d){ d=soNum(d); return d.length===11?d.replace(/(\d{3})(\d{3})(\
 function fmtTel(t){ t=soNum(t); return t.length===11?t.replace(/(\d{2})(\d{5})(\d{4})/,"($1) $2-$3"):t.length===10?t.replace(/(\d{2})(\d{4})(\d{4})/,"($1) $2-$3"):t; }
 function fmtPlaca(p){ p=String(p||"").toUpperCase(); return p.length===7?p.slice(0,3)+"-"+p.slice(3):p; }
 function dataBR(s){ if(!s) return "—"; const d=new Date(s.length===10?s+"T12:00:00":s); return d.toLocaleDateString("pt-BR"); }
-const appLink=()=>location.origin+location.pathname;
+/* sempre o domínio fixo da marca — nunca o endereço "cru" do GitHub Pages (ex.: darioluizrl.github.io),
+   mesmo que você tenha aberto o painel por ele: os dois servem o mesmo conteúdo, no mesmo caminho */
+const appLink=()=>"https://soltoupegou.com.br"+location.pathname.replace(/^\/rlmotoboy(\/|$)/,"/");
 /* volta do e-mail (confirmação / nova senha): o Supabase só aceita o endereço antigo /teste/, que redireciona para /megaentregas/ levando o login junto */
 const authVolta=()=>location.origin+location.pathname.replace(/\/megaentregas\/(index\.html)?$/,"/teste/");
 

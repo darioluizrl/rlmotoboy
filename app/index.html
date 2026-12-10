@@ -1612,7 +1612,9 @@ function fmtDoc(d){ d=soNum(d); return d.length===11?d.replace(/(\d{3})(\d{3})(\
 function fmtTel(t){ t=soNum(t); return t.length===11?t.replace(/(\d{2})(\d{5})(\d{4})/,"($1) $2-$3"):t.length===10?t.replace(/(\d{2})(\d{4})(\d{4})/,"($1) $2-$3"):t; }
 function fmtPlaca(p){ p=String(p||"").toUpperCase(); return p.length===7?p.slice(0,3)+"-"+p.slice(3):p; }
 function dataBR(s){ if(!s) return "—"; const d=new Date(s.length===10?s+"T12:00:00":s); return d.toLocaleDateString("pt-BR"); }
-const appLink=()=>location.origin+location.pathname;
+/* sempre o domínio fixo da marca — nunca o endereço "cru" do GitHub Pages (ex.: darioluizrl.github.io),
+   mesmo que você tenha aberto o painel por ele: os dois servem o mesmo conteúdo, no mesmo caminho */
+const appLink=()=>"https://soltoupegou.com.br"+location.pathname.replace(/^\/rlmotoboy(\/|$)/,"/");
 /* volta do e-mail (confirmação / nova senha): o Supabase só aceita o endereço antigo /teste/, que redireciona para /megaentregas/ levando o login junto */
 const authVolta=()=>location.origin+location.pathname.replace(/\/megaentregas\/(index\.html)?$/,"/teste/");
 
@@ -6851,7 +6853,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="2395de525b";
+<script>(function(){var V="40f0bf81d1";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
