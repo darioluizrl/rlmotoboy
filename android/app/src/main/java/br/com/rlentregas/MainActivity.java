@@ -198,6 +198,20 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void desligar() { if (paginaInterna()) DispService.desligar(MainActivity.this); }
+        /** Liga o rastreio ao vivo da corrida em andamento em segundo plano (continua com a tela apagada). */
+        @JavascriptInterface
+        public boolean rastreioLigar(String url, String chave, String moto) {
+            if (!paginaInterna()) return false;
+            if (url == null || !url.matches("^https://[a-z0-9]+\\.supabase\\.co$") || moto == null || !moto.matches("^[a-f0-9]{32}$")) return false;
+            runOnUiThread(() -> {
+                pedirAvisos();
+                RastreioService.ligar(MainActivity.this, url, chave, moto);
+                web.postDelayed(MainActivity.this::pedirSemRestricaoBateria, 2500);
+            });
+            return true;
+        }
+        @JavascriptInterface
+        public void rastreioDesligar() { if (paginaInterna()) RastreioService.desligar(MainActivity.this); }
         /** Com serviço em andamento a página pede para o botão Voltar só minimizar (não fechar) o app. */
         @JavascriptInterface
         public void segurar(boolean sim) { if (paginaInterna()) segurarApp = sim; }

@@ -65,5 +65,10 @@
             android:name=".DispService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <service
+            android:name=".RastreioService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 </manifest>

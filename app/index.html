@@ -3501,16 +3501,20 @@ function ptLinkWpp(k){ const x=LNK[k]; if(!x) return;
 async function ptRastLigar(id){
   if(PTA.rast&&PTA.rast.id===id) return; ptRastDesligar();
   const r=await sbc.rpc("servico_meu_rastreio",{p_id:id}); if(r.error||!r.data) return;
-  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tv:0, tb:0, w:null, ch:null};
+  const nativo=!!(window.SPNativo&&SPNativo.rastreioLigar);
+  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tv:0, tb:0, w:null, ch:null, nativo};
+  /* no app: o nativo manda a posição pro servidor sozinho, até com a tela apagada ou app minimizado */
+  if(nativo){ try{ SPNativo.rastreioLigar(SB.url, SB.key, R.moto); }catch(e){} }
   try{ R.ch=sbc.channel("rast-"+R.ver,{config:{broadcast:{self:false,ack:false}}}); R.ch.subscribe(); }catch(e){}
   if(!("geolocation" in navigator)) return;
   R.w=navigator.geolocation.watchPosition(async pos=>{
     const now=Date.now(), c=pos.coords; R.ok=true; R.pos={lat:c.latitude,lon:c.longitude,prec:c.accuracy||0,t:now};
     if(now-R.tv>=6000){ R.tv=now; try{ R.ch&&R.ch.send({type:"broadcast",event:"pos",payload:{lat:c.latitude,lon:c.longitude,prec:Math.round(c.accuracy||0),t:now}}); }catch(e){} }
-    if(now-R.tb>=12000){ R.tb=now; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
+    /* com o nativo ligado, ele já grava no servidor sozinho: evita gravar duas vezes */
+    if(!R.nativo && now-R.tb>=12000){ R.tb=now; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
   },()=>{ R.ok=false; },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
-function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ R.ch&&sbc.removeChannel(R.ch); }catch(e){} PTA.rast=null; }
+function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ R.ch&&sbc.removeChannel(R.ch); }catch(e){} try{ if(window.SPNativo&&SPNativo.rastreioDesligar) SPNativo.rastreioDesligar(); }catch(e){} PTA.rast=null; }
 /* progresso do serviço (quem enviou e a RL) */
 function ptProgresso(s){
   const pts=[{...s.retirada,_l:"Retirada"},...s.paradas.map((p,i)=>({...p,_l:s.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
@@ -6847,7 +6851,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="7d03b36d50";
+<script>(function(){var V="2395de525b";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

@@ -3498,16 +3498,20 @@ function ptLinkWpp(k){ const x=LNK[k]; if(!x) return;
 async function ptRastLigar(id){
   if(PTA.rast&&PTA.rast.id===id) return; ptRastDesligar();
   const r=await sbc.rpc("servico_meu_rastreio",{p_id:id}); if(r.error||!r.data) return;
-  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tv:0, tb:0, w:null, ch:null};
+  const nativo=!!(window.SPNativo&&SPNativo.rastreioLigar);
+  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tv:0, tb:0, w:null, ch:null, nativo};
+  /* no app: o nativo manda a posição pro servidor sozinho, até com a tela apagada ou app minimizado */
+  if(nativo){ try{ SPNativo.rastreioLigar(SB.url, SB.key, R.moto); }catch(e){} }
   try{ R.ch=sbc.channel("rast-"+R.ver,{config:{broadcast:{self:false,ack:false}}}); R.ch.subscribe(); }catch(e){}
   if(!("geolocation" in navigator)) return;
   R.w=navigator.geolocation.watchPosition(async pos=>{
     const now=Date.now(), c=pos.coords; R.ok=true; R.pos={lat:c.latitude,lon:c.longitude,prec:c.accuracy||0,t:now};
     if(now-R.tv>=6000){ R.tv=now; try{ R.ch&&R.ch.send({type:"broadcast",event:"pos",payload:{lat:c.latitude,lon:c.longitude,prec:Math.round(c.accuracy||0),t:now}}); }catch(e){} }
-    if(now-R.tb>=12000){ R.tb=now; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
+    /* com o nativo ligado, ele já grava no servidor sozinho: evita gravar duas vezes */
+    if(!R.nativo && now-R.tb>=12000){ R.tb=now; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
   },()=>{ R.ok=false; },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
-function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ R.ch&&sbc.removeChannel(R.ch); }catch(e){} PTA.rast=null; }
+function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ R.ch&&sbc.removeChannel(R.ch); }catch(e){} try{ if(window.SPNativo&&SPNativo.rastreioDesligar) SPNativo.rastreioDesligar(); }catch(e){} PTA.rast=null; }
 /* progresso do serviço (quem enviou e a RL) */
 function ptProgresso(s){
   const pts=[{...s.retirada,_l:"Retirada"},...s.paradas.map((p,i)=>({...p,_l:s.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
