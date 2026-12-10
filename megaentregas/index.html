@@ -3332,10 +3332,10 @@ async function ptChegou(id,i){
   try{
     let blob; try{ blob=await fotoReduzir(CHFOTO); }catch(e){ blob=CHFOTO; }
     caminho=`${id}/chegada-${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
-    const up=await sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false});
+    const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
     if(up.error) throw up.error;
   }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
-  const r=await sbc.rpc("servico_chegou",{p_id:id,p_ponto:i,p_foto:caminho});
+  const r=await comLimite(sbc.rpc("servico_chegou",{p_id:id,p_ponto:i,p_foto:caminho})).catch(e=>({error:e}));
   if(r.error){ volta(); toast(r.error.message); return; }
   CHFOTO=null; await ptTrabalhos(); }
 /* ===== foto (opcional) da carga retirada ===== */
@@ -3352,14 +3352,20 @@ async function ptRetirei(id){
     try{
       let blob; try{ blob=await fotoReduzir(RETFOTO); }catch(e){ blob=RETFOTO; }
       caminho=`${id}/retirada-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
-      const up=await sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false});
+      const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
       if(up.error) throw up.error;
     }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
   }
-  const r=await sbc.rpc("servico_retirada",{p_id:id,p_nome:n,p_foto:caminho}); if(r.error){ volta(); toast(r.error.message); return; }
+  if(b){ b.disabled=true; b.textContent="Enviando…"; }
+  const r=await comLimite(sbc.rpc("servico_retirada",{p_id:id,p_nome:n,p_foto:caminho})).catch(e=>({error:e}));
+  if(r.error){ volta(); toast(r.error.message); return; }
   RETFOTO=null;
   toast("Retirada registrada"); await ptTrabalhos();
 }
+/* com sinal fraco (comum na rua), o upload/RPC pode ficar pendurado pra sempre sem erro
+   nenhum — o motoboy via isso como "o app travou". Qualquer envio de foto/RPC de execução
+   passa por aqui pra sempre voltar (com erro claro) em vez de ficar girando sem fim. */
+function comLimite(p,ms,msg){ return Promise.race([p, new Promise((_,no)=>setTimeout(()=>no(new Error(msg||"Sem resposta — conexão fraca")),ms||25000))]); }
 /* ===== foto do comprovante de entrega ===== */
 let EXFOTO=null;
 async function fotoReduzir(file){ /* JPEG de até 1280 px: leve para enviar pelo 4G */
@@ -3386,11 +3392,12 @@ async function ptEntreguei(id,i){
     try{
       let blob; try{ blob=await fotoReduzir(EXFOTO); }catch(e){ blob=EXFOTO; }
       caminho=`${id}/${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
-      const up=await sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false});
+      const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
       if(up.error) throw up.error;
     }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
   }
-  const r=await sbc.rpc("servico_entrega",{p_id:id,p_ponto:i,p_nome:n,p_rg:rg,p_foto:caminho}); if(r.error){ volta(); toast(r.error.message); return; }
+  const r=await comLimite(sbc.rpc("servico_entrega",{p_id:id,p_ponto:i,p_nome:n,p_rg:rg,p_foto:caminho})).catch(e=>({error:e}));
+  if(r.error){ volta(); toast(r.error.message); return; }
   EXFOTO=null;
   toast(r.data==="concluido"?"🏁 Serviço concluído!":"Entrega registrada"); await ptTrabalhos();
 }
@@ -6787,7 +6794,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="467ad2cee5";
+<script>(function(){var V="d3b39ee532";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
