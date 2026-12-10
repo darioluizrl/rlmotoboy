@@ -387,7 +387,8 @@ body.perfil-central .mov-novo{display:none!important}
 .chat-msgs{height:min(55vh,420px);overflow-y:auto;background:#f6f7f9;margin:0 16px;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .chat-b{max-width:80%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-size:14px;align-self:flex-start;word-wrap:break-word}
 .chat-b.eu{align-self:flex-end;background:#e8f0fe;border-color:#c6dafc}.chat-b.rl{background:#fff7ed;border-color:#fdba74}
-.chat-n{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}.chat-h{font-size:10.5px;color:var(--muted);text-align:right;margin-top:2px}
+.chat-n{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}.chat-h{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.chat-wa{background:none;border:0;padding:0;font-size:13px;line-height:1;cursor:pointer;opacity:.55}.chat-wa:hover{opacity:1}
 .chat-form{display:flex;gap:8px;padding:10px 16px 0}.chat-form textarea{flex:1;resize:none;font-size:14px;padding:10px}
 .ac-tab tr.clic:hover{background:#f9fafb}
 .ex-abas{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg,#fff);z-index:2;padding-bottom:4px}.ex-abas button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;font-size:14px;cursor:pointer}.ex-abas button.on{background:#0f9d58;border-color:#0f9d58;color:#fff}
@@ -2921,7 +2922,7 @@ async function ptEscolher(id, prest, nome){
 /* ---------- chat do serviço (quem enviou, quem pegou e a RL) ---------- */
 const CHAT={id:null, ult:0, ch:null, t:null};
 function ptChat(id, titulo){
-  chatFechar(); CHAT.id=id; CHAT.ult=0;
+  chatFechar(); CHAT.id=id; CHAT.ult=0; CHAT.titulo=titulo;
   openModal(`<div class="modal-h">💬 ${esc(titulo)}</div><div class="chat-info">A equipe Soltou, Pegou acompanha esta conversa para ajudar se precisar.</div>
     <div class="chat-msgs" id="chatMsgs"><p class="muted small" style="text-align:center">Carregando…</p></div>
     <form class="chat-form" id="chatF"><textarea id="chatT" rows="1" maxlength="1000" placeholder="Escreva uma mensagem…"></textarea><button class="btn">Enviar</button></form>
@@ -2945,10 +2946,13 @@ async function chatCarregar(){
   const eu=PT.uid||S.uid||null;
   novas.forEach(m=>{ CHAT.ult=Math.max(CHAT.ult,m.id); const meu=m.autor===eu;
     const d=document.createElement("div"); d.className="chat-b "+(meu?"eu":"")+(m.papel==="rl"?" rl":"");
-    d.innerHTML=`<div class="chat-n">${meu?"Você":m.papel==="rl"?"🛡 Suporte":esc(m.nome)}${m.papel==="enviou"?" · enviou":m.papel==="pegou"?" · pegou":meu&&m.papel==="rl"?" · RL":""}</div>${esc(m.texto).replace(/\n/g,"<br>")}<div class="chat-h">${new Date(m.criado_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>`;
+    d.innerHTML=`<div class="chat-n">${meu?"Você":m.papel==="rl"?"🛡 Suporte":esc(m.nome)}${m.papel==="enviou"?" · enviou":m.papel==="pegou"?" · pegou":meu&&m.papel==="rl"?" · RL":""}</div>${esc(m.texto).replace(/\n/g,"<br>")}<div class="chat-h"><button type="button" class="chat-wa" title="Encaminhar no WhatsApp" aria-label="Encaminhar no WhatsApp">💬</button>${new Date(m.criado_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>`;
+    d.querySelector(".chat-wa").onclick=()=>chatEncaminhar(m.texto);
     box.appendChild(d); });
   box.scrollTop=box.scrollHeight;
 }
+/* manda o texto de uma mensagem do chat pro WhatsApp — a pessoa escolhe o contato por lá */
+function chatEncaminhar(txt){ window.open("https://wa.me/?text="+encodeURIComponent((CHAT.titulo?CHAT.titulo+"\n":"")+txt),"_blank","noopener"); }
 function ptFase(s){
   const d=PTA.dist||{}, m=(Date.now()-new Date(s.criado_em))/60000, pv=(d.por_veiculo||{})[s.veiculo]||{};
   if(m>=Number(d.minutos_para_todos??10)) return "📢 aberto para todos";
@@ -6803,7 +6807,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="ba5cf51b4d";
+<script>(function(){var V="e00b0e8f1f";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
