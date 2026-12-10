@@ -3191,7 +3191,28 @@ async function ptTrabalhos(){
       : `<div class="pt-trab"><div class="pt-trab-info"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"";
 }
 /* ---------- execução do serviço (quem pegou) ---------- */
+/* app de navegação preferido do motoboy (fica salvo neste aparelho — cada um usa o que já conhece) */
+function navApp(){ try{ return localStorage.getItem("rl_nav_app")||null; }catch(e){ return null; } }
+function navAppSet(a){ try{ localStorage.setItem("rl_nav_app",a); }catch(e){} }
+function navUrl(lat,lon,modo){
+  if(navApp()==="waze") return `https://waze.com/ul?ll=${lat},${lon}&navigate=yes`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=${modo||"two-wheeler"}`;
+}
+/* pergunta qual app usar pra navegar. com id: depois de escolher, inicia o serviço. sem id: só troca a preferência (chamado de dentro da execução). */
+function ptNavEscolher(id){
+  openModal(`<div class="modal-h">🗺️ Qual app você usa pra navegar?</div><div class="modal-b" style="grid-template-columns:1fr">
+    <p class="small muted" style="margin:0">Os botões "Ir ↗" da execução abrem nesse app. Você escolhe uma vez só — dá pra trocar depois, na tela do serviço.</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn in" onclick="ptNavEscolhido('maps',${id?`'${id}'`:"null"})">🗺️ Google Maps</button>
+      <button class="btn sec" onclick="ptNavEscolhido('waze',${id?`'${id}'`:"null"})">🧭 Waze</button>
+    </div></div>${id?"":`<div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button></div>`}`);
+}
+function ptNavEscolhido(app,id){
+  navAppSet(app); closeModal(); toast("App de navegação: "+(app==="waze"?"Waze":"Google Maps"));
+  if(id) ptIniciar(id); else if(PTA.execId) ptExecDesenhar();
+}
 async function ptIniciar(id){
+  if(!navApp()){ ptNavEscolher(id); return; }
   const r=await sbc.rpc("servico_iniciar",{p_id:id}); if(r.error){ toast(r.error.message); return; }
   toast("Serviço iniciado. O rastreio ao vivo está ligado."); await ptTrabalhos(); ptExec(id);
 }
@@ -3217,11 +3238,12 @@ function ptExecDesenhar(){
   box.innerHTML=abas+`<div data-prv="${t.id}" data-bloco="1">${PRV[t.id]?prvBloco(PRV[t.id]):""}</div>
     ${urlRota?`<div class="ex-rota"><div style="flex:1;min-width:0"><b>🗺 Rota completa</b><div class="muted small">${pts.length} ponto${pts.length>1?"s":""}${falta.length&&falta.length<pts.length?` · ${falta.length} a fazer`:""}${t.km?" · "+fmtKm(t.km):""}${t.minutos?" · ~"+t.minutos+" min":""}${(falta.length||pts.length)>ptRotaCabe(falta.length||pts.length)?` · <span style="color:var(--warn)">o link leva até o ${ptRotaCabe(falta.length||pts.length)}º (limite do Maps)</span>`:""}</div></div>
       <a class="btn sm in" target="_blank" rel="noopener" href="${urlRota}">Abrir no Maps ↗</a></div>`:""}
+    <div class="muted small" style="margin:2px 0 6px">📍 "Ir ↗" abre no <b>${navApp()==="waze"?"Waze":"Google Maps"}</b> · <a href="#" onclick="event.preventDefault();ptNavEscolher()">trocar</a></div>
     <div class="ex-pts">${pts.map(p=>{ const feito=!!p.feito_em, ag=p===atual;
       return `<div class="ex-pt ${feito?"ok":ag?"on":""}"><div class="ex-ic">${feito?"✓":p._i===0?"🏁":"📦"}</div><div style="flex:1"><b>${p._tipo}</b><div class="small">${esc(p.e)}</div>
         ${feito?`<div class="small muted">${p._i===0?"Entregue por":"Recebido por"}: <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${new Date(p.feito_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}${p.espera_min>0?` · espera cobrada ${p.espera_min} min`:""}</div>`:""}
         ${ag?ptExecAcoes(t,p):""}</div>
-        <a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=two-wheeler">Ir ↗</a></div>`; }).join("")}</div>
+        <a class="btn sm sec" target="_blank" rel="noopener" href="${navUrl(p.la,p.lo,"two-wheeler")}">Ir ↗</a></div>`; }).join("")}</div>
     <div class="ex-total"><span>Repasse até agora</span><b id="exTot">${brl(Number(t.valor)+Number(t.espera_valor||0))}</b></div>`;
   ptExecRelogio(); exFotoPrev(); chFotoPrev(); retFotoPrev();
 }
@@ -3253,7 +3275,7 @@ function ptExecInfo(t){
     <div class="ex-if-h">Observações de quem enviou</div>
     <div class="ex-if-obs ${t.obs?"":"vazio"}">${t.obs?esc(t.obs).replace(/\n/g,"<br>"):"Nenhuma observação."}</div>
     <div class="ex-if-h">Endereços</div>
-    ${pts.map(p=>`<div class="ex-if-end"><div style="flex:1"><b>${p._tipo}${p.feito_em?" ✓":""}</b><div class="small">${esc(p.e)}</div></div>${p.la?`<a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=${t.veiculo==="moto"?"two-wheeler":"driving"}">Ir ↗</a>`:""}</div>`).join("")}
+    ${pts.map(p=>`<div class="ex-if-end"><div style="flex:1"><b>${p._tipo}${p.feito_em?" ✓":""}</b><div class="small">${esc(p.e)}</div></div>${p.la?`<a class="btn sm sec" target="_blank" rel="noopener" href="${navUrl(p.la,p.lo,t.veiculo==="moto"?"two-wheeler":"driving")}">Ir ↗</a>`:""}</div>`).join("")}
     <div class="ex-if-h">Regras</div>
     <div class="small muted" style="line-height:1.5">⏱ Espera: grátis até ${g} min; depois ${brl(v)} por minuto, somado ao seu repasse.<br>📍 A empresa acompanha você pelo mapa durante o serviço.<br>💬 Dúvidas? Use <b>Conversar</b> com quem enviou.</div>
   </div>`;
@@ -6812,7 +6834,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="aa8672a65f";
+<script>(function(){var V="5fcb42ec38";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
