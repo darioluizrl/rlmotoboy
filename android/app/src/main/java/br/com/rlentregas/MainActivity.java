@@ -33,8 +33,10 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private volatile boolean segurarApp = false;
 
-    /** Endereço fixo de entrada. A página /central/ decide para onde ir (teste ou oficial). */
-    private static final String INICIO = "https://darioluizrl.github.io/rlmotoboy/central/";
+    /** Endereço fixo de entrada. A página /central/ decide para onde ir (teste ou oficial).
+     *  Sempre o domínio da marca — nunca o endereço "cru" do GitHub Pages — pra tudo que o
+     *  app abre (e tudo que ele eventualmente compartilha) ficar com a cara do Soltou, Pegou. */
+    private static final String INICIO = "https://soltoupegou.com.br/central/";
     private static final String[] HOSTS_INTERNOS = {
         "darioluizrl.github.io", "rlentregas.com.br", "www.rlentregas.com.br", "soltoupegou.com.br", "www.soltoupegou.com.br"
     };
@@ -227,7 +229,7 @@ public class MainActivity extends Activity {
         public void baixarAtualizacao() {
             if (!paginaInterna()) return;
             runOnUiThread(() -> {
-                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://soltoupegou.com.br/soltoupegou.apk"))); } catch (Exception e) { }
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/soltoupegou.apk"))); } catch (Exception e) { }
             });
         }
     }

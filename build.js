@@ -38,9 +38,10 @@ function supabaseScript(sb) {
 function robotsMeta(on) {
   return on ? '<meta name="robots" content="noindex">\n' : '';
 }
-function pwaTags(on) {
+function pwaTags(on, assetPrefix) {
   if (!on) return '';
-  return '<link rel="icon" href="../marca/soltoupegou-192.png"><link rel="apple-touch-icon" href="../marca/soltoupegou-192.png">'
+  const icon = assetPrefix + 'marca/soltoupegou-192.png';
+  return `<link rel="icon" href="${icon}"><link rel="apple-touch-icon" href="${icon}">`
     + '<meta name="apple-mobile-web-app-title" content="Soltou, Pegou"><meta name="apple-mobile-web-app-capable" content="yes">'
     + '<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">'
     + '<meta name="theme-color" content="#E8590C">\n';
@@ -77,12 +78,14 @@ for (const v of variants) {
     if (BUMP || !version) version = genVersion();
   }
 
+  const assetPrefix = v.assetPrefix != null ? v.assetPrefix : '../';
   const html = template
     .split('{{SUPABASE_SCRIPT}}').join(supabaseScript(v.supabase))
     .split('{{ROBOTS_META}}').join(robotsMeta(v.robots))
     .split('{{TITLE}}').join(v.title)
-    .split('{{PWA_TAGS}}').join(pwaTags(v.pwa))
-    .split('{{UPDATER_SCRIPT}}').join(updaterScript(v.updater, version));
+    .split('{{PWA_TAGS}}').join(pwaTags(v.pwa, assetPrefix))
+    .split('{{UPDATER_SCRIPT}}').join(updaterScript(v.updater, version))
+    .split('{{ASSET_PREFIX}}').join(assetPrefix);
 
   const prevHtml = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
   const prevVersao = fs.existsSync(versaoPath) ? fs.readFileSync(versaoPath, 'utf8') : null;

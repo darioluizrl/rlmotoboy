@@ -30,5 +30,18 @@
       "key": "sb_publishable_8h9FIs5NBKLtTajVgs4FxA_MIMPOmJ1",
       "central": true
     }
+  },
+  {
+    "out": "index.html",
+    "title": "Soltou, Pegou — Entrega rápida, perto de você",
+    "robots": true,
+    "pwa": true,
+    "updater": true,
+    "assetPrefix": "",
+    "supabase": {
+      "url": "https://glkltcsulanqsbzpwcdf.supabase.co",
+      "key": "sb_publishable_8h9FIs5NBKLtTajVgs4FxA_MIMPOmJ1",
+      "central": true
+    }
   }
 ]

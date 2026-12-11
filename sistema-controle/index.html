@@ -1618,7 +1618,12 @@ function dataBR(s){ if(!s) return "—"; const d=new Date(s.length===10?s+"T12:0
    mesmo que você tenha aberto o painel por ele: os dois servem o mesmo conteúdo, no mesmo caminho */
 const appLink=()=>"https://soltoupegou.com.br"+location.pathname.replace(/^\/rlmotoboy(\/|$)/,"/");
 /* volta do e-mail (confirmação / nova senha): o Supabase só aceita o endereço antigo /teste/, que redireciona para /megaentregas/ levando o login junto */
-const authVolta=()=>location.origin+location.pathname.replace(/\/megaentregas\/(index\.html)?$/,"/teste/");
+/* No Soltou, Pegou (RL_CENTRAL): sempre o domínio fixo da marca, nunca o endereço "cru" do GitHub
+   Pages — mesmo motivo do appLink() — e funciona não importa de qual variante (raiz, /megaentregas/
+   etc.) o cadastro foi feito, sempre caindo em /teste/ (único endereço liberado no Supabase).
+   No app antigo (RL Motoboy, outro projeto Supabase) mantém o comportamento de sempre: volta pra
+   própria URL em que a pessoa está, já que ali não existe esse domínio "oficial" único. */
+const authVolta=()=>window.RL_CENTRAL?"https://soltoupegou.com.br/teste/":location.origin+location.pathname;
 
 /* documentos pedidos em cada tipo de cadastro */
 function cadDocsNecessarios(p){

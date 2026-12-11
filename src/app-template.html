@@ -1365,11 +1365,11 @@ async function initSupabase(){
   const _qs=new URLSearchParams(location.search), _du=_qs.get("demo_u");
   if(_du && window.RL_CENTRAL){
     window.RL_DEMO=true; window.DEMO_U=_du; MM_SEG=1; document.body.classList.add("modo-demo"); if(window.top!==window) document.body.classList.add("modo-demo-embed");
-    try{ await loadScriptT("../demo/seed.js?v="+Date.now(),10000); await loadScriptT("../demo/sbmock.js?v="+Date.now(),10000); }catch(e){}
+    try{ await loadScriptT("{{ASSET_PREFIX}}demo/seed.js?v="+Date.now(),10000); await loadScriptT("{{ASSET_PREFIX}}demo/sbmock.js?v="+Date.now(),10000); }catch(e){}
     const dv=_qs.get("demo_v"); if(dv) setTimeout(()=>{ try{ show(dv); }catch(e){} },1500);
   }
   if(!window.supabase){
-    try{ await loadScriptT("../lib/supabase.js?v=2.119.2",12000); }
+    try{ await loadScriptT("{{ASSET_PREFIX}}lib/supabase.js?v=2.119.2",12000); }
     catch(e){ try{ await loadScriptT("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js",15000); }catch(e2){} }
   }
   if(!window.supabase||!window.supabase.createClient){ telaCarregando(true); return null; }
@@ -1618,7 +1618,12 @@ function dataBR(s){ if(!s) return "—"; const d=new Date(s.length===10?s+"T12:0
    mesmo que você tenha aberto o painel por ele: os dois servem o mesmo conteúdo, no mesmo caminho */
 const appLink=()=>"https://soltoupegou.com.br"+location.pathname.replace(/^\/rlmotoboy(\/|$)/,"/");
 /* volta do e-mail (confirmação / nova senha): o Supabase só aceita o endereço antigo /teste/, que redireciona para /megaentregas/ levando o login junto */
-const authVolta=()=>location.origin+location.pathname.replace(/\/megaentregas\/(index\.html)?$/,"/teste/");
+/* No Soltou, Pegou (RL_CENTRAL): sempre o domínio fixo da marca, nunca o endereço "cru" do GitHub
+   Pages — mesmo motivo do appLink() — e funciona não importa de qual variante (raiz, /megaentregas/
+   etc.) o cadastro foi feito, sempre caindo em /teste/ (único endereço liberado no Supabase).
+   No app antigo (RL Motoboy, outro projeto Supabase) mantém o comportamento de sempre: volta pra
+   própria URL em que a pessoa está, já que ali não existe esse domínio "oficial" único. */
+const authVolta=()=>window.RL_CENTRAL?"https://soltoupegou.com.br/teste/":location.origin+location.pathname;
 
 /* documentos pedidos em cada tipo de cadastro */
 function cadDocsNecessarios(p){
