@@ -3252,6 +3252,12 @@ function ptExecDesenhar(){
   const aba=PTA.exAba||"serv", abas=`<div class="ex-abas"><button class="${aba==="serv"?"on":""}" onclick="ptExecAba('serv')">🚦 Serviço</button><button class="${aba==="info"?"on":""}" onclick="ptExecAba('info')">ℹ️ Informações</button></div>`;
   if(aba==="info"){ box.innerHTML=abas+ptExecInfo(t); return; }
   if(t.status==="concluido"){ box.innerHTML=abas+`<div class="pt-ok">🏁<b>Serviço concluído!</b><span>Repasse: <b>${brl(Number(t.valor)+Number(t.espera_valor||0))}</b>${t.espera_valor>0?`<br>frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})`:""}</span></div>`; return; }
+  /* chegando pela aba "Informações" é possível abrir esta tela antes de tocar em "Iniciar
+     serviço" — sem isso, os botões de chegada/retirada apareciam ativos mas a foto falhava
+     ao enviar (o servidor só aceita enquanto o serviço está em_andamento), com um erro técnico
+     confuso. Em vez disso, mostra só o botão de iniciar. */
+  if(t.status==="aceito"){ box.innerHTML=abas+`<div class="pt-ok">▶<b>Serviço aceito</b><span>Toque em "Iniciar serviço" para começar a registrar a chegada, a retirada e as entregas.</span></div>
+    <button class="btn pt-big pt-go" onclick="ptExecFechar();ptIniciar('${t.id}')">▶ Iniciar serviço</button>`; return; }
   const pts=[{...t.retirada,_i:0,_tipo:"Retirada"},...t.paradas.map((p,i)=>({...p,_i:i+1,_tipo:t.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
   const atual=pts.find(p=>!p.feito_em);
   if(!ptExecDesenhar._t||Date.now()-ptExecDesenhar._t>60000){ ptExecDesenhar._t=Date.now(); prvCarregar([t.id]); }
@@ -3385,7 +3391,7 @@ async function ptChegou(id,i){
     caminho=`${id}/chegada-${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
     const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
     if(up.error) throw up.error;
-  }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
+  }catch(e){ volta(); toast("Não consegui enviar a foto: "+msgFoto(e)+". Tente de novo."); return; }
   const r=await comLimite(sbc.rpc("servico_chegou",{p_id:id,p_ponto:i,p_foto:caminho})).catch(e=>({error:e}));
   if(r.error){ volta(); toast(r.error.message); return; }
   CHFOTO=null; await ptTrabalhos(); }
@@ -3405,7 +3411,7 @@ async function ptRetirei(id){
       caminho=`${id}/retirada-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
       const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
       if(up.error) throw up.error;
-    }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
+    }catch(e){ volta(); toast("Não consegui enviar a foto: "+msgFoto(e)+". Tente de novo."); return; }
   }
   if(b){ b.disabled=true; b.textContent="Enviando…"; }
   const r=await comLimite(sbc.rpc("servico_retirada",{p_id:id,p_nome:n,p_foto:caminho})).catch(e=>({error:e}));
@@ -3417,6 +3423,9 @@ async function ptRetirei(id){
    nenhum — o motoboy via isso como "o app travou". Qualquer envio de foto/RPC de execução
    passa por aqui pra sempre voltar (com erro claro) em vez de ficar girando sem fim. */
 function comLimite(p,ms,msg){ return Promise.race([p, new Promise((_,no)=>setTimeout(()=>no(new Error(msg||"Sem resposta — conexão fraca")),ms||25000))]); }
+/* traduz o erro técnico do envio de foto ("new row violates row-level security policy") pra
+   algo que o motoboy entenda: normalmente significa que o serviço ainda não foi iniciado */
+function msgFoto(e){ const m=(e&&e.message)||String(e||""); return /row-level security/i.test(m)?"Inicie o serviço primeiro (toque em “Iniciar serviço”) para poder enviar a foto.":m; }
 /* ===== foto do comprovante de entrega ===== */
 let EXFOTO=null;
 async function fotoReduzir(file){ /* JPEG de até 1280 px: leve para enviar pelo 4G */
@@ -3445,7 +3454,7 @@ async function ptEntreguei(id,i){
       caminho=`${id}/${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
       const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
       if(up.error) throw up.error;
-    }catch(e){ volta(); toast("Não consegui enviar a foto: "+((e&&e.message)||e)+". Tente de novo."); return; }
+    }catch(e){ volta(); toast("Não consegui enviar a foto: "+msgFoto(e)+". Tente de novo."); return; }
   }
   const r=await comLimite(sbc.rpc("servico_entrega",{p_id:id,p_ponto:i,p_nome:n,p_rg:rg,p_foto:caminho})).catch(e=>({error:e}));
   if(r.error){ volta(); toast(r.error.message); return; }
