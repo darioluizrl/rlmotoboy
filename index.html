@@ -1384,7 +1384,12 @@ async function initSupabase(){
   try{ const r=await pz(sbc.auth.getSession(),15000); session=r.data.session; }
   catch(e){ telaCarregando(true); return null; }
   const cvUrl=new URLSearchParams(location.search).get("convite");
-  if(cvUrl && window.RL_CENTRAL){ lsSet("rl_convite",cvUrl.trim().toUpperCase()); history.replaceState(null,"",location.pathname+location.hash); }
+  /* 14/12: usa URL ABSOLUTA (location.origin+...), nunca relativa, no replaceState. No proxy
+     soltoupegou.com.br (que injeta <base href> pro domínio cru do GitHub Pages pra buscar o
+     sistema), uma URL relativa aqui é resolvida contra esse <base> — de outro domínio — e o
+     navegador recusa com SecurityError, travando esta função inteira sem try/catch ao redor
+     (ficava preso pra sempre em "Carregando…", nunca chegava no convite nem no login). */
+  if(cvUrl && window.RL_CENTRAL){ lsSet("rl_convite",cvUrl.trim().toUpperCase()); history.replaceState(null,"",location.origin+location.pathname+location.hash); }
   if(location.hash.includes("type=recovery")) { telaLogin("nova"); return null; }
   if(!session){ if(window.RL_CENTRAL && lsGet("rl_convite")) telaConvite(); else telaLogin("entrar"); return null; }
   return await sbIniciarSessao(session);
@@ -1495,7 +1500,7 @@ function telaLogin(modo, email){
       <div><label>Nova senha (mínimo 6 caracteres)</label><input type="password" id="lgP" minlength="6" required autocomplete="new-password"></div><p class="small" id="lgM" style="margin:0;color:var(--bad)"></p></div>
       <div class="modal-f"><button class="btn" id="lgB">Salvar senha</button></div></form>`;
     $("#lgF").onsubmit=async e=>{ e.preventDefault(); $("#lgB").disabled=true; const {error}=await sbc.auth.updateUser({password:val("lgP")});
-      if(error){ $("#lgM").textContent=error.message; $("#lgB").disabled=false; return; } history.replaceState(null,"",location.pathname); location.reload(); };
+      if(error){ $("#lgM").textContent=error.message; $("#lgB").disabled=false; return; } history.replaceState(null,"",location.origin+location.pathname); location.reload(); };
     return;
   }
   const criar = modo==="criar";
@@ -6906,7 +6911,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="c461af7137";
+<script>(function(){var V="fd87d78a5c";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
