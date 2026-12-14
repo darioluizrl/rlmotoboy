@@ -1707,8 +1707,12 @@ async function portal(session){
   PT.uid=session.user.id; PT.email=session.user.email; document.body.classList.add("so-portal"); $("#login").classList.remove("sp-fundo");
   $("#login").classList.add("show"); const box=$("#loginBox"); box.style.maxWidth="680px";
   box.innerHTML=`<div style="padding:40px;text-align:center" class="muted">Carregando seu cadastro…</div>`;
-  try{ await sbc.rpc("expirar_bloqueios"); }catch(e){}
-  const {data:p,error}=await sbc.from("perfis").select("*").eq("user_id",PT.uid).maybeSingle();
+  try{ await pz(sbc.rpc("expirar_bloqueios"),12000); }catch(e){}
+  let p, error;
+  /* numa conexão ruim/lenta isso não pode ficar pendurado pra sempre em "Carregando seu
+     cadastro…" sem nunca oferecer um jeito de tentar de novo (mesmo motivo do pz() na tela de login) */
+  try{ const r=await pz(sbc.from("perfis").select("*").eq("user_id",PT.uid).maybeSingle(),15000); p=r.data; error=r.error; }
+  catch(e){ box.innerHTML=`<div style="padding:40px;text-align:center" class="muted">Não foi possível carregar seu cadastro. Verifique a internet.<br><button class="btn" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>`; return null; }
   if(error){ box.innerHTML=`<div style="padding:30px">${esc(error.message)}</div>`; return null; }
   PT.p=p;
   if(!p){ await portalForm(null); return null; }
@@ -1826,8 +1830,8 @@ async function portalReenviar(){
   if(r.error){ toast(r.error.message); return; } toast("Enviado para análise"); portal({user:{id:PT.uid,email:PT.email}});
 }
 async function portalForm(p){
-  const box=$("#loginBox"); const novo=!p; let tipo=p?p.tipo:null; const cod=lsGet("rl_convite");
-  if(novo && cod){ try{ const r=await sbc.rpc("verificar_convite",{p_codigo:cod}); tipo=r.data; }catch(e){} }
+  const box=$("#loginBox"); const novo=!p; let tipo=p?p.tipo:null; const cod=lsGet("rl_convite"); let erroConexao=false;
+  if(novo && cod){ try{ const r=await pz(sbc.rpc("verificar_convite",{p_codigo:cod}),15000); tipo=r.data; }catch(e){ erroConexao=true; } }
   /* liberado pelo admin: o código veio sozinho, então nem mostra o campo */
   const lib = novo && MEU_CV && MEU_CV.codigo===cod ? MEU_CV : null;
   const marcaEnvia = lib ? (lib.ambos || lib.tipo==="contratante") : (tipo==="contratante");
@@ -1836,7 +1840,7 @@ async function portalForm(p){
   box.innerHTML=portalTopo()+`<form id="ptF"><div class="modal-b">
     <div class="full"><b>${novo?"Complete seu cadastro":"Editar meus dados"}</b></div>
         ${novo?(lib?`<input type="hidden" id="ptCod" value="${esc(cod)}"><p class="full small" style="margin:0;color:var(--in)"><b>✅ Você foi liberado pela administração do Soltou, Pegou.</b> Complete seus dados abaixo.</p>`:`<div class="full"><label>Código do convite *</label><input id="ptCod" required value="${esc(cod)}" style="text-transform:uppercase" onchange="lsSet('rl_convite',this.value.trim().toUpperCase());portalForm(null)"></div>`):""}
-    ${!tipo?`<p class="full small" style="margin:0;color:var(--bad)">${novo&&cod?"Este convite não é válido (vencido ou já usado). Peça um novo link para o Soltou, Pegou.":"Digite o código do convite que você recebeu."}</p>`:`
+    ${!tipo?`<p class="full small" style="margin:0;color:var(--bad)">${erroConexao?'Não foi possível verificar o convite. Verifique a internet e tente de novo.<br><button type="button" class="btn sm" style="margin-top:8px" onclick="portalForm(null)">Tentar de novo</button>':novo&&cod?"Este convite não é válido (vencido ou já usado). Peça um novo link para o Soltou, Pegou.":"Digite o código do convite que você recebeu."}</p>`:`
     <div class="full"><label>Como você vai usar o Soltou, Pegou? * <span class="muted small">(pode marcar os dois)</span></label>
       <div class="pt-uso"><label class="pt-op"><input type="checkbox" id="ptEnv" ${(p?ptEnvia(p):marcaEnvia)?"checked":""} onchange="ptUsoMudou()"><span><b>📦 Envio serviços</b><small>Solto entregas e fretes para motoboys e motoristas</small></span></label>
       <label class="pt-op"><input type="checkbox" id="ptRec" ${(p?ptRecebe(p):marcaRecebe)?"checked":""} onchange="ptUsoMudou()"><span><b>🏍 Recebo serviços</b><small>Sou motoboy ou motorista e pego trabalhos</small></span></label></div></div>
@@ -6877,7 +6881,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="5f984cb22f";
+<script>(function(){var V="5dfbf532f5";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
