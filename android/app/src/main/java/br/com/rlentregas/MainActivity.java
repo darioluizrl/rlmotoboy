@@ -34,9 +34,13 @@ public class MainActivity extends Activity {
     private volatile boolean segurarApp = false;
 
     /** Endereço fixo de entrada. A página /central/ decide para onde ir (teste ou oficial).
-     *  Sempre o domínio da marca — nunca o endereço "cru" do GitHub Pages — pra tudo que o
-     *  app abre (e tudo que ele eventualmente compartilha) ficar com a cara do Soltou, Pegou. */
-    private static final String INICIO = "https://soltoupegou.com.br/central/";
+     *  REVERTIDO em 14/12: soltoupegou.com.br hoje NÃO serve este site — outro projeto tomou o
+     *  domínio nas configurações de Pages do GitHub (confirmado: "/", "/megaentregas/" e
+     *  "/central/" por esse domínio dão 404 ou mostram uma página de marketing de outro
+     *  repositório). Até alguém corrigir isso nas configurações do GitHub (Settings → Pages →
+     *  Custom domain, em qualquer repositório que tenha "roubado" soltoupegou.com.br), o app
+     *  PRECISA abrir pelo endereço "cru" do GitHub Pages, que continua funcionando normalmente. */
+    private static final String INICIO = "https://darioluizrl.github.io/rlmotoboy/central/";
     private static final String[] HOSTS_INTERNOS = {
         "darioluizrl.github.io", "rlentregas.com.br", "www.rlentregas.com.br", "soltoupegou.com.br", "www.soltoupegou.com.br"
     };
