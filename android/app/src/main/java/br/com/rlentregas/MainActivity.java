@@ -34,12 +34,11 @@ public class MainActivity extends Activity {
     private volatile boolean segurarApp = false;
 
     /** Endereço fixo de entrada. A página /central/ decide para onde ir (teste ou oficial).
-     *  REVERTIDO em 14/12: soltoupegou.com.br hoje NÃO serve este site — outro projeto tomou o
-     *  domínio nas configurações de Pages do GitHub (confirmado: "/", "/megaentregas/" e
-     *  "/central/" por esse domínio dão 404 ou mostram uma página de marketing de outro
-     *  repositório). Até alguém corrigir isso nas configurações do GitHub (Settings → Pages →
-     *  Custom domain, em qualquer repositório que tenha "roubado" soltoupegou.com.br), o app
-     *  PRECISA abrir pelo endereço "cru" do GitHub Pages, que continua funcionando normalmente. */
+     *  CORRIGIDO em 14/12: soltoupegou.com.br não está quebrado nem tomado por outro projeto —
+     *  é o próprio repositório "soltoupegou" (proxy fino, busca o conteúdo daqui e mostra com
+     *  esse domínio na barra). Mas dentro do app Android a barra de endereço nem aparece, então
+     *  passar pelo proxy não traz nenhum benefício pro usuário — só uma etapa de rede a mais que
+     *  pode falhar. Por isso o app continua abrindo direto pelo endereço "cru" do GitHub Pages. */
     private static final String INICIO = "https://darioluizrl.github.io/rlmotoboy/central/";
     private static final String[] HOSTS_INTERNOS = {
         "darioluizrl.github.io", "rlentregas.com.br", "www.rlentregas.com.br", "soltoupegou.com.br", "www.soltoupegou.com.br"

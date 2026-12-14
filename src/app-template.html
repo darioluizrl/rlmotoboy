@@ -1614,12 +1614,17 @@ function fmtDoc(d){ d=soNum(d); return d.length===11?d.replace(/(\d{3})(\d{3})(\
 function fmtTel(t){ t=soNum(t); return t.length===11?t.replace(/(\d{2})(\d{5})(\d{4})/,"($1) $2-$3"):t.length===10?t.replace(/(\d{2})(\d{4})(\d{4})/,"($1) $2-$3"):t; }
 function fmtPlaca(p){ p=String(p||"").toUpperCase(); return p.length===7?p.slice(0,3)+"-"+p.slice(3):p; }
 function dataBR(s){ if(!s) return "—"; const d=new Date(s.length===10?s+"T12:00:00":s); return d.toLocaleDateString("pt-BR"); }
-/* REVERTIDO em 14/12: soltoupegou.com.br hoje não serve este site (outro projeto "roubou" o
-   domínio nas configurações de Pages do GitHub — confirmado: "/", "/megaentregas/" e "/central/"
-   por esse domínio dão 404 ou mostram uma página de outro repositório). Até isso ser corrigido lá,
-   qualquer link tem que usar o endereço de onde a pessoa está DE VERDADE (hoje, na prática,
-   sempre darioluizrl.github.io/rlmotoboy/...), nunca um domínio fixo — por isso SITE_BASE abaixo
-   e appLink() derivam tudo do location atual. */
+/* CORRIGIDO em 14/12: soltoupegou.com.br NÃO é um domínio quebrado nem "roubado" por outro
+   projeto — é o próprio repositório "soltoupegou" (proxy fino), cujo 404.html busca o sistema
+   publicado em darioluizrl.github.io/rlmotoboy/megaentregas/ e escreve na tela, mantendo
+   soltoupegou.com.br na barra. Isso funciona para QUALQUER caminho não reconhecido nesse
+   domínio (cai no catch-all do 404), então um link de cadastro (appLink) pode derivar do
+   endereço atual sem problema. A exceção é um link que precisa apontar para outra TELA
+   específica dentro do app (rastreio do cliente, por exemplo): aí o catch-all do 404 sempre
+   mostra a RAIZ do painel, não a tela certa — para esses, use o caminho fixo que o proxy
+   realmente tem (ex.: soltoupegou.com.br/rastreio/, que o próprio repo soltoupegou redireciona
+   certo). SITE_BASE só é necessário no domínio cru do GitHub Pages (.../rlmotoboy/...). */
+const ON_SP_PROXY = /(^|\.)soltoupegou\.com\.br$/.test(location.hostname);
 const SITE_BASE = location.hostname.endsWith("github.io") ? "/"+(location.pathname.split("/").filter(Boolean)[0]||"") : "";
 const appLink=()=>location.origin+location.pathname;
 /* volta do e-mail (confirmação / nova senha): o Supabase só aceita o endereço antigo /teste/, que redireciona para /megaentregas/ levando o login junto */
@@ -3522,7 +3527,7 @@ async function ptLinksCliente(id){
   const sv=(PTA.meus||[]).concat(PTA.gest||[],CT.lista||[],PTA.trab||[]).find(x=>x.id===id)||{}, quem=sv.quem_envia||sv.quem_enviou||(PT&&PT.p&&(PT.p.marca_nome||PT.p.nome))||"";
   const slug=semAcento(quem).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32);
   /* link completo (sem máscara por entrega): mostra todos os pontos e o status do serviço inteiro */
-  const u=(window.RL_CENTRAL?location.origin+SITE_BASE+"/rastreio/?de="+encodeURIComponent(slug||"entrega")+"&":RAST_BASE+"?")+"v="+d.ver;
+  const u=(window.RL_CENTRAL?(ON_SP_PROXY?"https://soltoupegou.com.br/rastreio/?de=":location.origin+SITE_BASE+"/megaentregas/rastreio/?de=")+encodeURIComponent(slug||"entrega")+"&":RAST_BASE+"?")+"v="+d.ver;
   LNK=[{u,quem}];
   openModal(`<div class="modal-h">📲 Link de rastreio · serviço #${esc(num)}</div><div class="modal-b" style="grid-template-columns:1fr">
     <div class="small muted">Um único link com todos os pontos do serviço (retirada${L.length>1?" e as "+L.length+" entregas":" e a entrega"}) e o status completo: previsão, o motoboy no mapa e as fotos do comprovante.</div>
@@ -4423,7 +4428,10 @@ function pickEnt(id, st){
 }
 
 /* ---------- aviso de versão nova do app Android: a tela se atualiza sozinha, mas o APK não ---------- */
-const APK_URL=location.origin+SITE_BASE+"/download/";
+/* checagem de versão em segundo plano (sem endereço visível) — sempre o endereço cru do GitHub
+   Pages, que garantidamente tem /download/versao.json; soltoupegou.com.br não tem essa pasta e
+   cairia no catch-all do 404 (devolvendo HTML em vez do JSON esperado). */
+const APK_URL="https://darioluizrl.github.io/rlmotoboy/download/";
 async function apkConferir(){
   if(!window.SPNativo||document.getElementById("apkAviso")) return;
   let atual=0; try{ atual=Number(String(SPNativo.versao()||"").split(".").pop())||0; }catch(e){}   // app antigo (1.0.8 ou menos) não informa a versão: conta como desatualizado
@@ -5651,7 +5659,13 @@ function orTotal(){
   return Math.max(0, sub-(Number($("#oDesc")?.value)||0)+(Number($("#oTaxa")?.value)||0));
 }
 /* ---------- rastreio por link (motoboy libera; RL e cliente acompanham) ---------- */
-const RAST_BASE=location.origin+SITE_BASE+(window.RL_CENTRAL?"/megaentregas/rastreio/":"/rastreio/");
+/* soltoupegou.com.br/rastreio/ é uma pasta própria do repositório "soltoupegou" (proxy), que
+   redireciona certo para a tela de rastreio do cliente — diferente de qualquer outro caminho
+   nesse domínio (que cai no catch-all do 404 e mostra a raiz do painel, errado). Por isso aqui
+   é um caminho FIXO nesse domínio, não derivado do location atual. */
+const RAST_BASE=window.RL_CENTRAL
+  ? (ON_SP_PROXY ? "https://soltoupegou.com.br/rastreio/" : location.origin+SITE_BASE+"/megaentregas/rastreio/")
+  : location.origin+SITE_BASE+"/rastreio/";
 const hexTok=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const b64url=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const r5=n=>n==null||isNaN(n)?null:Math.round(n*1e5)/1e5;
