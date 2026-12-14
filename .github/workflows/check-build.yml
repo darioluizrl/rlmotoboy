@@ -2,10 +2,10 @@ name: Checar geração dos apps
 
 on:
   pull_request:
-    paths: ['src/**', 'build.js', 'app/index.html', 'sistema-controle/index.html', 'megaentregas/index.html']
+    paths: ['src/**', 'build.js', 'app/index.html', 'sistema-controle/index.html', 'megaentregas/index.html', 'sistema-controle/web/rastreio-src.html', 'rastreio/index.html', 'megaentregas/rastreio/index.html']
   push:
     branches: [main]
-    paths: ['src/**', 'build.js', 'app/index.html', 'sistema-controle/index.html', 'megaentregas/index.html']
+    paths: ['src/**', 'build.js', 'app/index.html', 'sistema-controle/index.html', 'megaentregas/index.html', 'sistema-controle/web/rastreio-src.html', 'rastreio/index.html', 'megaentregas/rastreio/index.html']
 
 jobs:
   check:
@@ -13,5 +13,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Conferir se app/, sistema-controle/ e megaentregas/ batem com src/app-template.html
+      - name: Conferir se app/, sistema-controle/, megaentregas/ e as páginas de rastreio batem com as fontes
         run: node build.js --check

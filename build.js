@@ -1,20 +1,27 @@
 #!/usr/bin/env node
-// build.js — gera app/index.html, sistema-controle/index.html e megaentregas/index.html
-// a partir de UM único arquivo fonte: src/app-template.html + src/variants.json
+// build.js — gera app/index.html, sistema-controle/index.html, megaentregas/index.html
+// e as páginas de rastreio (rastreio/index.html, megaentregas/rastreio/index.html)
+// a partir de DOIS arquivos fonte: src/app-template.html + src/variants.json
+// (app principal) e sistema-controle/web/rastreio-src.html (rastreio do cliente).
 //
-// Por quê: os 3 arquivos eram cópias quase idênticas de ~6.500 linhas, mantidas
+// Por quê: os 3 arquivos do app eram cópias quase idênticas de ~6.500 linhas, mantidas
 // manualmente em sincronia. Toda correção de bug precisava ser feita 3 vezes
 // (foi exatamente o que aconteceu com o bug do botão "Abrir" em Ocorrências).
-// A partir de agora, o app de verdade vive só em src/app-template.html.
-// Edite esse arquivo (ou src/variants.json para mudar título/ícone/backend de
-// uma versão) e rode `node build.js` para regerar os 3 arquivos publicados.
+// O mesmo problema existia nas 2 páginas de rastreio (geradas por um script bash
+// separado, sistema-controle/web/build-web.sh, que ninguém era obrigado a rodar e
+// que o CI nunca conferia) — corrigido em 14/12: a geração do rastreio agora é
+// parte deste mesmo comando, e o CI confere os 2 arquivos junto com os outros 3.
+// A partir de agora, o app de verdade vive só em src/app-template.html (+ a fonte
+// do rastreio em sistema-controle/web/rastreio-src.html).
+// Edite esses arquivos (ou src/variants.json para mudar título/ícone/backend de
+// uma versão) e rode `node build.js` para regerar os 5 arquivos publicados.
 //
 // Uso:
-//   node build.js            gera (ou regera) os 3 arquivos
+//   node build.js            gera (ou regera) os 5 arquivos
 //   node build.js --bump     igual, e troca a versão (cache-bust) das variantes
 //                            que têm o aviso de "atualização disponível"
 //   node build.js --check    não escreve nada; sai com erro se algum arquivo
-//                            publicado estiver fora de sincronia com o template
+//                            publicado estiver fora de sincronia com as fontes
 //                            (útil num passo de CI)
 
 const fs = require('fs');
@@ -24,6 +31,7 @@ const crypto = require('crypto');
 const ROOT = __dirname;
 const TEMPLATE_PATH = path.join(ROOT, 'src', 'app-template.html');
 const VARIANTS_PATH = path.join(ROOT, 'src', 'variants.json');
+const RASTREIO_SRC_PATH = path.join(ROOT, 'sistema-controle', 'web', 'rastreio-src.html');
 
 const CHECK = process.argv.includes('--check');
 const BUMP = process.argv.includes('--bump');
@@ -103,13 +111,59 @@ for (const v of variants) {
   }
 }
 
+// --- Rastreio do cliente: fonte única em sistema-controle/web/rastreio-src.html,
+// com __LOGO__/__MARCA__/__CFG__ trocados por marca (logo e nome extraídos do
+// próprio app-template.html, para nunca ficarem desatualizados em relação a ele). ---
+function cfgLiteral(sb) {
+  return `{url:"${sb.url}",key:"${sb.key}"}`;
+}
+
+const logoMatch = template.match(/\bconst LOGO="(data:image\/[^"]+)"/);
+const logoMeMatch = template.match(/LOGO_ME="(data:image\/[^"]+)"/);
+if (!logoMatch || !logoMeMatch) {
+  console.error('Não encontrei as constantes LOGO/LOGO_ME em src/app-template.html — rastreio não gerado.');
+  process.exit(1);
+}
+const appVariant = variants.find(v => v.out === 'app/index.html');
+const megaVariant = variants.find(v => v.out === 'megaentregas/index.html');
+if (!appVariant || !megaVariant) {
+  console.error('Não encontrei as variantes app/index.html e/ou megaentregas/index.html em src/variants.json — rastreio não gerado.');
+  process.exit(1);
+}
+
+const rastreioSrc = fs.readFileSync(RASTREIO_SRC_PATH, 'utf8');
+const rastreioTargets = [
+  // RL Motoboy (app interno) — marca e banco da RL
+  { out: 'rastreio/index.html', logo: logoMatch[1], marca: 'RL Motoboy e Entregas', cfg: appVariant.supabase, title: null },
+  // Soltou, Pegou (público) — marca e banco próprios
+  { out: 'megaentregas/rastreio/index.html', logo: logoMeMatch[1], marca: 'Soltou, Pegou', cfg: megaVariant.supabase, title: 'Rastreio — Soltou, Pegou' },
+];
+
+for (const rt of rastreioTargets) {
+  let html = rastreioSrc
+    .split('__LOGO__').join(rt.logo)
+    .split('__MARCA__').join(rt.marca)
+    .split('__CFG__').join(cfgLiteral(rt.cfg));
+  if (rt.title) html = html.replace('<title>Rastreio — RL Motoboy</title>', `<title>${rt.title}</title>`);
+
+  const outPath = path.join(ROOT, rt.out);
+  const prevHtml = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
+  if (prevHtml !== html) {
+    outOfSync.push(rt.out);
+    if (!CHECK) {
+      fs.writeFileSync(outPath, html);
+      wrote.push(rt.out);
+    }
+  }
+}
+
 if (CHECK) {
   if (outOfSync.length) {
-    console.error('Fora de sincronia com src/app-template.html:', outOfSync.join(', '));
+    console.error('Fora de sincronia com src/app-template.html e/ou sistema-controle/web/rastreio-src.html:', outOfSync.join(', '));
     console.error('Rode `node build.js` para regerar.');
     process.exit(1);
   }
-  console.log('OK: app/index.html, sistema-controle/index.html e megaentregas/index.html batem com o template.');
+  console.log('OK: app/index.html, sistema-controle/index.html, megaentregas/index.html, rastreio/index.html e megaentregas/rastreio/index.html batem com as fontes.');
 } else {
   console.log(wrote.length ? `Gerado: ${wrote.join(', ')}` : 'Nada mudou — já estava em sincronia.');
 }
