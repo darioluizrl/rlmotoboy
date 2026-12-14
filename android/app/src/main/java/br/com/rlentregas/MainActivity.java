@@ -227,12 +227,14 @@ public class MainActivity extends Activity {
         public String versao() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
         }
-        /** Abre o download do APK novo no navegador do celular (depois é só tocar para instalar por cima). */
+        /** Abre o download do APK novo no navegador do celular (depois é só tocar para instalar por cima).
+         *  O parâmetro ?t= evita que o Android/Chrome reaproveite um soltoupegou.apk antigo já baixado
+         *  com o mesmo nome (sem isso, "Atualizar" podia instalar a mesma versão de novo). */
         @JavascriptInterface
         public void baixarAtualizacao() {
             if (!paginaInterna()) return;
             runOnUiThread(() -> {
-                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/soltoupegou.apk"))); } catch (Exception e) { }
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/soltoupegou.apk?t=" + System.currentTimeMillis()))); } catch (Exception e) { }
             });
         }
     }
