@@ -730,6 +730,7 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
     <button data-v="suporte" class="so-central">💬 Suporte <span id="supBadge" class="sup-badge" style="display:none"></span></button>
     <button data-v="ocorrencias" class="so-central">⚠️ Ocorrências <span id="cmBadge" class="sup-badge" style="display:none"></span></button>
     <button data-v="config" class="so-dono">⚙ Configurações gerais</button>
+    <button data-v="permissoes" id="navPerm" style="display:none">🔐 Permissões</button>
   </nav>
   <nav id="navBottom"></nav>
   <div id="navDrawer"><div class="nav-drawer-backdrop" onclick="navDrawerToggle(false)"></div><nav class="nav-drawer-panel" id="navDrawerPanel"></nav></div>
@@ -1120,6 +1121,17 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
     <div id="cfgReg"><div class="cfg-grid" id="cfgRegBox"><p class="muted small">Carregando…</p></div></div>
   </section>
 
+  <!-- PERMISSÕES DOS ADMINS -->
+  <section class="view" id="v-permissoes">
+    <div class="row" style="margin-bottom:12px">
+      <div><h2>🔐 Permissões dos administradores</h2><p class="sub" style="margin:0">Escolha o que cada admin pode ver. O dono sempre vê tudo — isto não muda.</p></div>
+      <div class="spacer"></div>
+      <button class="btn sec" onclick="permCarregar()">Atualizar</button>
+    </div>
+    <div class="panel"><div class="tbl-wrap" id="permTab"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
+    <p class="muted small">Cada item é checado no servidor, não só escondido na tela. <b>Nº de membros</b> = lista de usuários da equipe. <b>Painel</b> = painel ao vivo com os números das corridas. <b>Financeiro</b> = créditos, recargas e repasses (hoje só o dono vê; aqui você pode abrir para alguém de confiança). <b>Ocorrências</b> = ocorrências, chat de suporte e cadastro/documentos de prestadores. <b>Gerenciar admins</b> = além do dono, só quem tiver esta marcada pode configurar as permissões dos outros administradores (nunca a própria, nunca a do dono) — só o dono concede ou retira essa permissão.</p>
+  </section>
+
   <!-- RELATÓRIOS -->
 
   <section class="view" id="v-relatorios">
@@ -1195,11 +1207,12 @@ function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.appe
 function notice(msg){ const n=$("#notice"); n.textContent=msg||""; n.classList.toggle("show",!!msg); }
 
 /* ---------- navegação ---------- */
-const VIEWS = ["painel","calor","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config"];
+const VIEWS = ["painel","calor","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config","permissoes"];
 function show(v){
   if(!VIEWS.includes(v)) v="painel";
   if(S.papel==="orcamento" && v!=="painel") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
+  if(v==="permissoes" && S.papel!=="dono" && !S.podeGerenciarAdmins) v="painel";
   if(v==="calor" && S.papel!=="dono") v="painel";
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
   if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
@@ -1216,10 +1229,10 @@ const NAV_CATS = [
   ["Financeiro", ["movs","financeiro","orcamentos","relatorios"]],
   ["Pessoas", ["clientes","equipe"]],
   ["Central", ["central","suporte","ocorrencias"]],
-  ["Sistema", ["config"]],
+  ["Sistema", ["config","permissoes"]],
 ];
-const NAV_ICONS = {painel:"🏠",calor:"🔥",dashboard:"📊",movs:"💵",orcamentos:"🧾",clientes:"🏆",equipe:"👥",financeiro:"💰",relatorios:"📑",central:"🛰",suporte:"💬",ocorrencias:"⚠️",config:"⚙"};
-const NAV_PIN_PRIORIDADE = ["painel","calor","dashboard","financeiro","equipe","clientes","movs","orcamentos","relatorios","central","suporte","ocorrencias","config"];
+const NAV_ICONS = {painel:"🏠",calor:"🔥",dashboard:"📊",movs:"💵",orcamentos:"🧾",clientes:"🏆",equipe:"👥",financeiro:"💰",relatorios:"📑",central:"🛰",suporte:"💬",ocorrencias:"⚠️",config:"⚙",permissoes:"🔐"};
+const NAV_PIN_PRIORIDADE = ["painel","calor","dashboard","financeiro","equipe","clientes","movs","orcamentos","relatorios","central","suporte","ocorrencias","config","permissoes"];
 function navVisiveis(){ return [...document.querySelectorAll("#nav button[data-v]")].filter(b=>getComputedStyle(b).display!=="none"); }
 function navLabel(b){ return (b.textContent||"").replace(/\s+/g," ").trim(); }
 function navMobileBuild(){
@@ -1431,6 +1444,11 @@ async function sbIniciarSessao(session){
   if(window.RL_CENTRAL && S.papel!=="dono") ["financeiro","movs"].forEach(v=>{ const fb=document.querySelector(`#nav button[data-v="${v}"]`); if(fb) fb.remove(); });
   if(window.RL_CENTRAL && ["dono","admin"].includes(S.papel)) document.body.classList.add("perfil-central");
   if(S.papel==="orcamento"){ document.body.classList.add("perfil-orc"); show("orcamentos"); }
+  if(window.RL_CENTRAL && S.papel==="dono"){ const np=$("#navPerm"); if(np) np.style.display=""; }
+  else if(window.RL_CENTRAL && S.papel==="admin"){
+    try{ const r=await pz(sbc.rpc("tem_permissao",{p_chave:"gerenciar_admins"}),8000);
+      if(r.data===true){ S.podeGerenciarAdmins=true; const np=$("#navPerm"); if(np){ np.style.display=""; navMobileBuild(); } } }catch(e){}
+  }
   navMobileBuild();
   try{ await sbCarregar(); }catch(e){ notice("Não foi possível carregar os dados: "+e.message); return null; }
   if(window.RL_CENTRAL && !mbToken()){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor&&r.data.valor.token) window.RL_MAPBOX_TOKEN=r.data.valor.token; }catch(e){} }
@@ -4153,12 +4171,13 @@ function cfgDesenhar(){
   L.forEach(u=>{ const k=g(u); if(n[k]!=null) n[k]++; if(!u.removido_em && cfgSit(u)[0]==="Bloqueado") n.bloq++; });
   $("#cfgKpis").innerHTML=[["Equipe",n.equipe],["Empresas / pessoas",n.contratante],["Motoboys / motoristas",n.prestador],["Só criaram o acesso",n.acesso],["Bloqueados",n.bloq],["Removidos",n.removido]]
     .map(([l,v])=>`<div class="card"><div class="muted small">${l}</div><div style="font-size:22px;font-weight:800">${v}</div></div>`).join("");
-  const fil=$("#cfgFil"); const opts=[["","Todos"],["equipe","Equipe da RL"],["contratante","Empresas e pessoas"],["prestador","Motoboys e motoristas"],["acesso","Só criaram o acesso"],["gestao","Com gestão liberada"],["bloq","Bloqueados"],["removido","Removidos"]];
+  const fil=$("#cfgFil"); const opts=[["","Todos"],["equipe","Equipe da RL"],["admin","Administradores"],["contratante","Empresas e pessoas"],["prestador","Motoboys e motoristas"],["acesso","Só criaram o acesso"],["gestao","Com gestão liberada"],["bloq","Bloqueados"],["removido","Removidos"]];
   if(!fil.options.length) fil.innerHTML=opts.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
   const f=fil.value, q=($("#cfgBusca").value||"").toLowerCase().trim();
   const vis=L.filter(u=>{ const k=g(u);
     if(f==="bloq"){ if(u.removido_em || cfgSit(u)[0]!=="Bloqueado") return false; }
     else if(f==="gestao"){ if(!u.gestao) return false; }
+    else if(f==="admin"){ if(u.papel!=="admin") return false; }
     else if(f && k!==f) return false;
     if(!f && k==="removido") return false;            /* removidos só no filtro próprio */
     return !q || (u.nome||"").toLowerCase().includes(q) || (u.email||"").toLowerCase().includes(q); });
@@ -4175,6 +4194,7 @@ function cfgDesenhar(){
       if(k!=="acesso"){ const bl=st==="Bloqueado";
         ac+= bl?`<button class="btn sm in" onclick="cfgBloq('${id}',false)">Desbloquear</button>`:`<button class="btn sm sec" style="color:var(--bad)" onclick="cfgBloq('${id}',true)">Bloquear</button>`; }
       if(["admin","funcionario","orcamento"].includes(u.papel)) ac+=`<button class="btn sm sec" onclick='cfgNovaSenha("${id}",${esc(JSON.stringify(u.nome||u.email||""))})'>🔑 Nova senha</button>`;
+      if(u.papel==="admin") ac+=`<button class="btn sm sec" onclick='cfgAbrirPermissoes("${id}",${em})'>🔐 Permissões</button>`;
       ac+=`<button class="btn sm sec" style="color:var(--bad)" onclick="cfgRemover('${id}',true)">Remover</button>`;
     }
     return `<tr><td><b>${esc(u.nome||u.email||"")}</b>${u.nome?`<div class="muted small">${emailProvisorio(u.email)?`📱 ${esc(fmtTel(String(u.email).split('@')[0]))} · sem e-mail ainda`:esc(u.email||"")}</div>`:""}</td>
@@ -4218,6 +4238,74 @@ function cfgConfirmar(titulo, texto, botao, fn){
   $("#cfgOk").onclick=async()=>{ $("#cfgOk").disabled=true; await fn(); };
 }
 function cfgNome(id){ const u=CFGU.lista.find(x=>x.user_id===id); return esc(u?(u.nome||u.email):""); }
+
+/* ---------- permissões individuais dos admins ---------- */
+const PERM_ITENS = [
+  ["ver_membros","Nº de membros","lista de usuários da equipe"],
+  ["ver_painel","Painel ao vivo","números das corridas em tempo real"],
+  ["ver_financeiro","Financeiro","créditos, recargas e repasses"],
+  ["ver_ocorrencias","Ocorrências e suporte","ocorrências, chat de suporte e cadastro/documentos"],
+  ["gerenciar_admins","Gerenciar admins","configurar a permissão dos outros admins (só o dono concede)"],
+];
+let PERM_LISTA=[];
+async function permCarregar(){
+  $("#permTab").innerHTML=`<p class="muted small" style="padding:14px 16px">Carregando…</p>`;
+  const r=await sbc.rpc("permissoes_admins");
+  if(r.error){ $("#permTab").innerHTML=`<p class="small" style="color:var(--bad);padding:14px 16px">${esc(r.error.message)}</p>`; return; }
+  PERM_LISTA=r.data||[];
+  permDesenhar();
+}
+function permDesenhar(){
+  const souDono = S.papel==="dono";
+  if(!PERM_LISTA.length){ $("#permTab").innerHTML=`<p class="muted small" style="padding:14px 16px">Nenhum administrador cadastrado ainda.</p>`; return; }
+  $("#permTab").innerHTML=`<table><tr><th>Admin</th>${PERM_ITENS.map(([,l])=>`<th title="${esc(l)}">${esc(l)}</th>`).join("")}</tr>${
+    PERM_LISTA.map(u=>{
+      const p=u.permissoes||{};
+      return `<tr><td><b>${esc(u.email||"")}</b>${u.ativo?"":` <span class="tag s-Cancelada">inativo</span>`}</td>${
+        PERM_ITENS.map(([chave])=>{
+          const marcado = !!p[chave];
+          const travado = chave==="gerenciar_admins" && !souDono; /* só o dono mexe nesta coluna */
+          return `<td style="text-align:center"><input type="checkbox" ${marcado?"checked":""} ${travado?"disabled":""} title="${travado?"Só o dono pode conceder/retirar isto":""}" onchange="permToggle('${u.user_id}','${chave}',this.checked,this)"></td>`;
+        }).join("")}</tr>`;
+    }).join("")}</table>`;
+}
+async function permToggle(uid, chave, valor, el){
+  if(el) el.disabled=true;
+  const r=await sbc.rpc("definir_permissao",{p_user:uid,p_chave:chave,p_valor:valor});
+  if(r.error){ toast(r.error.message); if(el){ el.checked=!valor; el.disabled=false; } return; }
+  toast("Permissão atualizada");
+  const u=PERM_LISTA.find(x=>x.user_id===uid); if(u){ u.permissoes=u.permissoes||{}; u.permissoes[chave]=valor; }
+  if(el) el.disabled=false;
+}
+
+/* atalho: configurar as permissões de UM admin específico, direto na lista de usuários */
+async function cfgAbrirPermissoes(id, email){
+  openModal(`<div class="modal-h">🔐 Permissões — ${esc(email||"")}</div><div class="modal-b" style="grid-template-columns:1fr" id="permModalBody"><p class="muted small">Carregando…</p></div>
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+  const r=await sbc.rpc("permissoes_admins");
+  if(r.error){ $("#permModalBody").innerHTML=`<p class="small" style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
+  const u=(r.data||[]).find(x=>x.user_id===id);
+  if(!u){ $("#permModalBody").innerHTML=`<p class="muted small">Administrador não encontrado.</p>`; return; }
+  cfgPermModalDesenhar(u);
+}
+function cfgPermModalDesenhar(u){
+  const souDono = S.papel==="dono", p=u.permissoes||{};
+  $("#permModalBody").innerHTML=`<p class="muted small" style="margin:0 0 10px">${u.ativo?"":"<b>Inativo.</b> "}Marque o que ${esc(u.email||"este admin")} pode ver. O dono sempre vê tudo.</p>
+    <div style="display:flex;flex-direction:column;gap:10px">${PERM_ITENS.map(([chave,label,desc])=>{
+      const marcado=!!p[chave], travado=chave==="gerenciar_admins" && !souDono;
+      return `<label style="display:flex;align-items:flex-start;gap:10px;cursor:${travado?"default":"pointer"}">
+        <input type="checkbox" style="margin-top:3px" ${marcado?"checked":""} ${travado?"disabled":""} title="${travado?"Só o dono pode conceder/retirar isto":""}" onchange="cfgPermModalToggle('${u.user_id}','${chave}',this.checked,this)">
+        <span><b>${esc(label)}</b><br><span class="muted small">${esc(desc)}</span></span></label>`;
+    }).join("")}</div>`;
+}
+async function cfgPermModalToggle(uid, chave, valor, el){
+  el.disabled=true;
+  const r=await sbc.rpc("definir_permissao",{p_user:uid,p_chave:chave,p_valor:valor});
+  if(r.error){ toast(r.error.message); el.checked=!valor; el.disabled=(chave==="gerenciar_admins" && S.papel!=="dono")?true:false; return; }
+  toast("Permissão atualizada");
+  el.disabled = chave==="gerenciar_admins" && S.papel!=="dono";
+}
+
 function cfgBloq(id, bloquear){
   const go=async()=>{ const r=await sbc.rpc("cfg_bloquear",{p_user:id,p_bloquear:bloquear}); if(r.error){ toast(r.error.message); closeModal(); return; }
     closeModal(); toast(bloquear?"Bloqueado":"Desbloqueado"); cfgCarregar(); };
@@ -4381,6 +4469,7 @@ function render(){
   if(v==="v-orcamentos"){ renderOrcamentos(); renderCfg(); if(SB && !render._usu){ render._usu=1; renderUsuarios(); } }
   if(v==="v-clientes"){ renderRanking(); renderClientes(); }
   if(v==="v-config" && S.papel==="dono" && !render._cfg){ render._cfg=1; cfgCarregar(); cfgAba(CFGU.aba||"regras"); }
+  if(v==="v-permissoes" && (S.papel==="dono"||S.podeGerenciarAdmins)) permCarregar();
   if(v==="v-calor" && S.papel==="dono") cfgCalorIniciar();
   if(v==="v-central" && document.body.classList.contains("perfil-central") && !render._ct){ render._ct=1; ctCarregar(); }
   if(v==="v-equipe"){ renderEquipe(); if(SB && window.RL_CENTRAL && ["admin","dono"].includes(S.papel) && !render._cad){ render._cad=1; renderCadastros(); setTimeout(()=>{render._cad=0;},15000); } }
@@ -6910,7 +6999,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="089fce9db4";
+<script>(function(){var V="ac39a6731e";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
