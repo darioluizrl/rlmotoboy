@@ -13,7 +13,7 @@ Nada disso funciona sozinho: cada passo abaixo precisa ser feito, nesta ordem.
 2. **GitHub** (Settings > Secrets and variables > Actions)
    - Criar o segredo `GOOGLE_SERVICES_JSON` com o conteúdo inteiro do `google-services.json`.
 3. **Supabase** (projeto rl-motoboy-teste)
-   - Rodar `sistema-controle/supabase/78-aviso-frete-push.sql` no SQL Editor.
+   - Rodar `78-aviso-frete-push.sql` e `80-liberar-fretes.sql` (pasta sistema-controle/supabase) no SQL Editor.
    - Criar o segredo `FCM_SERVICE_ACCOUNT` (Edge Functions > Secrets) com o conteúdo inteiro do JSON da conta de serviço.
    - Publicar a função `aviso-frete` (pasta desta nota).
 4. **Juntar esta branch na main** — o GitHub gera o APK novo e publica em download/.
@@ -25,3 +25,6 @@ Sem o passo 1/2 o APK sai igual ao de hoje. Sem o passo 3 a página só ignora o
 Como testar: com um motoboy de teste aprovado, Disponível desligado e app fechado,
 soltar um frete com outra conta. O aviso "🛵 Frete novo #N" deve tocar no celular dele.
 A resposta da função mostra quantos foram avisados (`avisados`).
+
+Em Configurações > Raio de busca, "Quem recebe os fretes" escolhe entre mandar o aviso para
+todos da categoria (padrão) ou só para quem está com o Disponível ligado (sem push, como antes).

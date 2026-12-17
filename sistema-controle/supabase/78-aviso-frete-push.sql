@@ -60,6 +60,9 @@ revoke all on function public._push_marcar(uuid) from public, anon, authenticate
 --    Motoboy aprovado, que recebe serviços, não bloqueado, membro ativo, com veículo
 --    compatível, e que não é quem soltou. NÃO exige o Disponível ligado: o aviso serve
 --    justamente para chamar quem está fora.
+--    Só vale com a configuração "Quem recebe os fretes" = todos (distribuicao.liberar_para,
+--    arquivo 80). Com "só quem está com o Disponível ligado" ninguém recebe push: quem está
+--    ligado já recebe o aviso de sempre do app.
 create or replace function public._push_destinos(p_servico uuid)
 returns table(token text) language sql stable security definer set search_path = public as $$
   select t.token
@@ -74,6 +77,7 @@ returns table(token text) language sql stable security definer set search_path =
                       else p.veiculo = 'caminhao' end
   join public.membros m on m.user_id = p.user_id and m.ativo and m.removido_em is null
   join public.push_tokens t on t.user_id = p.user_id
-  where s.id = p_servico and s.status = 'aberto';
+  where s.id = p_servico and s.status = 'aberto'
+    and coalesce((select c.valor->>'liberar_para' from public.config_sistema c where c.chave = 'distribuicao'), 'todos') = 'todos';
 $$;
 revoke all on function public._push_destinos(uuid) from public, anon, authenticated;   -- só a função aviso-frete
