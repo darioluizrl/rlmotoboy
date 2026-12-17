@@ -4435,7 +4435,7 @@ function cfgDistCard(){ const x=CFGU.regras.distribuicao||{valor:{}}, v=x.valor|
     <div class="cfg-sub">Tempos e limites</div>
     <div class="row3">${n("min_ampliar","Minutos até ampliar",1,v.minutos_ate_ampliar)}${n("min_todos","Minutos até abrir para todos",1,v.minutos_para_todos)}${n("max_cand","Máximo de interessados por serviço",1,v.max_candidatos)}</div>
     <div class="cfg-sub">Serviços agendados</div>
-    <div class="row3">${n("ag_min","Minutos no raio inicial",1,v.agendado_minutos??2)}${n("ag_i","Raio inicial (km)",1,v.agendado_raio_inicial_km??50)}${n("ag_m","Raio máximo (km)",1,v.agendado_raio_max_km??100)}</div>
+    <div class="muted small">Aparecem na hora para todos os motoboys e motoristas da categoria do veículo, em qualquer distância. O primeiro que aceitar fica com o serviço.</div>
     <div class="row" style="margin-top:12px"><span class="muted small">${x.atualizado_em?"Alterado em "+dataBR(x.atualizado_em):""}</span><div class="spacer"></div><button class="btn sm" onclick="cfgSalvarDist()">Salvar raios e tempos</button></div></div>`; }
 async function cfgSalvarDist(){
   const g=id=>Number(String($("#cfgD_"+id).value).replace(",",".")), v={}, pv={};
@@ -4443,8 +4443,8 @@ async function cfgSalvarDist(){
     if(!(i>=0.5)||!(m>=0.5)){ toast("Preencha os raios de "+CAD_VEIC[k]); return; }
     if(m<i){ toast(CAD_VEIC[k]+": o raio máximo precisa ser maior ou igual ao inicial"); return; }
     pv[k]={raio_inicial_km:i,raio_maximo_km:m}; }
-  Object.assign(v,{raio_inicial_km:pv.moto.raio_inicial_km,raio_maximo_km:pv.moto.raio_maximo_km,minutos_ate_ampliar:g("min_ampliar"),minutos_para_todos:g("min_todos"),max_candidatos:g("max_cand"),agendado_minutos:g("ag_min"),agendado_raio_inicial_km:g("ag_i"),agendado_raio_max_km:g("ag_m"),por_veiculo:pv});
-  if([v.minutos_ate_ampliar,v.minutos_para_todos,v.max_candidatos,v.agendado_minutos,v.agendado_raio_inicial_km,v.agendado_raio_max_km].some(x=>!(x>0))){ toast("Preencha todos os tempos e limites"); return; }
+  Object.assign(v,{raio_inicial_km:pv.moto.raio_inicial_km,raio_maximo_km:pv.moto.raio_maximo_km,minutos_ate_ampliar:g("min_ampliar"),minutos_para_todos:g("min_todos"),max_candidatos:g("max_cand"),por_veiculo:pv});
+  if([v.minutos_ate_ampliar,v.minutos_para_todos,v.max_candidatos].some(x=>!(x>0))){ toast("Preencha todos os tempos e limites"); return; }
   if(v.minutos_para_todos<v.minutos_ate_ampliar){ toast("'Abrir para todos' precisa ser depois de 'ampliar'"); return; }
   const r=await sbc.rpc("cfg_salvar",{p_chave:"distribuicao",p_valor:v}); if(r.error){ toast(r.error.message); return; }
   toast("Raios e tempos salvos ✅"); cfgRegras();
