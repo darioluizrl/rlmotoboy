@@ -1,4 +1,5 @@
 -- 79 · Serviço AGENDADO vai para todos da categoria do veículo, em qualquer distância
+--  APLICADO no banco em 2026-12-17 (migração agendado_para_todos), com o sim do Dário.
 --  Antes (38-agendados): agendado aparecia para quem estava até 50 km da retirada e, depois
 --  de alguns minutos, até 100 km. Agora aparece na hora para todos os motoboys/motoristas
 --  aprovados da categoria do veículo (mesma regra de compatibilidade de sempre: carro também
