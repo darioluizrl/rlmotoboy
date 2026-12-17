@@ -150,6 +150,7 @@ public class MainActivity extends Activity {
         });
 
         receberCompartilhado(getIntent());
+        buscarTokenPush();
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (salvo != null) web.restoreState(salvo);
         else web.loadUrl(link != null && hostInterno(link) ? link.toString() : INICIO + "?t=" + System.currentTimeMillis());
@@ -222,6 +223,18 @@ public class MainActivity extends Activity {
         public void segurar(boolean sim) { if (paginaInterna()) segurarApp = sim; }
         @JavascriptInterface
         public boolean ligado() { return DispService.ligado(MainActivity.this); }
+        /** Token do aviso de frete novo (Firebase) deste aparelho, ou vazio se o app foi gerado sem Firebase.
+         *  A página salva no banco (push_token_salvar) depois do login do motoboy aprovado. */
+        @JavascriptInterface
+        public String pushToken() {
+            if (!paginaInterna()) return "";
+            String t = PushService.token(MainActivity.this);
+            if (t.isEmpty()) runOnUiThread(MainActivity.this::buscarTokenPush);
+            return t;
+        }
+        /** Pede a permissão de avisos (Android 13+) sem ligar o Disponível, para o aviso de frete novo aparecer. */
+        @JavascriptInterface
+        public void avisosPermitir() { if (paginaInterna()) runOnUiThread(MainActivity.this::pedirAvisos); }
         /** Versão instalada do app (ex.: "1.0.9"): a página compara com a última publicada e avisa quando há APK novo. */
         @JavascriptInterface
         public String versao() {
@@ -281,6 +294,16 @@ public class MainActivity extends Activity {
             sp.edit().putBoolean("bat_pedido", true).apply();
             startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
         } catch (Exception ignored) {}
+    }
+
+    /** Aviso de frete novo: pede ao Firebase o token deste aparelho e guarda (a página lê pela ponte).
+     *  Sem google-services.json no build o Firebase não existe e nada acontece. */
+    private void buscarTokenPush() {
+        try {
+            if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) return;
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
+                .addOnSuccessListener(t -> PushService.guardarToken(MainActivity.this, t));
+        } catch (Throwable ignored) {}
     }
 
     /** Android 13+: pede permissão para mostrar os avisos de serviço novo. */

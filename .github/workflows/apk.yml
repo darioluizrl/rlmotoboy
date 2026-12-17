@@ -35,6 +35,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
 
+      - name: Firebase (aviso de frete novo)
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          # Arquivo google-services.json do app Android "rlentregas.com.br" no console do Firebase,
+          # guardado inteiro no segredo GOOGLE_SERVICES_JSON. Sem o segredo o APK sai igual a antes,
+          # só não recebe o aviso de frete novo com o Disponível desligado.
+          if [ -n "$GS" ]; then
+            printf '%s' "$GS" > android/app/google-services.json
+            grep -q '"package_name": *"rlentregas.com.br"' android/app/google-services.json \
+              || { echo "::error::O google-services.json não é do app rlentregas.com.br"; exit 1; }
+          else
+            echo "::warning::Sem o segredo GOOGLE_SERVICES_JSON: APK sem aviso de frete novo."
+          fi
+
       - name: Montar e assinar o APK
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

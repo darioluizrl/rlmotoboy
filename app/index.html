@@ -1495,7 +1495,7 @@ function emailCadastrar(){
     delete $("#ov").dataset.travado; closeModal(); toast("E-mail cadastrado ✅ Da próxima vez entre com "+a);
     const ub=$("#userBar span"); if(ub) ub.textContent="👤 "+a; };
 }
-async function sbSair(){ if(typeof ptEmServico==="function"&&ptEmServico()&&!PT.adm){ toast(PT_MSG_SERVICO); return; } lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
+async function sbSair(){ if(typeof ptEmServico==="function"&&ptEmServico()&&!PT.adm){ toast(PT_MSG_SERVICO); return; } lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); await spPushApagar(); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="400px";
   const CT_=!!window.RL_CENTRAL;
@@ -2310,6 +2310,31 @@ async function ptApp(){
   $("#login").scrollTop=0;
   ptAba(PTA.aba);
   spSaldoAtualizar();
+  spPushRegistrar(0);
+}
+/* aviso de frete novo (push): o app Android guarda o token do Firebase; aqui ele vai para o banco,
+   para o motoboy aprovado ser avisado de frete novo mesmo com o Disponível desligado */
+async function spPushRegistrar(n){
+  try{
+    if(!window.SPNativo||!SPNativo.pushToken||!PT.p||!ptRecebe(PT.p)) return;
+    if(!n&&SPNativo.avisosPermitir) SPNativo.avisosPermitir();
+    const t=SPNativo.pushToken()||"";
+    if(!t){ if(n<5) setTimeout(()=>spPushRegistrar(n+1),4000); return; }
+    const chave="sp_push_ok_"+(PT.p.user_id||"");
+    if(localStorage.getItem(chave)===t) return;
+    const r=await sbc.rpc("push_token_salvar",{p_token:t});
+    if(!r.error) localStorage.setItem(chave,t);
+  }catch(e){}
+}
+async function spPushApagar(){
+  try{ const t=window.SPNativo&&SPNativo.pushToken&&SPNativo.pushToken(); if(t) await sbc.rpc("push_token_apagar",{p_token:t});
+    Object.keys(localStorage).filter(k=>k.startsWith("sp_push_ok_")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+}
+/* depois de soltar: pede o aviso no celular dos motoboys (não trava a tela se falhar) */
+async function spAvisarFrete(id){
+  try{ const ses=(await sbc.auth.getSession()).data.session; if(!id||!ses) return;
+    fetch(SB.url+"/functions/v1/aviso-frete",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+ses.access_token},body:JSON.stringify({servico_id:id})}).catch(()=>{});
+  }catch(e){}
 }
 function ptAba(a){
   PTA.aba=a; document.body.classList.toggle("so-env-dark",a==="enviar"); if(PT.adm) lsSet("rl_modo_aba",a); document.querySelectorAll(".pt-aba").forEach(b=>b.classList.toggle("on",b.dataset.a===a));
@@ -2699,6 +2724,7 @@ async function ptSoltar(){
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
   const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe}});
   if(r.error){ b.disabled=false; b.textContent="Soltar serviço"; toast(r.error.message); return; }
+  spAvisarFrete(r.data);
   toast("Serviço solto! Os motoboys perto já estão vendo.");
   $("#peRes").innerHTML=`<div class="pt-ok">✅<b>Serviço solto!</b><span>Os ${PTA.veic==="moto"?"motoboys":"motoristas"} perto da retirada já estão vendo.</span><button class="btn sec" id="ssPosBtn" onclick="ssAposSoltar()">⭐ Salvar este serviço nos favoritos</button><button class="btn sec" onclick="ptEnviarTela()">Soltar outro serviço</button></div>`;
   PTA.rota=null; PTA.extra=0; b.disabled=false; b.textContent="Soltar serviço"; ptBar(); ptDet(true); ptMeus();

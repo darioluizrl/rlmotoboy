@@ -12,3 +12,6 @@ node_modules/
 # chave do Mapbox (nunca enviar)
 mapbox-token.txt
 .env
+
+# Firebase: o CI cria a partir do segredo GOOGLE_SERVICES_JSON
+android/app/google-services.json

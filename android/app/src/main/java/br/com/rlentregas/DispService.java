@@ -90,7 +90,7 @@ public class DispService extends Service implements LocationListener {
     @Override
     public void onCreate() {
         super.onCreate();
-        criarCanais();
+        criarCanais(this);
         fio = new HandlerThread("sp-disp");
         fio.start();
         h = new Handler(fio.getLooper());
@@ -291,9 +291,10 @@ public class DispService extends Service implements LocationListener {
         nm.notify(id, n);
     }
 
-    private void criarCanais() {
+    /** Também usado pelo PushService (aviso de frete novo chega mesmo sem o Disponível ligado). */
+    static void criarCanais(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
-        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
         NotificationChannel fixo = new NotificationChannel(CANAL_FIXO, "Disponível", NotificationManager.IMPORTANCE_LOW);
         fixo.setSound(null, null); fixo.enableVibration(false); fixo.setShowBadge(false);
@@ -305,7 +306,7 @@ public class DispService extends Service implements LocationListener {
         serv.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 600});
         serv.enableLights(true);
         serv.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        serv.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/alerta"),
+        serv.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/raw/alerta"),
             new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         nm.createNotificationChannel(serv);
@@ -314,7 +315,7 @@ public class DispService extends Service implements LocationListener {
         msg.enableVibration(true);
         msg.setVibrationPattern(new long[]{0, 300, 200, 300});
         msg.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        msg.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/campainha"),
+        msg.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/raw/campainha"),
             new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         nm.createNotificationChannel(msg);

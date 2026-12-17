@@ -1,6 +1,12 @@
 plugins {
     id 'com.android.application'
 }
+// Aviso de frete novo (Firebase Cloud Messaging). O arquivo google-services.json vem do
+// console do Firebase (no CI, do segredo GOOGLE_SERVICES_JSON). Sem ele o app compila e
+// funciona igual a antes, só não recebe o aviso.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
 
 // A chave de assinatura NUNCA fica no repositório: vem dos segredos do GitHub
 // (ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD), decodificada só durante o build.
@@ -43,4 +49,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
 }
