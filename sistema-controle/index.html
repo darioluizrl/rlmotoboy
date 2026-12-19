@@ -1649,7 +1649,7 @@ function dataBR(s){ if(!s) return "—"; const d=new Date(s.length===10?s+"T12:0
    certo). SITE_BASE só é necessário no domínio cru do GitHub Pages (.../rlmotoboy/...). */
 const ON_SP_PROXY = /(^|\.)soltoupegou\.com\.br$/.test(location.hostname);
 const SITE_BASE = location.hostname.endsWith("github.io") ? "/"+(location.pathname.split("/").filter(Boolean)[0]||"") : "";
-const appLink=()=>location.origin+location.pathname;
+const appLink=()=>window.RL_CENTRAL?"https://soltoupegou.com.br/":location.origin+location.pathname;
 /* volta do e-mail (confirmação / nova senha): o Supabase só aceita o endereço antigo /teste/, que redireciona para /megaentregas/ levando o login junto */
 /* No Soltou, Pegou (RL_CENTRAL): sempre volta para /teste/ (único endereço liberado no Supabase
    para e-mail de confirmação/senha), mas no MESMO domínio/origem em que a pessoa está agora —
