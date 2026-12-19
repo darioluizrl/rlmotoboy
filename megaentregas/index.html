@@ -3554,7 +3554,7 @@ async function ptLinksCliente(id){
   const sv=(PTA.meus||[]).concat(PTA.gest||[],CT.lista||[],PTA.trab||[]).find(x=>x.id===id)||{}, quem=sv.quem_envia||sv.quem_enviou||(PT&&PT.p&&(PT.p.marca_nome||PT.p.nome))||"";
   const slug=semAcento(quem).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32);
   /* link completo (sem máscara por entrega): mostra todos os pontos e o status do serviço inteiro */
-  const u=(window.RL_CENTRAL?(ON_SP_PROXY?"https://soltoupegou.com.br/rastreio/?de=":location.origin+SITE_BASE+"/megaentregas/rastreio/?de=")+encodeURIComponent(slug||"entrega")+"&":RAST_BASE+"?")+"v="+d.ver;
+  const u=(window.RL_CENTRAL?"https://soltoupegou.com.br/rastreio/?de="+encodeURIComponent(slug||"entrega")+"&":RAST_BASE+"?")+"v="+d.ver;
   LNK=[{u,quem}];
   openModal(`<div class="modal-h">📲 Link de rastreio · serviço #${esc(num)}</div><div class="modal-b" style="grid-template-columns:1fr">
     <div class="small muted">Um único link com todos os pontos do serviço (retirada${L.length>1?" e as "+L.length+" entregas":" e a entrega"}) e o status completo: previsão, o motoboy no mapa e as fotos do comprovante.</div>
@@ -5762,7 +5762,7 @@ function orTotal(){
    nesse domínio (que cai no catch-all do 404 e mostra a raiz do painel, errado). Por isso aqui
    é um caminho FIXO nesse domínio, não derivado do location atual. */
 const RAST_BASE=window.RL_CENTRAL
-  ? (ON_SP_PROXY ? "https://soltoupegou.com.br/rastreio/" : location.origin+SITE_BASE+"/megaentregas/rastreio/")
+  ? "https://soltoupegou.com.br/rastreio/"
   : location.origin+SITE_BASE+"/rastreio/";
 const hexTok=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const b64url=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -7000,7 +7000,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="6dc86f4725";
+<script>(function(){var V="31faa6a035";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
