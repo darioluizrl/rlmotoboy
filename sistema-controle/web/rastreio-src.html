@@ -208,8 +208,9 @@ async function previsao(){
   if(!PREV){ el.innerHTML=""; return; }
   const h=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const em=t=>{ const m=Math.round((new Date(t)-Date.now())/60000); return m<=1?"chegando":"em ~"+m+" min"; };
-  const lin=(ic,rot,x)=>`<div style="display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)"><span>${ic}</span><div style="flex:1"><b>${rot}</b><div class="sm muted">${esc(String(x.e||"").split(",")[0])}</div></div>
-    <div style="text-align:right">${x.real?`<b style="color:#0f9d58">✓ ${h(x.real)}</b><div class="sm muted">feita</div>`:x.prev?`<b>${h(x.prev)}</b><div class="sm muted">${em(x.prev)}</div>`:`<span class="sm muted">—</span>`}</div></div>`;
+  const lin=(ic,rot,x)=>{ const feita=!!x.real;
+    return `<div style="display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);${feita?"opacity:.85":""}"><span>${ic}</span><div style="flex:1"><b${feita?' style="color:#0f9d58"':''}>${rot}</b><div class="sm muted"${feita?' style="color:#0f9d58"':''}>${esc(String(x.e||"").split(",")[0])}</div></div>
+    <div style="text-align:right">${x.real?`<b style="color:#0f9d58">✓ ${h(x.real)}</b><div class="sm muted" style="color:#0f9d58">feita</div>`:x.prev?`<b>${h(x.prev)}</b><div class="sm muted">${em(x.prev)}</div>`:`<span class="sm muted">—</span>`}</div></div>`; };
   el.innerHTML=`<div style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff">
     <div class="sm" style="font-weight:800;margin-bottom:2px">🕒 Previsões</div>
     ${lin("🏁","Retirada",PREV.retirada||{})}${(PREV.entregas||[]).map((e,i)=>lin("📦",(PREV.entregas.length>1?"Entrega "+(i+1):"Entrega"),e)).join("")}
