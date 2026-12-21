@@ -130,8 +130,8 @@ let confirmar=false;
 document.addEventListener("visibilitychange",async()=>{ if(document.visibilityState==="visible" && watch!==null){ try{ if("wakeLock" in navigator) lock=await navigator.wakeLock.request("screen"); }catch(e){} } });
 
 /* ================= ACOMPANHAMENTO (RL e cliente) ================= */
-let map=null, mk=null, fixos=false;
-function pin(cor,txt){ return L.divIcon({className:"",html:`<div class="pin" style="background:${cor}">${txt}</div>`,iconSize:[30,30],iconAnchor:[15,15]}); }
+let map=null, mk=null, fixos=false, origMk=null, destMks=[];
+function pin(cor,txt,feito){ return L.divIcon({className:"",html:`<div class="pin" style="background:${feito?"#6b7280":cor}${feito?";opacity:.8":""}">${feito?"✓":txt}</div>`,iconSize:[30,30],iconAnchor:[15,15]}); }
 async function acompanhar(){
   $("#sub").textContent="Acompanhamento da corrida";
   app.innerHTML=`<div id="stBox"></div><div id="map"></div><div class="card" id="info" style="margin-top:12px"></div>`;
@@ -186,8 +186,13 @@ async function atualizar(){
   previsao();
   const b=[];
   if(!fixos){ fixos=true;
-    if(r.origem&&r.origem.la!=null){ L.marker([r.origem.la,r.origem.lo],{icon:pin("#16181d","S")}).addTo(map).bindPopup("Saída: "+esc(r.origem.e)); }
-    (r.destinos||[]).forEach((d,i)=>{ if(d.la!=null) L.marker([d.la,d.lo],{icon:pin(d.t==="retirada"?"#b45309":d.t==="ambos"?"#c2410c":"#0f9d58",i+1)}).addTo(map).bindPopup(esc((TIPO[d.t]||"Entrega")+": "+d.e)); });
+    if(r.origem&&r.origem.la!=null){ origMk=L.marker([r.origem.la,r.origem.lo],{icon:pin("#16181d","S",!!r.origem_feito)}).addTo(map).bindPopup("Saída: "+esc(r.origem.e)); }
+    (r.destinos||[]).forEach((d,i)=>{ if(d.la!=null) destMks[i]=L.marker([d.la,d.lo],{icon:pin(d.t==="retirada"?"#b45309":d.t==="ambos"?"#c2410c":"#0f9d58",i+1,!!(r.destinos_feitos&&r.destinos_feitos[i]))}).addTo(map).bindPopup(esc((TIPO[d.t]||"Entrega")+": "+d.e)); });
+  } else {
+    /* já foi pego/entregue desde a última atualização: repinta o pino de cinza com check,
+       em vez de deixar com a mesma cor do início ao fim (ajuda a ver de relance o que falta) */
+    if(origMk) origMk.setIcon(pin("#16181d","S",!!r.origem_feito));
+    (r.destinos||[]).forEach((d,i)=>{ if(destMks[i]) destMks[i].setIcon(pin(d.t==="retirada"?"#b45309":d.t==="ambos"?"#c2410c":"#0f9d58",i+1,!!(r.destinos_feitos&&r.destinos_feitos[i]))); });
   }
   if(r.origem&&r.origem.la!=null) b.push([r.origem.la,r.origem.lo]);
   (r.destinos||[]).forEach(d=>{ if(d.la!=null) b.push([d.la,d.lo]); });
