@@ -3385,7 +3385,7 @@ function ptWppBtn(tel, quem, numero, classe){
 }
 function ptExecAcoes(t,p){
   if(!p.chegou_em) return `<div class="small muted" id="exPerto" style="margin:6px 0"></div>
-    <label>Foto da frente do local *</label>
+    <label>Foto da frente do local <span class="muted">(opcional)</span></label>
     <input type="file" id="chFoto" accept="image/*" capture="environment" style="display:none" onchange="chFotoEscolhida(this)">
     <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('chFoto').click()">📷 Tirar foto da frente</button>
     <div id="chFotoPrev"></div>
@@ -3420,26 +3420,25 @@ const PT_RAIO_M=250;
 function ptPerto(la,lo){ la=la===""||la==null?NaN:Number(la); lo=lo===""||lo==null?NaN:Number(lo); if(isNaN(la)||isNaN(lo)) return {ok:true,sem:true};
   const pos=(PTA.rast&&PTA.rast.pos)||PTA.pos, t=pos&&(pos.t||0); if(!pos||Date.now()-t>120000) return {ok:false,semGps:true};
   const d=mpKm(pos.lat,pos.lon,la,lo)*1000, tol=PT_RAIO_M+Math.min(pos.prec||0,100); return {ok:d<=tol, d, prec:pos.prec||0}; }
-function ptPertoAtualiza(){ const b=$("#exChegou"); if(!b) return; const r=ptPerto(b.dataset.la,b.dataset.lo), m=$("#exPerto"), ok=r.ok&&!!CHFOTO;
+function ptPertoAtualiza(){ const b=$("#exChegou"); if(!b) return; const r=ptPerto(b.dataset.la,b.dataset.lo), m=$("#exPerto"), ok=r.ok;
   b.disabled=!ok; b.style.opacity=ok?1:.45;
   if(m) m.innerHTML=r.semGps?"📍 Aguardando o GPS do aparelho… ative a localização para liberar."
     :(!r.ok&&!r.sem)?`🔒 Você está a <b>${r.d>=1000?(r.d/1000).toFixed(1).replace(".",",")+" km":Math.round(r.d)+" m"}</b> do endereço. O botão libera quando você chegar (até ${PT_RAIO_M} m).`
-    :!CHFOTO?`${r.sem?"":`<span style="color:#0f9d58;font-weight:700">✅ Você está no endereço</span> · `}📷 Falta a foto da frente do local para liberar.`
-    :r.sem?`<span style="color:#0f9d58;font-weight:700">✅ Foto tirada</span>`:`<span style="color:#0f9d58;font-weight:700">✅ No endereço e com a foto</span>`;
+    :r.sem?(CHFOTO?`<span style="color:#0f9d58;font-weight:700">✅ Foto tirada</span>`:"")
+    :`<span style="color:#0f9d58;font-weight:700">✅ Você está no endereço${CHFOTO?" e com a foto":""}</span>`;
   /* endereço com numeração duplicada, geocodificação errada, prédio/condomínio etc.:
-     o GPS pode nunca bater com o pino salvo. Com a foto do local em mãos, deixa o
-     motoboy confirmar manualmente, explicando o motivo — fica registrado no histórico. */
+     o GPS pode nunca bater com o pino salvo. Deixa o motoboy confirmar manualmente,
+     explicando o motivo (a foto do local é opcional) — fica registrado no histórico. */
   const fc=$("#exPertoForcar");
-  if(fc) fc.innerHTML=(!r.ok&&!r.sem&&!r.semGps&&CHFOTO)
+  if(fc) fc.innerHTML=(!r.ok&&!r.sem&&!r.semGps)
     ?`<button type="button" class="btn sec sm" style="width:100%;margin-top:6px" onclick="ptChegouForcar('${b.dataset.id}',${b.dataset.ponto})">📍 Endereço não bate (numeração duplicada, GPS impreciso)? Confirmar mesmo assim</button>`:""; }
 async function ptChegouForcar(id,i){
-  if(!CHFOTO){ toast("Tire a foto da frente do local primeiro"); return; }
   const motivo=prompt("Explique rapidamente por que o endereço não bate (ex.: número duplicado na rua, GPS impreciso, condomínio grande). Isso fica registrado para o dono ver:");
   if(motivo==null) return;
   if(motivo.trim().length<5){ toast("Descreva um pouco melhor o motivo"); return; }
   await ptChegou(id,i,motivo.trim());
 }
-/* ===== foto da frente do local, obrigatória para registrar a chegada ===== */
+/* ===== foto da frente do local, opcional ao registrar a chegada ===== */
 let CHFOTO=null;
 function chFotoPrev(){ const pv=document.getElementById("chFotoPrev"); if(!pv) return;
   pv.innerHTML=CHFOTO?`<img src="${URL.createObjectURL(CHFOTO)}" alt="Foto da frente do local" style="max-width:100%;max-height:180px;border-radius:10px;margin-top:6px">`:""; }
@@ -3447,16 +3446,17 @@ function chFotoEscolhida(inp){ CHFOTO=(inp.files&&inp.files[0])||null; chFotoPre
 async function ptChegou(id,i,motivoForcado){
   const b=$("#exChegou");
   if(!motivoForcado&&b){ const r=ptPerto(b.dataset.la,b.dataset.lo); if(!r.ok){ ptPertoAtualiza(); toast("Você ainda não está no endereço"); return; } }
-  if(!CHFOTO){ toast("Tire a foto da frente do local"); return; }
   const volta=()=>{ if(b){ b.disabled=false; b.textContent="📍 Cheguei "+(b.dataset.rot||""); } const fc=$("#exPertoForcar"); if(fc) fc.querySelectorAll("button").forEach(x=>x.disabled=false); };
-  if(b){ b.disabled=true; b.textContent="Enviando a foto…"; }
-  let caminho;
-  try{
-    let blob; try{ blob=await fotoReduzir(CHFOTO); }catch(e){ blob=CHFOTO; }
-    caminho=`${id}/chegada-${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
-    const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
-    if(up.error) throw up.error;
-  }catch(e){ volta(); toast("Não consegui enviar a foto: "+msgFoto(e)+". Tente de novo."); return; }
+  if(b){ b.disabled=true; b.textContent=CHFOTO?"Enviando a foto…":"Registrando…"; }
+  let caminho=null;
+  if(CHFOTO){
+    try{
+      let blob; try{ blob=await fotoReduzir(CHFOTO); }catch(e){ blob=CHFOTO; }
+      caminho=`${id}/chegada-${i}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;
+      const up=await comLimite(sbc.storage.from("entregas").upload(caminho,blob,{contentType:blob.type||"image/jpeg",upsert:false}));
+      if(up.error) throw up.error;
+    }catch(e){ volta(); toast("Não consegui enviar a foto: "+msgFoto(e)+". Tente de novo ou registre sem a foto."); return; }
+  }
   const r=await comLimite(sbc.rpc("servico_chegou",{p_id:id,p_ponto:i,p_foto:caminho,p_obs:motivoForcado||null})).catch(e=>({error:e}));
   if(r.error){ volta(); toast(r.error.message); return; }
   CHFOTO=null; await ptTrabalhos(); }
