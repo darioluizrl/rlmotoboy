@@ -707,6 +707,53 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pt-tiles{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .pt-tiles button{flex:1 0 auto;background:#1d2b3a;color:#fff;border:0;border-radius:12px;padding:8px 10px;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;white-space:nowrap}
 .pt-tiles i{font-style:normal;font-size:15px;line-height:1}
+
+/* ===== TELA DO SERVIÇO (sv-): peças usadas pelo motoboy e por quem soltou, depois do aceite =====
+   Tudo que é da tela do serviço mora aqui: mudar uma cor, um espaçamento ou um tamanho é mexer só nestas linhas. */
+.overlay.sv-cheia{padding:0;align-items:stretch}
+.overlay.sv-cheia .modal{max-width:560px!important;border-radius:0;min-height:100%;display:flex;flex-direction:column;background:#f6f6f8;box-shadow:none}
+@media(min-width:600px){.overlay.sv-cheia{padding:20px 12px}.overlay.sv-cheia .modal{border-radius:18px;min-height:0;overflow:hidden}}
+.sv-topo{background:#fff;padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px;position:sticky;top:0;z-index:5}
+.sv-topo-l{display:flex;align-items:center;gap:10px}
+.sv-tit{flex:1;min-width:0}.sv-tit b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sv-tit span{display:block;font-size:12.5px;color:var(--muted)}
+.sv-val{font-size:17px;font-weight:800;white-space:nowrap}
+.sv-ib{width:46px;height:46px;border-radius:13px;border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;cursor:pointer;color:var(--ink);text-decoration:none}
+.sv-ib svg{width:22px;height:22px}.sv-ib.sv-volta{width:38px;height:38px;border:0;background:#f2f3f5}
+.sv-etapas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.sv-etapas div{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.sv-etapas i{height:5px;border-radius:3px;background:#e2e4e9}.sv-etapas .ok i{background:#0f9d58}.sv-etapas .on i{background:var(--brand)}.sv-etapas .on{color:var(--brand-d);font-weight:700}
+.sv-corpo{padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.sv-card{background:#fff;border:1px solid #ececf0;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sv-card.sv-destaque{border:2px solid var(--brand)}
+.sv-rot{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.4px;color:var(--muted);text-transform:uppercase}.sv-rot>span:first-child{flex:1}
+.sv-end{display:flex;gap:10px;align-items:flex-start}.sv-end>div{flex:1;min-width:0}.sv-end b{font-size:16px;display:block;line-height:1.3}.sv-end small{color:var(--muted);font-size:12.5px}
+.sv-ir{background:var(--ink);color:#fff!important;border:0;border-radius:12px;padding:0 14px;height:44px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;text-decoration:none;flex:none}.sv-ir svg{width:18px;height:18px}
+.sv-obs{background:#fff8e1;border-radius:10px;padding:9px 10px;font-size:13px;color:#6b4b00;white-space:pre-line}
+.sv-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;background:#eef2ff;color:#3730a3;white-space:nowrap;letter-spacing:0;text-transform:none}
+.sv-chip.laranja{background:var(--brand-l);color:var(--brand-d)}.sv-chip.verde{background:#e8f8ef;color:#0f7a43}.sv-chip.vermelho{background:var(--bad-l);color:var(--bad)}
+.sv-linhas{display:flex;flex-direction:column}
+.sv-lin{display:flex;align-items:center;gap:10px;padding:8px 2px;font-size:13.5px}.sv-lin+.sv-lin{border-top:1px solid #f0f1f4}
+.sv-lin .sv-tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sv-lin .sv-h{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.sv-mk{width:16px;display:flex;justify-content:center;flex:none}.sv-mk i{width:9px;height:9px;border-radius:50%;background:#c5c8cf}.sv-lin.on .sv-mk i{background:var(--brand)}.sv-lin.on .sv-tx{font-weight:700}.sv-mk svg{width:16px;height:16px;color:#0f9d58}
+.sv-campo{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}.sv-campo .pt-in{margin:0;width:100%;min-width:0}
+.sv-lado{display:flex;gap:8px;align-items:center}.sv-lado .pt-in{flex:1}
+.sv-par{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.sv-foto{display:flex;align-items:center;gap:10px;border:1px dashed #c9ccd3;border-radius:12px;padding:10px 12px;background:#fff;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;flex:1;min-width:0}.sv-foto svg{width:22px;height:22px;flex:none}.sv-foto small{font-weight:500;color:var(--muted)}
+.sv-foto-l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sv-foto-l label{display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;color:var(--muted);margin:0}.sv-foto-l input{width:18px;height:18px}
+.sv-nota{font-size:12.5px;color:var(--muted);line-height:1.45}
+.sv-rodape{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:center;z-index:5;margin-top:auto}
+.sv-rodape .sv-pri,.sv-acoes .sv-pri{flex:1;margin:0;width:auto;min-height:48px;border-radius:14px;font-size:16px;font-weight:800;justify-content:center}
+.sv-acoes{display:flex;gap:8px;align-items:center}
+.sv-mais{position:relative;flex:none}
+.sv-menu{position:absolute;right:0;bottom:54px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);min-width:250px;padding:6px;display:none;flex-direction:column;z-index:8}
+.sv-menu.on{display:flex}.sv-menu.baixo{bottom:auto;top:54px}
+.sv-menu button,.sv-menu a,.sv-menu div{display:flex;align-items:center;gap:10px;padding:12px;border:0;background:none;font:inherit;font-size:14.5px;text-align:left;border-radius:10px;color:var(--ink);text-decoration:none;cursor:pointer;width:100%}
+.sv-menu button:hover,.sv-menu a:hover{background:#f4f5f7}.sv-menu .perigo{color:var(--bad)}.sv-menu div{cursor:default;color:var(--muted);font-size:12.5px}
+.sv-quem{display:flex;align-items:center;gap:10px}.sv-av{width:44px;height:44px;border-radius:50%;background:var(--brand-l);color:var(--brand-d);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none}
+.sv-quem>div:nth-child(2){flex:1;min-width:0}.sv-quem small{display:block;color:var(--muted);font-size:12.5px}
+.sv-mapa .mp-mapa{height:250px;border-radius:0;border:0}.sv-mapa .mp-top{margin:0;border-radius:0;background:#fff;border-bottom:1px solid var(--line)}
+@media(min-width:600px){.sv-mapa .mp-mapa{height:300px}}
+.sv-trab+.sv-trab{margin-top:10px}.sv-trab .sv-tit b{font-size:15px}
 </style>
 </head>
 <body>
@@ -2773,7 +2820,8 @@ function prvBloco(x){ if(!x) return "";
     <div class="muted small">${x.status==="aberto"?`Trajeto de ~${x.minutos_rota||"?"} min depois da retirada. A previsão aparece quando um ${"motoboy/motorista"} for escolhido.`:x.status==="concluido"?"Horários reais do serviço.":x.gps?"Calculada com a posição de quem está fazendo o serviço agora. Pode mudar com o trânsito.":"Estimativa pelo trajeto (sem a posição ao vivo agora)."}</div></div>`; }
 async function prvCarregar(ids){ ids=ids.filter(Boolean); if(!ids.length) return;
   const r=await sbc.rpc("servicos_previsoes",{p_ids:ids}); if(r.error||!r.data) return; Object.assign(PRV,r.data);
-  document.querySelectorAll("[data-prv]").forEach(el=>{ const x=PRV[el.dataset.prv]; if(x){ const t=el.dataset.bloco?prvBloco(x):prvLinha(x); el.innerHTML=t; el.style.display=t?"":"none"; } }); }
+  document.querySelectorAll("[data-prv]").forEach(el=>{ const x=PRV[el.dataset.prv]; if(x){ const t=el.dataset.bloco?prvBloco(x):prvLinha(x); el.innerHTML=t; el.style.display=t?"":"none"; } });
+  document.querySelectorAll("[data-prvt]").forEach(el=>{ const x=PRV[el.dataset.prvt]; if(x){ const t=svPrevTxt(x,Number(el.dataset.pi)); el.textContent=t?(el.dataset.pref||"")+t:""; } }); }
 /* forma de pagamento do serviço: por enquanto só PIX ou dinheiro */
 function fpTag(x){ return x&&x.forma_pag==="dinheiro"?`<span class="tag" style="background:#e8f6ec;color:#137a3a">💵 Dinheiro</span>`:`<span class="tag" style="background:#e9f0ff;color:#2457c5">PIX</span>`; }
 /* viagem (acima de 90 km) com mais de uma entrega (ponto extra) não pode ser encaixe: o R$ 1,00/km não cobre o ponto extra */
@@ -2885,8 +2933,9 @@ function mpKm(a,b,c,d){ const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Ma
 function mpPin(cor,txt,extra){ return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<div class="mm-pin" style="border-color:${cor};font-size:${extra||15}px;font-weight:800">${txt}</div>`}); }
 async function mpCarregar(id){
   const box=$("#mpBox"); if(!box) return; clearTimeout(MP.t); MP.id=id; MP.fit=false;
-  box.innerHTML=`<div class="mp-top" id="mpTop">Carregando o mapa…</div><div id="mpMapa" class="mp-mapa"></div><div id="mpAcoes" class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"></div>`;
-  try{ await mmLeaflet(); }catch(e){ box.innerHTML=""; return; }
+  box.innerHTML=box.classList.contains("sv-mapa")?`<div id="mpMapa" class="mp-mapa"></div><div class="mp-top" id="mpTop">Carregando o mapa…</div>`
+    :`<div class="mp-top" id="mpTop">Carregando o mapa…</div><div id="mpMapa" class="mp-mapa"></div><div id="mpAcoes" class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"></div>`;
+  try{ await mmLeaflet(); }catch(e){ box.innerHTML=""; mpSoQuem(id); return; }
   if(!$("#mpMapa")) return;
   if(MP.map){ try{ MP.map.remove(); }catch(e){} }
   MP.map=L.map("mpMapa",{zoomControl:true,attributionControl:false}).setView([-23.55,-46.63],12);
@@ -2894,11 +2943,14 @@ async function mpCarregar(id){
   setTimeout(()=>MP.map&&MP.map.invalidateSize(),250);
   mpAtualizar();
 }
+/* sem mapa (falhou ao carregar): ainda mostra quem vai fazer o serviço */
+async function mpSoQuem(id){ const q=$("#mpQuem"); if(!q) return; const r=await sbc.rpc("servico_mapa",{p_id:id}); if(!$("#mpQuem")) return;
+  q.innerHTML=!r.error&&r.data&&r.data.motoboy?svQuem(r.data.motoboy,id,r.data.numero):""; }
 async function mpAtualizar(){
   clearTimeout(MP.t); const el=$("#mpMapa"); if(!el||!MP.map||!MP.id) return;
   const r=await sbc.rpc("servico_mapa",{p_id:MP.id});
   if(!$("#mpMapa")) return;
-  if(r.error||!r.data||!r.data.retirada){ const b=$("#mpBox"); if(b) b.innerHTML=""; return; }
+  if(r.error||!r.data||!r.data.retirada){ const b=$("#mpBox"); if(b) b.innerHTML=""; const q=$("#mpQuem"); if(q) q.innerHTML=""; return; }
   const d=r.data, P=[d.retirada,...(d.paradas||[])].filter(p=>p.la!=null); if(P.length<2){ return; }
   const chave=MP.id+"|"+P.map(p=>p.la+","+p.lo).join(";");
   if(MP.rota[chave]===undefined) MP.rota[chave]=(await rotaLinha(P.map(p=>[p.la,p.lo])))||false;
@@ -2924,6 +2976,7 @@ async function mpAtualizar(){
   } else top=d.status==="aceito"?"🏍 Motoboy escolhido · aguardando o sinal de localização dele (ele precisa estar com o app aberto ou Disponível)":"Sem sinal do motoboy no momento";
   const t=$("#mpTop"); if(t) t.innerHTML=top;
   /* falar com o motoboy no WhatsApp e abrir a rota inteira */
+  const qm=$("#mpQuem"); if(qm&&d.motoboy) qm.innerHTML=svQuem(d.motoboy,MP.id,d.numero);
   const ac=$("#mpAcoes");
   if(ac){ const mb=d.motoboy||{}, P2=[d.retirada,...(d.paradas||[])], falta=P2.filter(p=>!p.feito_em);
     ac.innerHTML=(mb.tel?`<span class="muted small" style="align-self:center">🏍 ${esc(mb.nome||"")}${mb.placa?" · "+esc(String(mb.placa).toUpperCase()):""}</span>`+ptWppBtn(mb.tel,String(mb.nome||"").split(" ")[0],d.numero):"")
@@ -2933,6 +2986,7 @@ async function mpAtualizar(){
 }
 function ptMeuAbrir(id){
   const s=(PTA.meus||[]).find(x=>x.id===id); if(!s) return; const n=(PTA.nc||{})[id]||0;
+  if(["aceito","em_andamento","concluido"].includes(s.status)) return ptAcompanhar(s);
   const passos=[5,10,20,50];
   openModal(`<div class="modal-h">Serviço #${s.numero}</div><div class="modal-b" style="grid-template-columns:1fr;gap:12px">
     <div class="pt-serv-rota"><div><span>🏁</span>${esc(s.retirada.e)}</div>${s.paradas.map(p=>`<div><span>📦</span>${esc(p.e)}</div>`).join("")}</div>
@@ -2965,6 +3019,35 @@ function ptMeuAbrir(id){
   if(s.status==="concluido") ptPagCarregar(s.id);
   if(["aceito","em_andamento","concluido"].includes(s.status)) mpCarregar(s.id);
   if(s.status!=="cancelado") prvCarregar([s.id]);
+}
+/* tela do serviço para quem soltou, depois do aceite: mapa em cima, quem vem, as paradas com horário,
+   e o resto no "Mais". Concluído: o pagamento vem primeiro. */
+function ptAcompanhar(s){
+  const pts=svPontos(s), ag=s.status==="em_andamento"?pts.find(p=>!p.feito_em):null, conc=s.status==="concluido", ult=pts[pts.length-1];
+  const st=conc?"Concluído":s.status==="aceito"?"Indo para a retirada":!s.retirada.feito_em?"Indo para a retirada":"Indo para a entrega";
+  const sub=conc&&ult.feito_em?`Entregue às ${hhmm(ult.feito_em)}${ult.nome?" para "+esc(ult.nome):""}`:`${esc(CAD_VEIC[s.veiculo]||"")} · ${s.forma_pag==="dinheiro"?"dinheiro":"PIX"}${s.km?" · "+fmtKm(s.km):""}`;
+  const rota=ptRotaUrl(s.veiculo,pts.filter(p=>!p.feito_em).length?pts.filter(p=>!p.feito_em):pts,false);
+  const mais=svMais([
+    s.status==="em_andamento"&&s.rastreio_ver?{txt:"📍 Acompanhar ao vivo",href:`${RAST_BASE}?v=${esc(s.rastreio_ver)}`}:null,
+    ["em_andamento","concluido"].includes(s.status)&&s.rastreio_ver&&conc?{txt:"📲 Link para o cliente",on:`closeModal();ptLinksCliente('${s.id}')`}:null,
+    conc?{txt:"🧾 Comprovante de entrega",on:`closeModal();ptComprovante('${s.id}')`}:null,
+    {txt:"🧾 Recibo para o cliente",on:`closeModal();ptRecibo('${s.id}')`},
+    rota?{txt:"🗺 Rota no Maps",href:rota}:null,
+    !conc?{txt:"Cancelar serviço",on:`closeModal();ptCancelar('${s.id}','${s.status}',${s.numero})`,perigo:true}:null]);
+  const chat=svIb("chat","Conversar",`ptChat('${s.id}','Serviço #${s.numero}')`);
+  const pri=s.status==="em_andamento"&&s.rastreio_ver?`<button class="btn sv-pri" onclick="closeModal();ptLinksCliente('${s.id}')">📲 Mandar link ao cliente</button>`
+    :conc?`<button class="btn sec sv-pri" onclick="closeModal()">Fechar</button>`
+    :`<button class="btn sv-pri" onclick="ptChat('${s.id}','Serviço #${s.numero}')">💬 Conversar</button>`;
+  const linhas=`<div class="sv-linhas">${pts.map(p=>svLinha(p,{idPrv:s.id,on:p===ag})).join("")}</div>`;
+  const esp=Number(s.espera_valor)>0?`<div class="sv-nota">Espera cobrada: ${s.espera_min} min = ${brl(s.espera_valor)} · total ao motoboy ${brl(Number(s.valor)+Number(s.espera_valor))}</div>`:"";
+  svAbrir(svTopo({volta:"closeModal()",titulo:`#${s.numero} · ${st}`,sub,valor:brl(Number(s.valor)+Number(s.espera_valor||0)),etapas:conc?"":svEtapas(s)})
+    +(conc?"":`<div id="mpBox" class="sv-mapa"></div>`)
+    +`<div class="sv-corpo">${conc?`<div id="pgBox"><p class="sv-nota">Carregando pagamento…</p></div>`:""}
+      <div class="sv-card">${conc?"":`<div id="mpQuem"><div class="sv-nota">Carregando quem vai fazer o serviço…</div></div>`}${linhas}${esp}
+        ${s.obs?`<div class="sv-obs">${esc(s.obs)}</div>`:""}</div></div>`
+    +svRodape(pri,(s.status==="aceito"?"":chat)+mais));
+  if(conc) ptPagCarregar(s.id); else mpCarregar(s.id);
+  prvCarregar([s.id]);
 }
 function ptUpSet(v){ const i=$("#upVal"); if(i){ i.value=Number(v).toFixed(2).replace(".",","); i.focus(); } }
 async function ptAumentar(id, atual){
@@ -3054,7 +3137,7 @@ function ptHa(t){ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000))
 function ptReceberTela(){
   const c=$("#ptConteudo");
   c.innerHTML=`<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
-    <div id="prGanhos"></div><div id="prRel"></div><div id="prTrab"></div><div id="prGps"></div><div id="prLista"></div></div>`;
+    <div id="prTrab"></div><div id="prGanhos"></div><div id="prRel"></div><div id="prGps"></div><div id="prLista"></div></div>`;
   ptTrabalhos(); ptRelatorio();
   /* o dono pode liberar carro/utilitário/caminhão a qualquer hora: atualiza "Recebendo" sem precisar reabrir o app */
   (async()=>{ try{ const antes=ptQuerTxt(); await veicLib(true); const r=await sbc.from("perfis").select("quer_veiculos").eq("user_id",PT.uid).maybeSingle(); if(r.data) PT.p.quer_veiculos=r.data.quer_veiculos; if(ptQuerTxt()!==antes&&$("#prGps")){ ptDispTela(); if(PT.p.disponivel&&typeof ptBuscar==="function") ptBuscar(); } }catch(e){} })();
@@ -3250,17 +3333,26 @@ async function ptTrabalhos(){
   setTimeout(()=>prvCarregar(PTA.trab.filter(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)).map(t=>t.id)),50);
   const atr=PTA.trab.filter(t=>t.minha==="escolhida"&&t.status==="concluido"&&!t.recebido_em&&!t.nao_recebi_em&&Date.now()-new Date(t.concluido_em)>48*3600e3);
   const ban=atr.length?`<div class="pg-alerta"><b>🔒 Você está sem receber serviços novos</b><div class="small" style="margin-top:4px">Tem ${atr.length} serviço${atr.length>1?"s":""} concluído${atr.length>1?"s":""} há mais de 48 horas sem baixa do pagamento. Toque em <b>"Recebi o pagamento"</b> ou <b>"Não recebi"</b> abaixo para liberar.</div></div>`:"";
-  const emS=ptEmServico()?`<div class="pg-alerta" style="border-color:#E8590C"><b>🛵 Serviço em andamento</b><div class="small" style="margin-top:4px">Não saia nem feche o app enquanto estiver com um serviço: a empresa acompanha você pelo mapa. O botão Voltar só minimiza.</div></div>`:"";
-  box.innerHTML=(L.length||ban)?emS+ban+`<div class="pt-card"><b>📋 Meus trabalhos</b>${L.map(t=>{ const ult=t.paradas[t.paradas.length-1]||{};
+  /* o serviço da vez fica em destaque, fora da lista; concluídos e recusados seguem em "Meus trabalhos" */
+  const ativos=L.filter(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)), outros=L.filter(t=>!ativos.includes(t));
+  box.innerHTML=ban+ativos.map(ptTrabCard).join("")+(outros.length?`<div class="pt-card" style="margin-top:10px"><b>📋 Meus trabalhos</b>${outros.map(t=>{
     if(t.minha==="escolhida"&&t.status==="concluido") return ptTrabPag(t);
-    return t.minha==="escolhida" ? `<div class="pt-trab ok"><div class="pt-trab-info"><b>${t.status==="em_andamento"?"🚦 Em andamento":"✅ Você foi escolhido"} · #${t.numero} · ${brl(t.valor)}</b> ${fpTag(t)}
-        ${t.quem_enviou?`<div class="small" style="font-weight:600">🏪 ${esc(t.quem_enviou)}</div>`:""}
-        <div class="small">🏁 ${esc(t.retirada.e)}<br>📦 ${esc(ult.e||"")}${t.paradas.length>1?` <span class="muted">(+${t.paradas.length-1} entrega${t.paradas.length>2?"s":""})</span>`:""}</div><div class="prv-1" data-prv="${t.id}">${PRV[t.id]?prvLinha(PRV[t.id]):""}</div><div class="muted small">${t.agendado_para?"📅 "+new Date(t.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"⚡ Agora"}</div></div>
-        <div class="pt-trab-ac">${t.status==="aceito"?`<button class="btn pt-quero" onclick="ptIniciar('${t.id}')">▶ Iniciar serviço</button>`:`<button class="btn pt-quero" onclick="ptExec('${t.id}')">🚦 Continuar serviço</button>`}
-        <div class="pt-trab-ac2"><button class="btn sec" onclick="ptInfo('${t.id}')">ℹ️ Informações</button>
-        <button class="btn sec" onclick="ptChat('${t.id}','Serviço #${t.numero}')">💬 Conversar</button></div>
-        ${t.status==="aceito"?`<button class="btn sec" style="color:var(--bad)" onclick="ptDesistirAceito('${t.id}',${t.numero})">Desistir</button>`:`<div class="muted small">Para cancelar, fale com quem enviou pelo chat.</div>`}</div></div>`
-      : `<div class="pt-trab"><div class="pt-trab-info"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"";
+    return `<div class="pt-trab"><div class="pt-trab-info"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"");
+}
+/* card do serviço aceito / em andamento na lista do motoboy: o principal e um botão por vez */
+function ptTrabCard(t){
+  const pts=svPontos(t), ag=t.status==="em_andamento"?pts.find(p=>!p.feito_em):null, ult=pts[pts.length-1];
+  const lin=[pts[0],...(pts.length>2?[]:[ult])].map(p=>svLinha(p,{idPrv:t.id,on:p===ag}));
+  const mais=svMais([{txt:"ℹ️ Informações do serviço",on:`ptInfo('${t.id}')`},
+    t.status==="aceito"?{txt:"Desistir do serviço",on:`ptDesistirAceito('${t.id}',${t.numero})`,perigo:true}:{nota:"Para cancelar, fale com quem enviou pelo chat."}]);
+  return `<div class="sv-card sv-destaque sv-trab">
+    <div class="sv-rot"><span>${t.status==="em_andamento"?`<span class="sv-chip laranja">Em andamento</span>`:`<span class="sv-chip verde">Você foi escolhido</span>`}</span><span class="sv-val" style="color:var(--ink);font-size:18px">${brl(t.valor)}</span></div>
+    <b style="font-size:15px">#${t.numero}${t.quem_enviou?" · "+esc(t.quem_enviou):""}</b>
+    ${t.status==="em_andamento"?svEtapas(t):""}
+    <div class="sv-linhas">${lin.join("")}${pts.length>2?`<div class="sv-lin"><span class="sv-mk"><i></i></span><span class="sv-tx">+ ${pts.length-1} entregas</span><span class="sv-h"></span></div>`:""}</div>
+    <div class="sv-nota">${t.forma_pag==="dinheiro"?"Dinheiro":"PIX"} · ${t.km?fmtKm(t.km)+" · ":""}${t.agendado_para?"agendado para "+new Date(t.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"agora"}</div>
+    <div class="sv-acoes">${t.status==="aceito"?`<button class="btn pt-quero sv-pri" onclick="ptIniciar('${t.id}')">▶ Iniciar serviço</button>`:`<button class="btn pt-quero sv-pri" onclick="ptExec('${t.id}')">Continuar serviço</button>`}${svIb("chat","Conversar",`ptChat('${t.id}','Serviço #${t.numero}')`)}${mais}</div>
+    <div class="sv-nota">Durante o serviço, não feche o app: a empresa acompanha você pelo mapa. O botão Voltar só minimiza.</div></div>`;
 }
 /* ---------- execução do serviço (quem pegou) ---------- */
 /* app de navegação preferido do motoboy (fica salvo neste aparelho — cada um usa o que já conhece) */
@@ -3289,41 +3381,107 @@ async function ptIniciar(id){
   toast("Serviço iniciado. O rastreio ao vivo está ligado."); await ptTrabalhos(); ptExec(id);
 }
 const PT_ESP=()=>({g:Number((PTA.esp||{}).minutos_gratis??15), v:Number((PTA.esp||{}).valor_minuto??0.5)});
+/* ===================== TELA DO SERVIÇO: peças reaproveitáveis (sv) =====================
+   Usadas pelo motoboy (ptExec, card em "Meus trabalhos") e por quem soltou (ptAcompanhar).
+   Cada peça devolve HTML; o estilo delas está no bloco CSS "TELA DO SERVIÇO (sv-)". */
+const SV={mais:false};
+const SV_ICO={
+  volta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  mais:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  ir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>',
+  foto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
+  fone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>'
+};
+/* abre a tela do serviço ocupando a tela inteira do celular (no computador, uma coluna no meio) */
+function svAbrir(html){ SV.mais=false; openModal(html); $("#ov").classList.add("sv-cheia"); $("#ov").scrollTop=0; }
+/* botão quadrado só com ícone. acao: texto do onclick; ou {href} para link */
+function svIb(ico,rotulo,acao,extra){ const a=SV_ICO[ico]||"";
+  return acao&&acao.href?`<a class="sv-ib ${extra||""}" href="${acao.href}" target="_blank" rel="noopener" aria-label="${rotulo}" title="${rotulo}">${a}</a>`
+    :`<button type="button" class="sv-ib ${extra||""}" aria-label="${rotulo}" title="${rotulo}" onclick="${acao||""}">${a}</button>`; }
+/* topo: voltar, título, linha de baixo, valor e (opcional) a barra de etapas */
+function svTopo(o){ return `<div class="sv-topo"><div class="sv-topo-l">${svIb("volta","Voltar",o.volta,"sv-volta")}<div class="sv-tit"><b>${o.titulo}</b><span>${o.sub||""}</span></div>${o.valor?`<span class="sv-val">${o.valor}</span>`:""}</div>${o.etapas||""}</div>`; }
+/* barra de etapas: Aceito · Retirada · Entrega(s) · Fim */
+function svEtapas(t){ const P=t.paradas||[], r=t.retirada||{}, feitas=P.filter(p=>p.feito_em).length, st=t.status;
+  const E=[["Aceito",st!=="aceito",st==="aceito"],["Retirada",!!r.feito_em,st==="em_andamento"&&!r.feito_em],
+    [P.length>1?`Entregas ${feitas}/${P.length}`:"Entrega",st==="concluido"||(P.length&&feitas===P.length),st==="em_andamento"&&!!r.feito_em&&feitas<P.length],["Fim",st==="concluido",false]];
+  return `<div class="sv-etapas" role="list" aria-label="Etapas do serviço">${E.map(([n,ok,on])=>`<div role="listitem" class="${ok?"ok":on?"on":""}"><i></i>${n}</div>`).join("")}</div>`; }
+/* endereço curto (rua, número) e o resto (bairro, cidade) */
+function svEndCurto(e){ const p=String(e||"").split(" - "), a=p[0].split(","); return a.length>2?a.slice(0,2).join(",").trim():p[0].trim(); }
+function svEndResto(e){ const t=String(e||""), c=svEndCurto(t); return t.slice(c.length).replace(/^[\s,\-–]+/,""); }
+/* pontos do serviço: retirada (i=0) e entregas (i=1..) */
+function svPontos(t){ const n=(t.paradas||[]).length; return [{...t.retirada,_i:0,_tipo:"Retirada"},...(t.paradas||[]).map((p,i)=>({...p,_i:i+1,_tipo:n>1?"Entrega "+(i+1):"Entrega"}))]; }
+/* horário previsto (~22:28) ou real (✓ 22:14) de um ponto, a partir das previsões do servidor */
+function svPrevTxt(x,i){ if(!x) return ""; const p=i===0?x.retirada:(x.entregas||[])[i-1]; if(!p) return ""; return p.real?"✓ "+hhmm(p.real):p.prev?"~"+hhmm(p.prev):""; }
+/* uma linha de ponto: feito (✓), atual (laranja) ou a fazer. idPrv liga o horário às previsões */
+function svLinha(p,o){ o=o||{}; const feito=!!p.feito_em, h=feito?hhmm(p.feito_em):(o.idPrv&&PRV[o.idPrv]?svPrevTxt(PRV[o.idPrv],p._i):"");
+  const quem=feito&&p.nome?` · ${p._i===0?"entregue por":"recebido por"} ${esc(p.nome)}`:"";
+  return `<div class="sv-lin ${feito?"ok":o.on?"on":""}"><span class="sv-mk">${feito?SV_ICO.ok:"<i></i>"}</span><span class="sv-tx">${p._tipo} · ${esc(svEndCurto(p.e))}${quem}</span><span class="sv-h"${!feito&&o.idPrv?` data-prvt="${o.idPrv}" data-pi="${p._i}"`:""}>${h}</span></div>`; }
+/* botão "Mais" com o menu de opções. itens: [{txt, on} | {txt, href} | {nota} | {txt, on, perigo:true}] */
+function svMais(itens,baixo){ const L=(itens||[]).filter(Boolean); if(!L.length) return "";
+  return `<div class="sv-mais">${svIb("mais","Mais opções","svMaisTroca(this)")}<div class="sv-menu ${baixo?"baixo":""} ${SV.mais?"on":""}" role="menu">${L.map(x=>x.nota?`<div>${x.nota}</div>`
+    :x.href?`<a role="menuitem" href="${x.href}" target="_blank" rel="noopener" onclick="svMaisFecha()">${x.txt}</a>`
+    :`<button type="button" role="menuitem" class="${x.perigo?"perigo":""}" onclick="svMaisFecha();${x.on}">${x.txt}</button>`).join("")}</div></div>`; }
+function svMaisTroca(b){ const m=b.nextElementSibling; const abrir=!m.classList.contains("on"); svMaisFecha(); if(abrir){ m.classList.add("on"); SV.mais=true; } }
+function svMaisFecha(){ document.querySelectorAll(".sv-menu.on").forEach(m=>m.classList.remove("on")); SV.mais=false; }
+document.addEventListener("click",e=>{ if(!e.target.closest||e.target.closest(".sv-mais")) return; if(document.querySelector(".sv-menu.on")) svMaisFecha(); });
+/* rodapé fixo: um botão principal + botões de ícone (conversar, mais) */
+function svRodape(principal,resto){ return `<div class="sv-rodape">${principal||""}${resto||""}</div>`; }
+/* quem vai fazer o serviço (visto por quem soltou): foto/inicial, nome, veículo, conversar e WhatsApp */
+function svQuem(mb,id,numero){ const nome=String(mb.nome||"Motoboy"), w=ptWppUrl(mb.tel,nome.split(" ")[0],numero);
+  return `<div class="sv-quem"><div class="sv-av" aria-hidden="true">${esc(nome.trim()[0]||"?")}</div><div><b>${esc(nome)}</b><small>${[mb.modelo||(typeof CAD_VEIC!=="undefined"&&CAD_VEIC[mb.veiculo])||"",mb.placa?String(mb.placa).toUpperCase():""].filter(Boolean).map(esc).join(" · ")||"Cadastro verificado"}</small></div>
+    ${svIb("chat","Conversar",`ptChat('${id}','Serviço #${numero}')`)}${w?svIb("fone","WhatsApp",{href:w}):""}</div>`; }
+/* guarda o que o motoboy já digitou, para não perder quando a tela redesenha sozinha (a cada 30 s) */
+function svGuardar(chave){ const o={}; ["exNome","exRg"].forEach(i=>{ const el=document.getElementById(i); if(el) o[i]=el.value; }); const c=document.getElementById("exSemFoto"); if(c) o.exSemFoto=c.checked; if(Object.keys(o).length) SV.dig={chave,o}; }
+function svRestaurar(chave){ const d=SV.dig; if(!d||d.chave!==chave) return; Object.entries(d.o).forEach(([k,v])=>{ const el=document.getElementById(k); if(!el) return; if(k==="exSemFoto") el.checked=v; else el.value=v; }); }
+
 function ptExec(id,aba){
   PTA.execId=id; PTA.exAba=aba||"serv";
-  openModal(`<div class="modal-h" id="exTit">Serviço</div><div class="modal-b" style="grid-template-columns:1fr" id="exBox"></div>
-    <div class="modal-f"><span class="muted small" id="exGps" style="margin-right:auto"></span><button class="btn sec" onclick="ptExecFechar()">Fechar</button></div>`);
-  $("#modal").style.maxWidth="560px"; ptExecDesenhar();
+  svAbrir(`<div id="exBox" style="display:flex;flex-direction:column;flex:1;min-height:100%"></div>`); ptExecDesenhar();
   clearInterval(PTA.exT); PTA.exT=setInterval(()=>{ if(!$("#exBox")){ clearInterval(PTA.exT); PTA.execId=null; return; } ptExecRelogio(); },1000);
 }
 function ptExecFechar(){ clearInterval(PTA.exT); PTA.execId=null; closeModal(); }
+/* tela do serviço do motoboy: topo com etapas, a parada da vez em destaque, as outras em uma linha,
+   e o botão principal (Iniciar / Cheguei / Retirei / Entreguei) sempre no rodapé */
 function ptExecDesenhar(){
   const t=(PTA.trab||[]).find(x=>x.id===PTA.execId), box=$("#exBox"); if(!t||!box) return;
-  $("#exTit").textContent=`Serviço #${t.numero} · ${brl(t.valor)}`;
-  const aba=PTA.exAba||"serv", abas=`<div class="ex-abas"><button class="${aba==="serv"?"on":""}" onclick="ptExecAba('serv')">🚦 Serviço</button><button class="${aba==="info"?"on":""}" onclick="ptExecAba('info')">ℹ️ Informações</button></div>`;
-  if(aba==="info"){ box.innerHTML=abas+ptExecInfo(t); return; }
-  if(t.status==="concluido"){ box.innerHTML=abas+`<div class="pt-ok">🏁<b>Serviço concluído!</b><span>Repasse: <b>${brl(Number(t.valor)+Number(t.espera_valor||0))}</b>${t.espera_valor>0?`<br>frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})`:""}</span></div>`; return; }
-  /* chegando pela aba "Informações" é possível abrir esta tela antes de tocar em "Iniciar
-     serviço" — sem isso, os botões de chegada/retirada apareciam ativos mas a foto falhava
-     ao enviar (o servidor só aceita enquanto o serviço está em_andamento), com um erro técnico
-     confuso. Em vez disso, mostra só o botão de iniciar. */
-  if(t.status==="aceito"){ box.innerHTML=abas+`<div class="pt-ok">▶<b>Serviço aceito</b><span>Toque em "Iniciar serviço" para começar a registrar a chegada, a retirada e as entregas.</span></div>
-    <button class="btn pt-big pt-go" onclick="ptExecFechar();ptIniciar('${t.id}')">▶ Iniciar serviço</button>`; return; }
-  const pts=[{...t.retirada,_i:0,_tipo:"Retirada"},...t.paradas.map((p,i)=>({...p,_i:i+1,_tipo:t.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
-  const atual=pts.find(p=>!p.feito_em);
+  const tot=brl(Number(t.valor)+Number(t.espera_valor||0)), aba=PTA.exAba||"serv", tit=`#${t.numero}${t.quem_enviou?" · "+esc(t.quem_enviou):""}`;
+  if(aba==="info"){ box.innerHTML=svTopo({volta:"ptExecAba('serv')",titulo:"Informações do serviço",sub:"#"+t.numero,valor:tot})+`<div class="sv-corpo">${ptExecInfo(t)}</div>`; return; }
+  const pts=svPontos(t), atual=t.status==="concluido"?null:pts.find(p=>!p.feito_em), chave=t.id+"|"+(atual?atual._i+"|"+(atual.chegou_em?1:0):"");
+  svGuardar(chave);
   if(!ptExecDesenhar._t||Date.now()-ptExecDesenhar._t>60000){ ptExecDesenhar._t=Date.now(); prvCarregar([t.id]); }
-  const falta=pts.filter(p=>!p.feito_em), urlRota=ptRotaUrl(t.veiculo, falta.length?falta:pts, true);
-  box.innerHTML=abas+`<div data-prv="${t.id}" data-bloco="1">${PRV[t.id]?prvBloco(PRV[t.id]):""}</div>
-    ${urlRota?`<div class="ex-rota"><div style="flex:1;min-width:0"><b>🗺 Rota completa</b><div class="muted small">${pts.length} ponto${pts.length>1?"s":""}${falta.length&&falta.length<pts.length?` · ${falta.length} a fazer`:""}${t.km?" · "+fmtKm(t.km):""}${t.minutos?" · ~"+t.minutos+" min":""}${(falta.length||pts.length)>ptRotaCabe(falta.length||pts.length)?` · <span style="color:var(--warn)">o link leva até o ${ptRotaCabe(falta.length||pts.length)}º (limite do Maps)</span>`:""}</div></div>
-      <a class="btn sm in" target="_blank" rel="noopener" href="${urlRota}">Abrir no Maps ↗</a></div>`:""}
-    <div class="muted small" style="margin:2px 0 6px">📍 "Ir ↗" abre no <b>${navApp()==="waze"?"Waze":"Google Maps"}</b> · <a href="#" onclick="event.preventDefault();ptNavEscolher()">trocar</a></div>
-    <div class="ex-pts">${pts.map(p=>{ const feito=!!p.feito_em, ag=p===atual;
-      return `<div class="ex-pt ${feito?"ok":ag?"on":""}"><div class="ex-ic">${feito?"✓":p._i===0?"🏁":"📦"}</div><div style="flex:1"><b>${p._tipo}</b><div class="small">${esc(p.e)}</div>
-        ${feito?`<div class="small muted">${p._i===0?"Entregue por":"Recebido por"}: <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${new Date(p.feito_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}${p.espera_min>0?` · espera cobrada ${p.espera_min} min`:""}</div>`:""}
-        ${ag?ptExecAcoes(t,p):""}</div>
-        <a class="btn sm sec" target="_blank" rel="noopener" href="${navUrl(p.la,p.lo,"two-wheeler")}">Ir ↗</a></div>`; }).join("")}</div>
-    <div class="ex-total"><span>Repasse até agora</span><b id="exTot">${brl(Number(t.valor)+Number(t.espera_valor||0))}</b></div>`;
-  ptExecRelogio(); exFotoPrev(); chFotoPrev(); retFotoPrev();
+  const falta=pts.filter(p=>!p.feito_em), urlRota=ptRotaUrl(t.veiculo,falta.length?falta:pts,true), wpp=ptWppUrl(t.tel_enviou,t.quem_enviou,t.numero);
+  const mais=svMais([
+    {txt:"ℹ️ Informações do serviço",on:"ptExecAba('info')"},
+    urlRota?{txt:"🗺 Rota completa no Maps",href:urlRota}:null,
+    wpp?{txt:"💬 WhatsApp de quem enviou",href:wpp}:null,
+    {txt:`🧭 Navegar com ${navApp()==="waze"?"Waze":"Google Maps"} · trocar`,on:"ptNavEscolher()"},
+    t.status==="aceito"?{txt:"Desistir do serviço",on:`ptExecFechar();ptDesistirAceito('${t.id}',${t.numero})`,perigo:true}:null,
+    t.status==="em_andamento"?{nota:"Para cancelar, fale com quem enviou pelo chat."}:null]);
+  const chat=svIb("chat","Conversar",`ptChat('${t.id}','Serviço #${t.numero}')`);
+  const sub=t.status==="concluido"?"Concluído":t.status==="aceito"?"Aceito · ainda não iniciado":`<span id="exGps"></span>`;
+  let corpo="", pri="";
+  if(t.status==="concluido"){
+    corpo=`<div class="sv-card"><div class="sv-rot"><span>Serviço concluído</span><span class="sv-chip verde">Fim</span></div><b style="font-size:22px">${tot}</b>${t.espera_valor>0?`<div class="sv-nota">frete ${brl(t.valor)} + espera ${t.espera_min} min (${brl(t.espera_valor)})</div>`:""}<div class="sv-linhas">${pts.map(p=>svLinha(p)).join("")}</div></div>`;
+    pri=`<button class="btn sec sv-pri" onclick="ptExecFechar()">Fechar</button>`;
+  } else {
+    const ag=atual||pts[0], ir=ag.la!=null?`<a class="sv-ir" target="_blank" rel="noopener" href="${navUrl(ag.la,ag.lo,t.veiculo==="moto"?"two-wheeler":"driving")}" aria-label="Ir até ${esc(ag._tipo)} no ${navApp()==="waze"?"Waze":"Google Maps"}">${SV_ICO.ir}Ir</a>`:"";
+    const feitos=pts.filter(p=>p.feito_em), depois=pts.filter(p=>!p.feito_em&&p!==ag);
+    let campos="", rot=`Agora · ${ag._tipo}`, chip="";
+    if(t.status==="aceito"){ rot=`Primeira parada · ${ag._tipo}`; campos=`<div class="sv-nota">Toque em <b>Iniciar serviço</b> quando sair para a retirada. A partir daí a empresa acompanha você pelo mapa.</div>`;
+      pri=`<button class="btn pt-big pt-go sv-pri" onclick="ptExecFechar();ptIniciar('${t.id}')">▶ Iniciar serviço</button>`; }
+    else { const a=ptExecAcoes(t,ag); campos=a.campos; pri=a.botao; chip=a.chip||""; }
+    corpo=`${feitos.length?`<div class="sv-linhas" style="padding:0 2px">${feitos.map(p=>svLinha(p)).join("")}</div>`:""}
+      <div class="sv-card"><div class="sv-rot"><span>${rot}</span>${chip}</div>
+        <div class="sv-end"><div><b>${esc(svEndCurto(ag.e))}</b><small>${esc(svEndResto(ag.e))}</small></div>${ir}</div>
+        ${t.obs?`<div class="sv-obs">${esc(t.obs)}</div>`:""}
+        <div class="sv-nota" data-prvt="${t.id}" data-pi="${ag._i}" data-pref="Previsão de chegada: ">${PRV[t.id]&&svPrevTxt(PRV[t.id],ag._i)?"Previsão de chegada: "+svPrevTxt(PRV[t.id],ag._i):""}</div>
+        ${campos}</div>
+      ${depois.length?`<div class="sv-card" style="padding:6px 12px"><div class="sv-linhas">${depois.map(p=>svLinha(p,{idPrv:t.id})).join("")}</div></div>`:""}`;
+  }
+  box.innerHTML=svTopo({volta:"ptExecFechar()",titulo:tit,sub,valor:tot,etapas:svEtapas(t)})+`<div class="sv-corpo">${corpo}</div>`+svRodape(pri,chat+mais);
+  svRestaurar(chave); ptExecRelogio(); exFotoPrev(); chFotoPrev(); retFotoPrev();
 }
 function ptExecAba(a){ PTA.exAba=a; ptExecDesenhar(); }
 function ptInfo(id){ ptExec(id,"info"); }
@@ -3377,43 +3535,43 @@ function ptRotaUrl(veic, pts, usarGps){
 const PT_MAPS_PARADAS=9;
 const ptRotaCabe = n => Math.min(n, PT_MAPS_PARADAS+2);
 /* botão de WhatsApp para falar com a outra parte do serviço */
-function ptWppBtn(tel, quem, numero, classe){
+function ptWppUrl(tel, quem, numero){
   const t=String(tel||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"");
   if(t.length<10) return "";
   const msg=`Olá${quem?", "+quem:""}! Falo do serviço #${numero} do Soltou, Pegou.`;
-  return `<a class="btn ${classe||"sm sec"}" target="_blank" rel="noopener" href="https://wa.me/55${t}?text=${encodeURIComponent(msg)}">💬 WhatsApp</a>`;
+  return `https://wa.me/55${t}?text=${encodeURIComponent(msg)}`;
 }
+function ptWppBtn(tel, quem, numero, classe){
+  const u=ptWppUrl(tel,quem,numero); if(!u) return "";
+  return `<a class="btn ${classe||"sm sec"}" target="_blank" rel="noopener" href="${u}">💬 WhatsApp</a>`;
+}
+/* o que o motoboy preenche na parada da vez. Devolve os campos (vão no card) e o botão (vai no rodapé).
+   Os ids (exChegou, exNome, exRg, exFoto, exSemFoto, chFoto, retFoto) são os que ptChegou/ptRetirei/ptEntreguei leem. */
 function ptExecAcoes(t,p){
-  if(!p.chegou_em) return `<div class="small muted" id="exPerto" style="margin:6px 0"></div>
-    <label>Foto da frente do local <span class="muted">(opcional)</span></label>
-    <input type="file" id="chFoto" accept="image/*" capture="environment" style="display:none" onchange="chFotoEscolhida(this)">
-    <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('chFoto').click()">📷 Tirar foto da frente</button>
-    <div id="chFotoPrev"></div>
-    <button class="btn pt-big pt-go" id="exChegou" data-id="${t.id}" data-ponto="${p._i}" data-la="${p.la==null?"":p.la}" data-lo="${p.lo==null?"":p.lo}" data-rot="${p._i===0?"na retirada":"no destino"}" disabled onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>
-    <div id="exPertoForcar"></div>`;
-  const {g}=PT_ESP();
-  return `<div class="ex-esp" id="exEsp" data-ini="${esc(p.chegou_em)}">⏱ Espera <b>00:00</b> · grátis até ${g} min</div>
-    ${p._i===0?`<label>Nome de quem entregou a carga *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Ex.: Maria da recepção">
-      <label>Foto da carga retirada <span class="muted">(opcional)</span></label>
-      <input type="file" id="retFoto" accept="image/*" style="display:none" onchange="retFotoEscolhida(this)">
-      <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('retFoto').click()">📷 Tirar foto da carga</button>
-      <div id="retFotoPrev"></div>
-      <button class="btn pt-big pt-go" onclick="ptRetirei('${t.id}')">📦 Retirei a carga</button>`
-    :`<label>Nome de quem recebeu *</label><input class="pt-in" id="exNome" maxlength="80" placeholder="Nome completo">
-      <label>RG de quem recebeu *</label><input class="pt-in" id="exRg" maxlength="16" placeholder="Ex.: 12.345.678-9">
-      <label>Foto da entrega *</label>
-      <input type="file" id="exFoto" accept="image/*" style="display:none" onchange="exFotoEscolhida(this)">
-      <button class="btn sec" type="button" style="width:100%" onclick="document.getElementById('exFoto').click()">📷 Tirar foto da entrega</button>
-      <div id="exFotoPrev"></div>
-      <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:500"><input type="checkbox" id="exSemFoto" style="width:auto"> Não foi possível tirar a foto</label>
-      <button class="btn pt-big pt-go" data-entregar="1" onclick="ptEntreguei('${t.id}',${p._i})">✅ Entreguei</button>`}`;
+  const foto=(id,txt,opc,onch,cap)=>`<input type="file" id="${id}" accept="image/*"${cap?' capture="environment"':""} style="display:none" onchange="${onch}(this)">
+    <button class="sv-foto" type="button" onclick="document.getElementById('${id}').click()">${SV_ICO.foto}<span>${txt}${opc?` <small>(opcional)</small>`:""}</span></button>`;
+  if(!p.chegou_em) return {
+    campos:`<div class="sv-nota" id="exPerto"></div>${foto("chFoto","Foto da frente do local",true,"chFotoEscolhida",true)}<div id="chFotoPrev"></div><div id="exPertoForcar"></div>`,
+    botao:`<button class="btn pt-big pt-go sv-pri" id="exChegou" data-id="${t.id}" data-ponto="${p._i}" data-la="${p.la==null?"":p.la}" data-lo="${p.lo==null?"":p.lo}" data-rot="${p._i===0?"na retirada":"no destino"}" disabled onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`};
+  const {g,v}=PT_ESP(), chip=`<span class="sv-chip" id="exEsp" data-ini="${esc(p.chegou_em)}">Espera 00:00</span>`, nota=`<div class="sv-nota">Espera grátis até ${g} min; depois ${brl(v)} por minuto, somado ao seu repasse.</div>`;
+  if(p._i===0) return {chip,
+    campos:`<label class="sv-campo">Quem entregou a carga
+        <div class="sv-lado"><input class="pt-in" id="exNome" maxlength="80" placeholder="Ex.: Maria da recepção" autocomplete="off"><input type="file" id="retFoto" accept="image/*" style="display:none" onchange="retFotoEscolhida(this)">${svIb("foto","Tirar foto da carga (opcional)","document.getElementById('retFoto').click()")}</div></label>
+      <div id="retFotoPrev"></div>${nota}`,
+    botao:`<button class="btn pt-big pt-go sv-pri" onclick="ptRetirei('${t.id}')">📦 Retirei a carga</button>`};
+  return {chip,
+    campos:`<div class="sv-campo">Quem recebeu
+        <div class="sv-par"><input class="pt-in" id="exNome" maxlength="80" placeholder="Nome completo" aria-label="Nome de quem recebeu" autocomplete="off"><input class="pt-in" id="exRg" maxlength="16" placeholder="RG" aria-label="RG de quem recebeu" autocomplete="off"></div></div>
+      <div class="sv-foto-l">${foto("exFoto","Foto da entrega",false,"exFotoEscolhida",false)}<label><input type="checkbox" id="exSemFoto"> Não deu para tirar</label></div>
+      <div id="exFotoPrev"></div>${nota}`,
+    botao:`<button class="btn pt-big pt-go sv-pri" data-entregar="1" onclick="ptEntreguei('${t.id}',${p._i})">✅ Entreguei</button>`};
 }
 function ptExecRelogio(){
   ptPertoAtualiza();
-  const e=$("#exEsp"); const gps=$("#exGps"); if(gps) gps.textContent=PTA.rast&&PTA.rast.ok?"🟢 Rastreio ao vivo ligado":"📍 Ligando o rastreio…";
+  const e=$("#exEsp"); const gps=$("#exGps"); if(gps) gps.textContent=PTA.rast&&PTA.rast.ok?"Em andamento · rastreio ligado":"Em andamento · ligando o rastreio…";
   if(!e) return; const {g,v}=PT_ESP(); const seg=Math.max(0,Math.floor((Date.now()-new Date(e.dataset.ini))/1000)), m=Math.floor(seg/60);
   const cob=Math.max(0,Math.ceil(seg/60)-g);
-  e.innerHTML=`⏱ Espera <b>${String(m).padStart(2,"0")}:${String(seg%60).padStart(2,"0")}</b> · ${cob>0?`<span style="color:var(--bad)">+${cob} min = ${brl(cob*v)} no repasse</span>`:`grátis até ${g} min`}`;
+  e.innerHTML=`Espera <b>${String(m).padStart(2,"0")}:${String(seg%60).padStart(2,"0")}</b>${cob>0?` · +${brl(cob*v)}`:""}`; e.classList.toggle("vermelho",cob>0);
 }
 /* só libera "Cheguei" (e com ele a retirada/entrega) quando o motoboy está mesmo no endereço, pelo GPS do aparelho */
 const PT_RAIO_M=250;
@@ -4660,8 +4818,8 @@ function renderRelatorios(){
 ["#rDe","#rAte"].forEach(s=>$(s).addEventListener("change",renderRelatorios));
 
 /* ---------- modais ---------- */
-function openModal(html){ $("#modal").innerHTML=html; $("#ov").classList.add("show"); const f=$("#modal").querySelector("input,select"); if(f) setTimeout(()=>f.focus(),30); }
-function closeModal(){ $("#ov").classList.remove("show"); $("#modal").style.maxWidth=""; }
+function openModal(html){ $("#ov").classList.remove("sv-cheia"); $("#modal").innerHTML=html; $("#ov").classList.add("show"); const f=$("#modal").querySelector("input,select"); if(f) setTimeout(()=>f.focus(),30); }
+function closeModal(){ $("#ov").classList.remove("show","sv-cheia"); $("#modal").style.maxWidth=""; }
 $("#ov").addEventListener("mousedown",e=>{ if(e.target.id==="ov" && !$("#ov").dataset.travado) closeModal(); });
 document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if($("#ov2").classList.contains("show")) closeModal2(); else if(!$("#ov").dataset.travado) closeModal(); });
 const val = id => ($("#"+id)?.value ?? "").trim();
