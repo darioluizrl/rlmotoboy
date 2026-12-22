@@ -667,7 +667,9 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
    cartões de endereço de 56 px. Laranja de fundo/texto com contraste >= 4,5:1 (#c2410c no claro, #ffb27a no escuro).
    Campos com 16 px de fonte para o iPhone não dar zoom. Alvos de toque de 44 px ou mais.
    Estado "ligado" e "fora do padrão" (Agendar, Dinheiro, outro veículo, chaves ligadas): contorno + texto #ffb27a;
-   fundo laranja cheio fica só para o botão principal (Soltar serviço). Trilho da chave desligada #6b7f94 (3,5:1). */
+   fundo laranja cheio fica só para o botão principal (Soltar serviço). Trilho da chave desligada #6b7f94 (3,5:1).
+   Na tela ficam só os endereços, "+ Entrega", os seletores de um toque (Agora|Agendar, PIX|Dinheiro) e a barra;
+   o resto mora em "Mais opções" (#peMais), que abre no próprio formulário e mostra quantas opções escondidas estão ligadas. */
 .pf{--pf-m:14px;--pf-g:8px;--pf-h:44px;--pf-hc:56px;--pf-num:60px;--pf-r:16px;--pf-r2:12px;
   --pf-bg:#0d1b2a;--pf-sf:#1d2b3a;--pf-ln:#5b6f82;--pf-tx:#fff;--pf-tx2:#cfd8e1;--pf-mu:#8fa3b5;
   --pf-ink:#0d1b2a;--pf-ink2:#5b6b7a;--pf-ph:#6b7280;--pf-or:#c2410c;--pf-ort:#ffb27a;--pf-trk:#6b7f94;--pf-mk:44px;
@@ -687,11 +689,12 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf-cab .sv-menu button{min-height:48px;gap:8px;border-radius:var(--pf-r2)}
 .pf-cab .sv-menu button i{flex:none;width:22px;font-style:normal;text-align:center}
 
-/* faixa "Seus serviços agora" (#peAgora) */
-.pf .pt-agora{display:flex;flex-direction:column;background:var(--pf-sf);border-radius:var(--pf-r);padding:4px var(--pf-m)}
-.pf .pt-agora-h{display:flex;align-items:center;min-height:var(--pf-h);font-size:13px;font-weight:700;color:var(--pf-mu)}.pf .pt-agora-h span{flex:1}
-.pf .pt-agora-h button{min-height:var(--pf-h);padding:0 0 0 12px;border:0;background:none;color:var(--pf-ort);font-size:13px;font-weight:700}
-.pf .pt-agora-l{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--pf-h);padding:0;border:0;background:none;color:var(--pf-tx);font-size:14px;text-align:left}
+/* faixa "Seus serviços agora" (#peAgora): uma linha só — o serviço mais urgente + "Ver todos (N)" */
+.pf .pt-agora{display:flex;align-items:center;gap:var(--pf-g);min-height:var(--pf-h);background:var(--pf-sf);border-radius:var(--pf-r2);padding:0 0 0 12px}
+.pf .pt-agora-h{display:flex;align-items:center;flex:none;min-height:var(--pf-h);font-size:13px;font-weight:700;color:var(--pf-mu)}.pf .pt-agora-h span{flex:1}
+.pf .pt-agora>.pt-agora-h:only-child{flex:1}
+.pf .pt-agora-h button,.pf .pt-agora-v{flex:none;min-height:var(--pf-h);padding:0 12px;border:0;background:none;color:var(--pf-ort);font-size:13px;font-weight:700;white-space:nowrap}
+.pf .pt-agora-l{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:var(--pf-h);padding:0;border:0;background:none;color:var(--pf-tx);font-size:14px;text-align:left}
 .pf .pt-agora-l i{width:8px;height:8px;border-radius:50%;background:#e85d04;flex:none}.pf .pt-agora-l i.am{background:#ffcf5c}.pf .pt-agora-l i.vd{background:#2fd17a}
 .pf .pt-agora-l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf .pt-agora-l small{color:var(--pf-mu);font-size:13px;white-space:nowrap}
 
@@ -721,6 +724,7 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf .pt-ln .sp-micw.sp-sem-voz>input.pt-in{padding-right:40px!important}
 .pf .pt-ln input.pt-in::placeholder{color:var(--pf-ph);font-weight:600}
 .pf .pt-ln .sp-mic{right:8px;width:36px;height:36px}
+.pf .pt-ln .sp-mic:not(.sp-pin):not(.on){color:var(--pf-or)}   /* 🎤: #c2410c sobre #fff0e6 = 4,8:1 (o #c94700 geral dava 4,3) */
 .pf .pt-ln .sp-mic.sp-pin{right:48px}.pf .pt-ln .sp-sem-voz .sp-mic.sp-pin{right:8px}
 .pf .pt-ln .sp-mic::after{content:"";position:absolute;inset:-4px}  /* área de toque de 44 px */
 /* preenchido e sem foco: só o 📍 (o 🎤 serve para ditar) e o texto ganha 40 px */
@@ -749,11 +753,22 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf .pt-ext input:focus{outline:0;box-shadow:0 0 0 2px var(--pf-ort)}
 .pf .pt-ext input.bad,.pf .pt-ln input.bad{box-shadow:0 0 0 2px #ff8a80}
 
-/* ferramentas da rota: três botões iguais */
+/* ferramentas: "+ Entrega" (1ª coluna, alinhada com Bloco) e "Mais opções" (2ª e 3ª colunas, alinhada com Apto) */
 .pf-ferr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--pf-g)}
+.pf-ferr>.pf-mbtn{grid-column:2/4}
+.pf-ferr2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pf-g)}
 .pf-fb{height:var(--pf-h);min-width:0;padding:0 8px;border:1.5px solid var(--pf-ln);border-radius:var(--pf-r2);background:transparent;color:var(--pf-tx2);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pf-fb.pf-add{border-style:dashed;color:var(--pf-tx)}
 .pf-fb:active,.pf-fb[aria-pressed=true]{background:var(--pf-sf)}
+/* botão "Mais opções": ▾ gira quando aberto; o número diz quantas opções escondidas estão ligadas/preenchidas */
+.pf-mbtn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--pf-sf);border-color:transparent;color:var(--pf-tx)}
+.pf-mbtn i{flex:none;font-style:normal;font-size:15px}.pf-mbtn span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pf-mbtn em{flex:none;font-style:normal;font-size:12px;color:var(--pf-mu);transition:transform .15s}.pf-mbtn[aria-expanded=true] em{transform:rotate(180deg)}
+.pf-mbtn b{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--pf-ort);color:var(--pf-ink);font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.pf-mbtn b:empty{display:none}
+.pf-mbtn.on{box-shadow:inset 0 0 0 1.5px var(--pf-ort);color:var(--pf-ort)}
+/* painel "Mais opções": abre no formulário, logo abaixo do botão */
+.pf-maisp{display:flex;flex-direction:column;gap:var(--pf-g)}.pf-maisp[hidden]{display:none}
 
 /* linha com chave (Roteirizar automático) */
 .pf-lin{display:flex;align-items:center;gap:8px;min-height:var(--pf-hc);margin:0;padding:8px 12px;background:var(--pf-sf);border-radius:var(--pf-r2);color:var(--pf-tx);font-size:14px;font-weight:700;cursor:pointer}
@@ -762,14 +777,18 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf-lin input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
 .pf-lin input:checked{background:var(--pf-ort)}.pf-lin input:checked::after{left:19px;background:var(--pf-bg)}
 
-/* opções: no máximo 2 linhas — em cima pílulas que abrem uma folha (▾), embaixo chips liga/desliga.
-   Com 2 veículos ou mais liberados entra a pílula do veículo: 3 em cima (mesmas colunas das ferramentas) e 2 embaixo. */
+/* seletor de dois lados de um toque (Agora|Agendar, PIX|Dinheiro): trilho de 52 px com dois botões de 44 px.
+   O lado marcado ganha contorno e tom #ffb27a; nunca o laranja cheio do Soltar. */
+.pf-segl{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pf-g)}
+.pf-segl.pf-com-vei{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.pf-segl>.pf-pil{height:52px}
+.pf-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--pf-sf);border-radius:var(--pf-r2)}
+.pf-seg button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:var(--pf-h);padding:0 8px;border:0;border-radius:9px;background:transparent;color:var(--pf-tx2);font-size:14px;font-weight:700}
+.pf-seg button i{flex:none;font-style:normal;font-size:15px;line-height:1}
+.pf-seg button span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-seg button[aria-checked=true]{background:var(--pf-bg);box-shadow:inset 0 0 0 1.5px var(--pf-ort);color:var(--pf-ort)}
+/* pílulas: abrem uma folha (▾, Veículo) ou são chaves liga/desliga (Ida e volta, Encaixe, dentro de Mais opções) */
 .pf-opc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pf-g)}
-.pf-opc.pf-opc3{grid-template-columns:repeat(6,minmax(0,1fr))}.pf-opc3>.pf-tog{grid-column:span 3}
-/* 3 pílulas em cima: texto de 13 px que pode quebrar em 2 linhas ("30/12 ·" / "14:30") em vez de cortar com … */
-.pf-opc3>.pf-pil:not(.pf-tog){grid-column:span 2;gap:4px;padding:0 6px}
-.pf-opc3>.pf-pil:not(.pf-tog) span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;font-size:13px;line-height:15px}
-@media(max-width:420px){.pf-opc3>.pf-pil:not(.pf-tog) em{display:none}}   /* no celular o ▾ sai para caber o texto; a pílula continua igual às outras */
 .pf-pil{display:flex;align-items:center;gap:8px;min-width:0;height:var(--pf-h);padding:0 12px;border:0;border-radius:var(--pf-r2);background:var(--pf-sf);color:var(--pf-tx);font-size:14px;font-weight:700;text-align:left}
 .pf-pil i{flex:none;width:20px;font-style:normal;font-size:16px;line-height:1;text-align:center}
 .pf-pil span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -782,16 +801,13 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf-cab .pf-pil{flex:none}
 .pf-ajuda{display:none;margin:0;font-size:13px;line-height:1.4;color:var(--pf-mu)}.pf-ajuda.on{display:block}
 
-/* observação */
-.pf-obs summary{display:flex;align-items:center;gap:8px;height:var(--pf-h);padding:0 12px;border-radius:var(--pf-r2);background:var(--pf-sf);color:var(--pf-tx);font-weight:700;list-style:none;cursor:pointer}
-.pf-obs summary::-webkit-details-marker{display:none}
-.pf-obs summary i{flex:none;width:20px;font-style:normal;font-size:16px;text-align:center}.pf-obs summary span{flex:1}
-.pf-obs summary small{display:flex;align-items:center;color:var(--pf-mu);font-size:13px;font-weight:500}
-.pf-obs summary small::after{content:"›";display:inline-block;width:8px;margin-left:6px;text-align:center;transition:transform .15s}.pf-obs[open] summary small::after{transform:rotate(90deg)}
-.pf-obs textarea{display:block;width:100%;min-height:88px;margin:8px 0 0;padding:12px;border:0;border-radius:var(--pf-r2);background:#fff;color:var(--pf-ink);font-size:16px;resize:vertical}
+/* observação (dentro de Mais opções): uma linha de 44 px que cresce enquanto se escreve (até ~5 linhas) */
+.pf-obs{display:block;width:100%;height:var(--pf-h);min-height:var(--pf-h);max-height:136px;margin:0;padding:10px 12px;border:0;border-radius:var(--pf-r2);background:#fff;color:var(--pf-ink);font-size:16px;line-height:24px;resize:none;overflow-y:auto}
+.pf-obs::placeholder{color:var(--pf-ph);font-weight:600}
+.pf-obs:focus{outline:0;box-shadow:0 0 0 2px var(--pf-ort)}
 .pf-erro{margin:0;font-size:13px;color:#ff8a80}
 
-/* folha (bottom sheet) reaproveitada por Agendar, Pagamento e o menu do ponto */
+/* folha (bottom sheet) reaproveitada por Agendar, Veículo e o menu do ponto */
 .pf-veu{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55)}.pf-veu[hidden]{display:none}
 .pf-folha{position:fixed;left:0;right:0;bottom:0;z-index:96;max-width:640px;max-height:85vh;margin:0 auto;padding:8px var(--pf-m) calc(16px + env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;background:#fff;color:#16181d;border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.35)}
 .pf-folha[hidden]{display:none}
@@ -2534,9 +2550,13 @@ function gsCSV(){
    Peças pequenas e reaproveitáveis; o estilo de todas fica no bloco CSS "FORMULÁRIO DE SOLTAR SERVIÇO (pf-)".
    pfLinha  — uma linha de endereço (cartão + Nº, com Bloco/Apto numa 2ª linha)
    pfPilula — botão da grade de opções: abre uma folha (▾) ou liga/desliga (tog)
+   pfSeg    — seletor de dois lados de um toque (Agora|Agendar, PIX|Dinheiro)
    pfOpcao  — opção dentro de uma folha
-   pfFolha  — folha que sobe de baixo (Agendar, Pagamento e menu do ponto); abrir com pfAbrir, fechar com pfFechar */
+   pfFolha  — folha que sobe de baixo (Agendar, Veículo e menu do ponto); abrir com pfAbrir, fechar com pfFechar */
 const PFS={volta:null, aoFechar:null, hist:false, ignPop:false, voltaRes:null};
+/* "Mais opções" aberto ou fechado: lembrado durante a sessão (sessionStorage) */
+const pfMaisLer=()=>{ try{ return sessionStorage.getItem("pf_mais")==="1"; }catch(e){ return false; } };
+const pfMaisGuardar=v=>{ try{ sessionStorage.setItem("pf_mais",v?"1":"0"); }catch(e){} };
 const PF_ICV={moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}, PF_CV={moto:"Moto",carro:"Carro",utilitario:"Utilitário",caminhao:"Caminhão"};
 function pfMarca(){ return `<button type="button" class="pf-mk" tabindex="-1" onclick="pfPonto(this)"><b></b><i aria-hidden="true">⋯</i></button>`; }
 function pfLinha(ret){ const inp=`<input class="ac pt-in"${ret?' id="peRet"':""} placeholder="Endereço" aria-label="${ret?"Endereço da retirada":"Endereço da entrega"}" autocomplete="off" oninput="ptSujo()">`;
@@ -2546,6 +2566,9 @@ function pfLinha(ret){ const inp=`<input class="ac pt-in"${ret?' id="peRet"':""}
 function pfPilula(o){ const acao=o.acao||`pfAbrir('${o.folha}',this)`;
   const papel=o.tog?`role="switch" aria-checked="${!!o.on}"`:o.folha?`aria-haspopup="dialog" aria-expanded="false" aria-controls="${o.folha}"`:"";
   return `<button type="button" class="pf-pil${o.tog?" pf-tog":""}${o.on?" on":""}"${o.id?` id="${o.id}"`:""} ${papel} onclick="${acao}"><i aria-hidden="true">${o.ico}</i><span>${o.txt}</span>${o.tog?'<s aria-hidden="true"></s>':o.folha?'<em aria-hidden="true">▾</em>':""}</button>`; }
+/* seletor de dois lados: o.chave = atributo de dado ("q" ou "v"); cada lado tem v, ico, txt e acao */
+function pfSeg(o){ return `<div class="pf-seg" id="${o.id}" role="radiogroup" aria-label="${o.rot}">${o.ops.map(x=>`<button type="button" role="radio" data-${o.chave}="${x.v}" aria-checked="${o.val===x.v}"${x.attr?" "+x.attr:""} onclick="${x.acao}"><i aria-hidden="true">${x.ico}</i><span>${x.txt}</span></button>`).join("")}</div>`; }
+function pfSegMarca(id,chave,val){ document.querySelectorAll(`#${id} [data-${chave}]`).forEach(b=>b.setAttribute("aria-checked",String(b.dataset[chave]===val))); }
 function pfOpcao(o){ return `<button type="button" class="pf-op${o.on?" on":""}${o.perigo?" perigo":""}" ${o.attr||""} onclick="${o.acao}"${o.off?" disabled":""}><i aria-hidden="true">${o.ico||""}</i><span><b>${o.tit}</b>${o.sub?`<small>${o.sub}</small>`:""}</span></button>`; }
 function pfFolha(id,titulo,corpo){ return `<div class="pf-folha" id="${id}" role="dialog" aria-modal="true" aria-labelledby="${id}T" tabindex="-1" hidden><div class="pf-folha-h"><b id="${id}T">${titulo}</b><button type="button" class="pf-x" aria-label="Fechar" onclick="pfFechar()">✕</button></div><div id="${id}C">${corpo}</div></div>`; }
 /* menu ⋯ do cabeçalho: componente próprio (não usa SV.mais, que é das telas sv-) */
@@ -2597,24 +2620,38 @@ document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches(".p
 function pfAbasMedir(){ const a=document.querySelector(".pt-abas"); let h=0; if(a&&getComputedStyle(a).position==="fixed"){ const r=a.getBoundingClientRect(); if(r.height) h=Math.max(0,Math.round(innerHeight-r.top)); }
   document.documentElement.style.setProperty("--pf-abas",h+"px"); }
 addEventListener("resize",()=>{ if($("#peForm")) pfAbasMedir(); });
-/* textos das pílulas Quando, Pagamento e Veículo; .on = valor fora do padrão (contorno e tom) */
+/* textos dos seletores Quando e Pagamento e da pílula Veículo; marcado/.on = valor fora do padrão (contorno e tom) */
 function pfDataCurta(v){ const d=new Date(v); if(isNaN(d)) return "Agendar"; const amanha=new Date(); amanha.setDate(amanha.getDate()+1);
   const dia=d.toDateString()===new Date().toDateString()?"Hoje":d.toDateString()===amanha.toDateString()?"Amanhã":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   return dia+" · "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); }
-function pfOpcPintar(){ const q=$("#peQuandoP"), f=$("#peFpP"), vp=$("#peVeiP");
-  if(q){ const ag=PTA.quando==="agendar", v=($("#peAg")||{}).value, t=ag?(v?pfDataCurta(v):"Agendar"):"Agora";
-    q.classList.toggle("on",ag); q.querySelector("i").textContent=ag?"📅":"🕒"; q.querySelector("span").textContent=t; q.setAttribute("aria-label","Quando: "+t+". Tocar para mudar"); }
-  if(f){ const d=PTA.fpag==="dinheiro"; f.classList.toggle("on",d); f.querySelector("i").textContent=d?"💵":"💠"; f.querySelector("span").textContent=d?"Dinheiro":"PIX"; f.setAttribute("aria-label","Pagamento: "+(d?"dinheiro":"PIX")+". Tocar para mudar"); }
+function pfOpcPintar(){ const vp=$("#peVeiP");
+  const ag=PTA.quando==="agendar", v=($("#peAg")||{}).value, b=$("#peAgendarB");
+  pfSegMarca("peQuando","q",ag?"agendar":"agora"); pfSegMarca("peFp","v",PTA.fpag==="dinheiro"?"dinheiro":"pix");
+  if(b){ const t=ag&&v?pfDataCurta(v):"Agendar"; b.querySelector("span").textContent=t; b.setAttribute("aria-label",ag&&v?"Agendado para "+t+". Tocar para mudar":"Agendar dia e hora"); }
   if(vp){ const k=PTA.veic, VS=Object.keys(CAD_VEIC).filter(veicOk); vp.classList.toggle("on",k!==VS[0]); vp.querySelector("i").textContent=PF_ICV[k]||"🚚"; vp.querySelector("span").textContent=PF_CV[k]||CAD_VEIC[k]||k; vp.setAttribute("aria-label","Veículo: "+(PF_CV[k]||k)+". Tocar para mudar"); } }
-/* folha "Quando": escolher Agendar só vale depois de "Confirmar horário"; fechar no ✕, fora, Esc ou voltar desfaz */
-function pfQuandoMarca(q){ document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); const bx=$("#peAgBox"); if(bx) bx.style.display=q==="agendar"?"":"none";
-  const ag=$("#peAg"); if(ag&&q==="agendar"){ const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000); ag.min=d.toISOString().slice(0,16); } }
-function pfQuandoAbrir(btn){ const antes={q:PTA.quando, v:($("#peAg")||{}).value||""}; pfQuandoMarca(PTA.quando);
-  pfAbrir("pfQuando",btn||$("#peQuandoP"),()=>{ const ag=$("#peAg"); if(ag) ag.value=antes.v; PTA.quando=antes.q; pfQuandoMarca(antes.q); pfOpcPintar(); }); }
-function pfAgendarMarca(){ pfQuandoMarca("agendar"); try{ $("#peAg").focus({preventScroll:true}); }catch(e){} }
+/* Agendar: um toque no lado "Agendar" abre só o dia e a hora. Vale depois de "Confirmar horário";
+   fechar no ✕, fora, Esc ou voltar desfaz (volta para Agora, ou para o horário que já estava confirmado) */
+function pfAgMin(){ const ag=$("#peAg"); if(ag){ const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000); ag.min=d.toISOString().slice(0,16); } }
+function pfAgendarAbrir(){ const antes={q:PTA.quando, v:($("#peAg")||{}).value||""}; pfAgMin();
+  pfAbrir("pfQuando",$("#peAgendarB"),()=>{ const ag=$("#peAg"); if(ag) ag.value=antes.v; PTA.quando=antes.q; pfOpcPintar(); });
+  try{ $("#peAg").focus({preventScroll:true}); }catch(e){} }
 function pfAgOk(){ const ag=$("#peAg"), v=(ag||{}).value; if(!v){ toast("Escolha o dia e a hora da retirada"); ag.focus(); return; }
   if(new Date(v)<Date.now()-60000){ toast("Escolha um horário a partir de agora"); ag.focus(); return; }
   ptQuando("agendar"); pfConfirma(); }
+/* "Mais opções": abre/fecha no próprio formulário; o botão mostra quantas opções escondidas estão ligadas ou preenchidas
+   (ida e volta, encaixe, bloco/apto preenchido, roteirizar desligado, observação) para nada ficar ligado sem aviso */
+function pfObsAltura(t){ if(!t) return; t.style.height=""; if(t.value) t.style.height=Math.min(136,t.scrollHeight)+"px"; }
+function pfMaisTroca(v){ const p=$("#peMais"), b=$("#peMaisB"); if(!p||!b) return; const abre=v===undefined?p.hidden:!!v;
+  p.hidden=!abre; b.setAttribute("aria-expanded",String(abre)); pfMaisGuardar(abre); pfMaisPintar(); if(abre) pfObsAltura($("#peObs")); }
+function pfMaisLigadas(){ const L=[], v=s=>((document.querySelector(s)||{}).value||"").trim();
+  if(PTA.retorno) L.push("ida e volta"); if(PTA.encaixeEsc&&!ptEncBloq(PTA.rota)) L.push("encaixe");
+  if([...document.querySelectorAll(".pf .pt-xb,.pf .pt-xa")].some(x=>(x.value||"").trim())) L.push("bloco/apto");
+  const ob=$("#peOtimBox"); if(ob&&ob.style.display!=="none"&&PTA.otim===false) L.push("roteirizar desligado");
+  if(v("#peObs")) L.push("observação"); return L; }
+function pfMaisPintar(){ const b=$("#peMaisB"); if(!b) return; const L=pfMaisLigadas(), n=L.length, aberto=b.getAttribute("aria-expanded")==="true";
+  b.querySelector("b").textContent=n&&!aberto?String(n):""; b.classList.toggle("on",!!n&&!aberto);
+  b.setAttribute("aria-label","Mais opções"+(n?": "+n+" ligada"+(n>1?"s":"")+" ("+L.join(", ")+")":"")+(aberto?". Tocar para fechar":". Tocar para abrir")); }
+document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches(".pf .pt-xb,.pf .pt-xa,#peObs")){ pfMaisPintar(); if(!e.target.matches("#peObs")) ptLinhas(); } });
 /* menu do ponto (com 3 pontos ou mais): subir, descer, trocar o tipo ou remover */
 function pfPonto(btn){ const R=ptRows(), i=R.findIndex(r=>r.inp.closest(".pt-ln")===btn.closest(".pt-ln")); if(i<0) return;
   const par=i>0, ret=par&&(R[i].ext.querySelector(".pt-xt")||{}).value==="retirada", L=String.fromCharCode(65+i);
@@ -2637,43 +2674,48 @@ function ptEnviarTela(){
   if(PFS.hist) pfHistSai(); Object.assign(PFS,{volta:null, aoFechar:null, voltaRes:null});
   setTimeout(ptBloqCarregar,0);
   const VS=Object.keys(CAD_VEIC).filter(veicOk); if(!veicOk(PTA.veic)) PTA.veic=VS[0]||"moto";
-  const ag=PTA.quando==="agendar", din=PTA.fpag==="dinheiro", vei=VS.length>1;
+  const ag=PTA.quando==="agendar", din=PTA.fpag==="dinheiro", vei=VS.length>1, mais=pfMaisLer();
   c.innerHTML=`<div class="pf" id="peForm">
     <div id="peBloq"></div>
     <div id="peAgora"></div>
     <div class="pf-cab pf-sec"><h2 class="pf-tit">Novo serviço</h2>${pfPilula({ico:"⭐",txt:"Favoritos",acao:"ptFavoritos()"})}${pfMenu([{ico:"📍",txt:"Marcar no mapa",on:"ptAtalho('mapa')"},{ico:"⭐",txt:"Favoritar este serviço",on:"ptFavoritar()"},{ico:"📌",txt:"Salvar endereço de cliente",on:"ptSalvarEnd()"},{ico:"🧾",txt:"Recibo",on:"ptRecibo()"}])}</div>
     ${pfLinha(true)}
     <div id="peParadas" class="pf-paradas"></div>
-    <div class="pf-ferr"><button type="button" class="pf-fb pf-add" id="peAdd" onclick="ptAddParada()">＋ Entrega</button><button type="button" class="pf-fb" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button><button type="button" class="pf-fb" id="peComp" aria-pressed="false" onclick="ptCompTroca()">＋ Bloco/apto</button></div>
-    <label id="peOtimBox" class="pf-lin" style="display:none"><i aria-hidden="true">🧭</i><span>Roteirizar automático<small>Põe as entregas na ordem do menor percurso a partir da retirada.</small></span><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"></label>
-    <div class="pf-opc pf-sec${vei?" pf-opc3":""}">
-      ${pfPilula({id:"peQuandoP",ico:ag?"📅":"🕒",txt:ag?"Agendar":"Agora",on:ag,folha:"pfQuando",acao:"pfQuandoAbrir(this)"})}
-      ${pfPilula({id:"peFpP",ico:din?"💵":"💠",txt:din?"Dinheiro":"PIX",on:din,folha:"pfPag"})}
-      ${vei?pfPilula({id:"peVeiP",ico:PF_ICV[PTA.veic]||"🚚",txt:PF_CV[PTA.veic]||CAD_VEIC[PTA.veic],on:PTA.veic!==VS[0],folha:"pfVei"}):""}
-      ${pfPilula({id:"peRetT",ico:"🔁",txt:"Ida e volta",tog:1,on:PTA.retorno,acao:"ptRetSet(!PTA.retorno)"})}
-      ${pfPilula({id:"peEncT",ico:"⚡",txt:"Encaixe",tog:1,on:PTA.encaixeEsc,acao:"ptEncSet(!PTA.encaixeEsc)"})}
+    <div class="pf-ferr"><button type="button" class="pf-fb pf-add" id="peAdd" onclick="ptAddParada()">＋ Entrega</button><button type="button" class="pf-fb pf-mbtn" id="peMaisB" aria-expanded="${mais}" aria-controls="peMais" onclick="pfMaisTroca()"><i aria-hidden="true">⚙</i><span>Mais opções</span><b></b><em aria-hidden="true">▾</em></button></div>
+    <div class="pf-maisp" id="peMais"${mais?"":" hidden"}>
+      <div class="pf-opc">
+        ${pfPilula({id:"peRetT",ico:"🔁",txt:"Ida e volta",tog:1,on:PTA.retorno,acao:"ptRetSet(!PTA.retorno)"})}
+        ${pfPilula({id:"peEncT",ico:"⚡",txt:"Encaixe",tog:1,on:PTA.encaixeEsc,acao:"ptEncSet(!PTA.encaixeEsc)"})}
+      </div>
+      <p class="pf-ajuda ${PTA.retorno?"on":""}" id="peRetH">Ida e volta: no final, o motoboy volta para o endereço da retirada.</p>
+      <p class="pf-ajuda" id="peEncH"></p>
+      <div class="pf-ferr2"><button type="button" class="pf-fb" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button><button type="button" class="pf-fb" id="peComp" aria-pressed="false" onclick="ptCompTroca()">＋ Bloco/apto</button></div>
+      <label id="peOtimBox" class="pf-lin" style="display:none"><i aria-hidden="true">🧭</i><span>Roteirizar automático<small>Põe as entregas na ordem do menor percurso a partir da retirada.</small></span><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"></label>
+      <textarea class="pf-obs" id="peObs" maxlength="500" rows="1" aria-label="Observação para o motoboy (opcional). Ex.: caixa pequena, falar com a recepção" placeholder="📝 Observação para o motoboy" oninput="pfObsAltura(this)"></textarea>
     </div>
-    <p class="pf-ajuda ${PTA.retorno?"on":""}" id="peRetH">Ida e volta: no final, o motoboy volta para o endereço da retirada.</p>
-    <p class="pf-ajuda" id="peEncH"></p>
-    <details class="pf-obs"><summary><i aria-hidden="true">📝</i><span>Observação para o motoboy</span><small>Opcional</small></summary><textarea id="peObs" maxlength="500" rows="3" placeholder="Ex.: caixa pequena, falar com a recepção"></textarea></details>
+    <div class="pf-segl pf-sec">
+      ${pfSeg({id:"peQuando",rot:"Quando o motoboy deve ir",chave:"q",val:ag?"agendar":"agora",ops:[
+        {v:"agora",ico:"🕒",txt:"Agora",acao:"ptQuando('agora')"},
+        {v:"agendar",ico:"📅",txt:"Agendar",attr:'id="peAgendarB" aria-haspopup="dialog"',acao:"pfAgendarAbrir()"}]})}
+    </div>
+    <div class="pf-segl${vei?" pf-com-vei":""}">
+      ${pfSeg({id:"peFp",rot:"Como você paga o entregador",chave:"v",val:din?"dinheiro":"pix",ops:[
+        {v:"pix",ico:"💠",txt:"PIX",acao:"ptFpSet('pix')"},
+        {v:"dinheiro",ico:"💵",txt:"Dinheiro",acao:"ptFpSet('dinheiro')"}]})}
+      ${vei?pfPilula({id:"peVeiP",ico:PF_ICV[PTA.veic]||"🚚",txt:PF_CV[PTA.veic]||CAD_VEIC[PTA.veic],on:PTA.veic!==VS[0],folha:"pfVei"}):""}
+    </div>
     <p class="pf-erro" id="peErr"></p>
     <div class="pt-card pt-res" id="peRes" tabindex="-1"><div class="pt-vazio">📍 Preencha a retirada e a entrega e o valor aparece aqui.</div></div>
     <div class="pt-veu" id="peVeu" onclick="ptDet(false)"></div>
     <div class="pf-veu" id="pfVeu" hidden onclick="pfFechar()"></div>
-    ${pfFolha("pfQuando","Quando o motoboy deve ir?",`<div class="pf-ops" id="peQuando">
-        ${pfOpcao({attr:'data-q="agora"',ico:"🕒",tit:"Agora",sub:"Os motoboys perto da retirada veem na hora.",on:!ag,acao:"ptQuando('agora');pfConfirma()"})}
-        ${pfOpcao({attr:'data-q="agendar"',ico:"📅",tit:"Agendar",sub:"Escolha o dia e a hora da retirada.",on:ag,acao:"pfAgendarMarca()"})}</div>
-      <div class="pf-ag" id="peAgBox"${ag?"":' style="display:none"'}><label for="peAg">Dia e hora da retirada</label><input type="datetime-local" class="pf-in" id="peAg">
+    ${pfFolha("pfQuando","Agendar a retirada",`<div class="pf-ag" id="peAgBox"><label for="peAg">Dia e hora da retirada</label><input type="datetime-local" class="pf-in" id="peAg">
         <p class="pf-nota" id="peAgDica">O <b>primeiro motoboy que aceitar</b> já fica com o serviço. Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
         <button type="button" class="pf-btn" onclick="pfAgOk()">Confirmar horário</button></div>`)}
-    ${pfFolha("pfPag","Como você paga o entregador?",`<div class="pf-ops" id="peFp">
-        ${pfOpcao({attr:'data-v="pix"',ico:"💠",tit:"PIX",sub:"Você paga por PIX quando o serviço terminar. A chave aparece no serviço.",on:!din,acao:"ptFpSet('pix');pfConfirma()"})}
-        ${pfOpcao({attr:'data-v="dinheiro"',ico:"💵",tit:"Dinheiro",sub:"Você paga em dinheiro direto ao entregador.",on:din,acao:"ptFpSet('dinheiro');pfConfirma()"})}</div>`)}
     ${vei?pfFolha("pfVei","Qual veículo vai levar?",`<div class="pf-ops" id="peVei">${VS.map(k=>pfOpcao({attr:`data-v="${k}"`,ico:PF_ICV[k]||"🚚",tit:PF_CV[k]||CAD_VEIC[k],on:PTA.veic===k,acao:`ptVeic('${k}');pfConfirma()`})).join("")}</div>`):""}
     ${pfFolha("pfPonto","Ponto","")}
     <div class="pf-bar" id="peBar"><button type="button" class="pf-bar-i" onclick="ptDet(true)" aria-label="Ver detalhes do valor"><small id="peBarK">Valor do frete</small><b id="peBarV">R$ —</b></button><button type="button" class="pf-go" id="peSoltar" onclick="ptSoltar()">Soltar serviço</button></div>
   </div>`;
-  ptAddParada(); ptMeus(); ptBar(); pfAbasMedir(); pfOpcPintar(); ptEncUI(); pfFundo(); try{ spSalvCarregar(); }catch(e){}
+  ptAddParada(); ptMeus(); ptBar(); pfAbasMedir(); pfOpcPintar(); ptEncUI(); pfMaisPintar(); pfFundo(); try{ spSalvCarregar(); }catch(e){}
 }
 
 /* ---------- Favoritos: serviços (O.S.) salvos para repetir com um toque ---------- */
@@ -2696,7 +2738,7 @@ function ssAplicar(d){
   Object.entries(d.geo||{}).forEach(([k,v])=>GEO_CACHE.set(k,v));
   const R=ptRows(); R.forEach((r,i)=>{ if(d.rows[i]) ptEscRow(r,d.rows[i]); });
   if(d.rows.some(v=>String(v[2]||"").trim()||String(v[3]||"").trim())) PTA.comp=true;   /* favorito com Bloco/Apto: mostra os campos */
-  if(d.veic&&veicOk(d.veic)) ptVeic(d.veic); ptFpSet(d.fpag==="dinheiro"?"dinheiro":"pix"); ptEncSet(!!d.encaixe); const o=$("#peObs"); if(o){ o.value=d.obs||""; if(d.obs) o.closest("details").open=true; }
+  if(d.veic&&veicOk(d.veic)) ptVeic(d.veic); ptFpSet(d.fpag==="dinheiro"?"dinheiro":"pix"); ptEncSet(!!d.encaixe); const o=$("#peObs"); if(o){ o.value=d.obs||""; pfObsAltura(o); } pfMaisPintar();
   ptSujo(); ptAuto(false); toast("Serviço carregado — calculando a rota para o veículo escolhido");
 }
 async function ptFavoritos(){
@@ -2848,7 +2890,7 @@ function ptInverter(){ const rows=ptRows(); if(rows.length<2) return; const v=ro
   v[u][4]=v[0][4]||"entrega"; v[0][4]="";   /* a antiga retirada fica com o tipo do ponto que virou A */
   rows.forEach((r,i)=>ptEscRow(r,v[i])); ptManual(`Endereços invertidos. A retirada agora é ${ptEndCurto(v[0])}.`); }
 function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); pfOpcPintar(); if(PTA.rota){ ptMostrarRes(); PTA.extra=0; setTimeout(()=>ptAuto(false),50); } }
-function ptQuando(q){ PTA.quando=q; pfQuandoMarca(q); pfOpcPintar(); }
+function ptQuando(q){ PTA.quando=q; pfOpcPintar(); }
 function ptSujo(){ const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
   ptLinhas(); ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ if(r.classList.contains("aberto")) ptDet(false); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } ptBar(); }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
@@ -2934,7 +2976,7 @@ function ptMostrarRes(){
 }
 function ptEncUI(){ const sw=$("#peEncT"); if(!sw) return; const bl=ptEncBloq(PTA.rota), on=!bl&&!!PTA.encaixeEsc;
   sw.setAttribute("aria-disabled",String(bl)); sw.classList.toggle("on",on); sw.setAttribute("aria-checked",String(on));
-  const h=$("#peEncH"); if(h){ h.textContent=bl?"Encaixe indisponível: viagem (acima de "+SP_VIAGEM_KM+" km) com mais de uma entrega não pode ser encaixe.":on?"Encaixe: pode ir junto com outro serviço no mesmo sentido; a entrega pode demorar um pouco mais.":""; h.classList.toggle("on",bl||on); } }
+  const h=$("#peEncH"); if(h){ h.textContent=bl?"Encaixe indisponível: viagem (acima de "+SP_VIAGEM_KM+" km) com mais de uma entrega não pode ser encaixe.":on?"Encaixe: pode ir junto com outro serviço no mesmo sentido; a entrega pode demorar um pouco mais.":""; h.classList.toggle("on",bl||on); } pfMaisPintar(); }
 function ptExtraPasso(d){ const R=PTA.rota; if(!R) return; const n=Math.max(0,Math.min(100,(PTA.extra||0)+d)); if(n===(PTA.extra||0)) return; PTA.extra=n; ptExtraAtual(); }
 function ptExtraHold(d,ev){ if(ev&&ev.preventDefault) ev.preventDefault(); ptExtraSolta(); ptExtraPasso(d); PTA.tEx0=setTimeout(()=>{ PTA.tEx=setInterval(()=>ptExtraPasso(d),110); },420); }
 function ptExtraSolta(){ clearTimeout(PTA.tEx0); clearInterval(PTA.tEx); }
@@ -2963,7 +3005,7 @@ async function ptSoltar(){
   if(PTA.calc) return; if(!PTA.rota){ await ptCalcular(true); return; }
   const R=PTA.rota; const err=$("#peErr");
   if(!(R.valor>=5)){ toast("Valor mínimo do frete: R$ 5"); return; }
-  let ag=null; if(PTA.quando==="agendar"){ const v=$("#peAg").value; if(!v||new Date(v)<Date.now()-60000){ pfQuandoAbrir($("#peQuandoP")); pfAgendarMarca(); toast("Escolha a data e a hora do agendamento"); return; } ag=new Date(v).toISOString(); }
+  let ag=null; if(PTA.quando==="agendar"){ const v=$("#peAg").value; if(!v||new Date(v)<Date.now()-60000){ pfAgendarAbrir(); toast("Escolha a data e a hora do agendamento"); return; } ag=new Date(v).toISOString(); }
   const b=$("#peSoltar"); b.disabled=true; b.textContent="Soltando…";
   PTA.ultSnap=ptSnap();
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
@@ -3029,12 +3071,15 @@ function ptMeuSit(s){ const n=(PTA.nc||{})[s.id]||0, P=s.paradas||[];
   return [(PT_ST[s.status]||[s.status])[0],""]; }
 function ptMeuAgora(s){ return ["aberto","aceito","em_andamento"].includes(s.status); }
 function ptMeuApagar(s){ return s.status==="concluido"&&!s.pago_em&&!s.recebido_em; }
+/* o mais urgente primeiro: tem interessado para escolher, falta pagar, em andamento, procurando (empate: o mais novo) */
+function ptMeuUrg(s){ return s.status==="aberto"&&(PTA.nc||{})[s.id]?0:ptMeuApagar(s)?1:s.status==="aberto"?3:2; }
 function ptAgoraDesenhar(){ const box=$("#peAgora"); if(!box) return;
-  const L=(PTA.meus||[]).filter(s=>ptMeuAgora(s)||ptMeuApagar(s)).slice(0,3);
+  const L=(PTA.meus||[]).filter(s=>ptMeuAgora(s)||ptMeuApagar(s)).map((s,i)=>[s,i]).sort((a,b)=>ptMeuUrg(a[0])-ptMeuUrg(b[0])||a[1]-b[1]).map(x=>x[0]);
   if(!L.length){ box.innerHTML=(PTA.meus||[]).length?`<div class="pt-agora"><div class="pt-agora-h"><span>Seus serviços</span><button type="button" onclick="ptMeusTela()">Ver todos ›</button></div></div>`:""; return; }
-  box.innerHTML=`<div class="pt-agora"><div class="pt-agora-h"><span>Seus serviços agora</span><button type="button" onclick="ptMeusTela()">Ver todos ›</button></div>
-    ${L.map(s=>{ const [t,c]=ptMeuSit(s), pv=PRV[s.id]&&["aceito","em_andamento"].includes(s.status)?svPrevTxt(PRV[s.id],(svPontos(s).find(p=>!p.feito_em)||{})._i||0):"";
-      return `<button type="button" class="pt-agora-l" onclick="ptMeuAbrir('${s.id}')"><i class="${c}"></i><span>#${s.numero} · ${t}</span><small>${pv?pv+" ":""}›</small></button>`; }).join("")}</div>`; }
+  const s=L[0], [t,c]=ptMeuSit(s), pv=PRV[s.id]&&["aceito","em_andamento"].includes(s.status)?svPrevTxt(PRV[s.id],(svPontos(s).find(p=>!p.feito_em)||{})._i||0):"";
+  box.innerHTML=`<div class="pt-agora" role="group" aria-label="Seus serviços agora">
+    <button type="button" class="pt-agora-l" onclick="ptMeuAbrir('${s.id}')" aria-label="Abrir o serviço ${s.numero}: ${t}"><i class="${c}"></i><span>#${s.numero} · ${t}</span>${pv?`<small>${pv}</small>`:""}</button>
+    <button type="button" class="pt-agora-v" onclick="ptMeusTela()">${L.length>1?`Ver todos (${L.length})`:"Ver todos"} ›</button></div>`; }
 /* tela "Meus serviços": abas Agora / A pagar / Todos, um card curto por serviço */
 function ptMeusTela(aba){ PTA.meusAba=aba||PTA.meusAba||"agora";
   svAbrir(svTopo({volta:"closeModal()",titulo:"Meus serviços",sub:"Seus últimos 20 serviços",valor:`<button type="button" class="btn sm sec" onclick="ptRecibo()">🧾 Recibo</button>`})
@@ -3063,7 +3108,8 @@ function ptLinhas(){ const f=$("#peForm"); if(!f) return; const multi=ptRows().l
   const b=$("#peComp"); if(b){ b.textContent=(comp?"− ":"＋ ")+"Bloco/apto"; b.setAttribute("aria-pressed",String(comp)); }
   ptRows().forEach(r=>{ const v=c=>((r.ext.querySelector(c)||{}).value||"").trim(), bl=v(".pt-xb"), ap=v(".pt-xa"), cm=r.inp.closest(".pt-ln").querySelector(".pf-cmp");
     if(cm) cm.textContent=[bl&&"Bl "+bl,ap&&(/^\d/.test(ap)?"Ap "+ap:ap)].filter(Boolean).join(" · "); });
-  const ob=$("#peOtimBox"); if(ob&&[...document.querySelectorAll("#peParadas .pt-xt")].some(x=>x.value==="retirada")) ob.style.display="none"; }
+  const ob=$("#peOtimBox"); if(ob&&[...document.querySelectorAll("#peParadas .pt-xt")].some(x=>x.value==="retirada")) ob.style.display="none";
+  pfMaisPintar(); }
 /* ---------- previsões de retirada e entrega ---------- */
 const PRV={};
 const hhmm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -3096,8 +3142,8 @@ function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length
 function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(18,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
 function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
 function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); ptEncUI(); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; ptRecalcPreco(); ptEncUI(); }
-function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); pfOpcPintar(); }
-function ptRetSet(v){ PTA.retorno=!!v; { const h=$("#peRetH"); if(h) h.classList.toggle("on",!!v); } const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); }
+function ptFpSet(v){ PTA.fpag=v; pfOpcPintar(); }
+function ptRetSet(v){ PTA.retorno=!!v; { const h=$("#peRetH"); if(h) h.classList.toggle("on",!!v); } const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); pfMaisPintar(); }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
   if(s.nao_recebi_em) return `<span class="tag bad">⚠️ Motoboy informou que não recebeu</span>`;
