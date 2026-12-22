@@ -755,6 +755,37 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .sv-mapa .mp-mapa{height:250px;border-radius:0;border:0}.sv-mapa .mp-top{margin:0;border-radius:0;background:#fff;border-bottom:1px solid var(--line)}
 @media(min-width:600px){.sv-mapa .mp-mapa{height:300px}}
 .sv-trab+.sv-trab{margin-top:10px}.sv-trab .sv-tit b{font-size:15px}
+
+/* ===== QUEM SOLTA (formulário, lista e serviço aberto): versão compacta ===== */
+.pt-tipo{background:none;border:0;padding:0;font:inherit;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#e85d04;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.pt-tipo span{background:#fff1e8;color:#c2410c;border-radius:999px;padding:1px 7px;font-size:10px;letter-spacing:0}.pt-tipo.ret{color:#5b6b7a}.pt-tipo.ret span{background:#eef2ff;color:#3730a3}
+.pt-agora{background:#1d2b3a;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;margin:0 0 10px;color:#fff}
+.pt-agora-h{display:flex;align-items:center;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:#8fa3b5}.pt-agora-h span{flex:1}
+.pt-agora-h button{background:none;border:0;color:#ffb27a;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 0;letter-spacing:0}
+.pt-agora-l{display:flex;align-items:center;gap:8px;background:none;border:0;color:#fff;font:inherit;font-size:13.5px;padding:7px 0;text-align:left;cursor:pointer;width:100%}
+.pt-agora-l i{width:8px;height:8px;border-radius:50%;background:#e85d04;flex:none}.pt-agora-l i.am{background:#ffcf5c}.pt-agora-l i.vd{background:#2fd17a}
+.pt-agora-l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pt-agora-l small{color:#8fa3b5;font-size:12.5px;white-space:nowrap}
+/* endereço + Nº na mesma linha (bloco e apto abrem pelo botão "Bloco/apto") */
+.pt-env2 .pt-end1.pt-uma,.pt-env2 .pt-par.pt-uma{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:6px;align-items:stretch}
+.pt-env2 .pt-end1>.pt-ext.sem-mv:not(.comp),.pt-env2 .pt-par>.pt-ext.sem-mv:not(.comp){margin:0}
+.pt-env2 .pt-ext.sem-mv:not(.comp){grid-template-columns:1fr}
+.pt-env2 .pt-ext.sem-mv:not(.comp) .pt-xb,.pt-env2 .pt-ext.sem-mv:not(.comp) .pt-xa{display:none}
+.pt-env2 .pt-ext.sem-mv:not(.comp) .pt-xn{height:100%;min-height:54px;border-radius:14px;text-align:center;font-size:14px;width:100%;min-width:0}
+.pt-env2 .pt-ext.comp,.pt-env2 .pt-ext:not(.sem-mv){grid-column:1/-1}
+/* atalhos e opções em botões curtos */
+.pt-env2 .pt-tiles{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.pt-env2 .pt-tiles::-webkit-scrollbar{display:none}
+.pt-env2 .pt-tiles button{flex-direction:row;gap:6px;padding:8px 12px;border-radius:999px;font-size:12.5px;white-space:nowrap;flex:none}.pt-env2 .pt-tiles i{font-size:15px}
+.pt-tog{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pt-tog .pt-enc{padding:8px 10px;font-size:13px;border-radius:14px}.pt-tog .pt-sw{transform:scale(.85);transform-origin:right center}
+.pt-togh{display:none}.pt-togh.on{display:block}
+body.so-env-dark #peRes .pt-stp-n{color:#6b7280!important}body.so-env-dark #peRes .pt-stp-n b{color:#1f1f1f!important}
+/* lista "Meus serviços" e serviço aberto */
+.sv-abas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f2f3f5;border-radius:12px;padding:3px}
+.sv-abas button{border:0;background:none;border-radius:10px;padding:9px 4px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}.sv-abas button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.sv-meu{display:flex;flex-direction:column;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+.sv-meu-l{display:flex;gap:10px;align-items:center}.sv-meu-l b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-cand{display:flex;gap:10px;align-items:center}.sv-cand+.sv-cand{border-top:1px solid #f0f1f4;padding-top:10px}.sv-cand>div:nth-child(2){flex:1;min-width:0}.sv-cand small{display:block;color:var(--muted);font-size:12.5px}
+.sv-cand img.sv-av{object-fit:cover;padding:0}
+.sv-up{display:flex;gap:6px;flex-wrap:wrap}.sv-up button{border:0;background:#f2f3f5;border-radius:999px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -2116,7 +2147,7 @@ function avAbrir(a){
   try{
     if(a.tipo==="chat" && a.servico && typeof ptChat==="function"){ ptChat(a.servico, "Serviço — conversa"); return; }
     if(a.tipo==="suporte"){ if(typeof PT!=="undefined"&&PT.uid&&!PT.adm){ supAbrir(); return; } if(typeof show==="function"&&document.querySelector('#nav button[data-v="suporte"]')){ show("suporte"); return; } }
-    if(typeof PT!=="undefined"&&PT.uid&&document.querySelector("#peMeus")) ptMeus();
+    if(typeof PT!=="undefined"&&PT.uid&&document.querySelector("#peMeus,#peAgora")) ptMeus();
   }catch(e){}
 }
 function avMostrar(a){
@@ -2141,7 +2172,7 @@ async function avBuscar(){
     const novos=L.filter(a=>!chatAberto(a)&&!supAberto(a));
     if(document.visibilityState!=="visible"){ AV.n+=novos.length; avTitulo(); }
     if(novos.length) avMostrar(novos[novos.length-1]);
-    if(typeof PT!=="undefined"&&PT.uid&&document.querySelector("#peMeus")&&L.some(a=>a.tipo!=="chat"&&a.tipo!=="suporte")) ptMeus();
+    if(typeof PT!=="undefined"&&PT.uid&&document.querySelector("#peMeus,#peAgora")&&L.some(a=>a.tipo!=="chat"&&a.tipo!=="suporte")) ptMeus();
   }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ AV.n=0; avTitulo(); avBuscar(); } });
@@ -2446,34 +2477,34 @@ function ptEnviarTela(){
   const ICV={moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}, CV={moto:"Moto",carro:"Carro",utilitario:"Utilit.",caminhao:"Caminhão"};
   c.innerHTML=`<div class="pt-env pt-env2">
     <div id="peBloq"></div>
+    <div id="peAgora"></div>
     <div class="pt-card pt-card-end">
       <div class="pt-titulo">Para onde vai o serviço?</div>
-      <div class="pt-ln pt-ln-r"><div class="pt-lb">RETIRADA</div><input class="ac pt-in" id="peRet" placeholder="Digite ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>
-      ${ptExtra("peRetX")}
+      <div class="pt-end1"><div class="pt-ln pt-ln-r"><div class="pt-lb">RETIRADA</div><input class="ac pt-in" id="peRet" placeholder="Digite o endereço" autocomplete="off" oninput="ptSujo()"></div>
+      ${ptExtra("peRetX")}</div>
       <div id="peParadas"></div>
       <button type="button" class="pt-add-full" onclick="ptAddParada()">+ Adicionar outra entrega</button>
-      <div class="pt-acoes2"><button type="button" class="lnk" id="peFav" onclick="ptFavoritar()" title="Salvar este serviço nos favoritos">☆ Favoritar</button><button type="button" class="lnk" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
+      <div class="pt-acoes2"><button type="button" class="lnk" onclick="ptCompTroca()" title="Mostrar bloco e apartamento">＋ Bloco/apto</button><button type="button" class="lnk" id="peFav" onclick="ptFavoritar()" title="Salvar este serviço nos favoritos">☆ Favoritar</button><button type="button" class="lnk" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
       <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
-      <div class="pt-enc"><span>🔁 Com retorno</span><button type="button" id="peRetT" class="pt-sw ${PTA.retorno?"on":""}" role="switch" aria-checked="${!!PTA.retorno}" onclick="ptRetSet(!PTA.retorno)"></button></div>
-      <div class="muted small" id="peRetH" style="margin-top:-2px">No final, volta para o <b>mesmo endereço da retirada</b>.</div>
+
       <div class="pt-tiles"><button type="button" onclick="ptFavoritos()"><i>⭐</i>Favoritos</button><button type="button" onclick="ptAtalho('mapa')"><i>📍</i>Mapa</button><button type="button" onclick="ptSalvarEnd()"><i>📌</i>Salvar endereço</button><button type="button" onclick="ptRecibo()"><i>🧾</i>Recibo</button></div>
-      <div class="pt-seg pt-veic" id="peVei">${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')"><i>${ICV[k]||"🚚"}</i>${CV[k]||l}</button>`).join("")}</div>
+      <div class="pt-seg pt-veic" id="peVei"${Object.keys(CAD_VEIC).filter(veicOk).length<2?' style="display:none"':""}>${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')"><i>${ICV[k]||"🚚"}</i>${CV[k]||l}</button>`).join("")}</div>
       <div class="pt-duo">
         <div class="pt-seg" id="peQuando"><button type="button" data-q="agora" class="${PTA.quando==="agora"?"on":""}" onclick="ptQuando('agora')">Agora</button><button type="button" data-q="agendar" class="${PTA.quando==="agendar"?"on":""}" onclick="ptQuando('agendar')">Agendar</button></div>
         <div class="pt-seg" id="peFp"><button type="button" data-v="pix" class="${(PTA.fpag||"pix")==="pix"?"on":""}" onclick="ptFpSet('pix')">PIX</button><button type="button" data-v="dinheiro" class="${PTA.fpag==="dinheiro"?"on":""}" onclick="ptFpSet('dinheiro')">Dinheiro</button></div>
       </div>
       <input type="datetime-local" class="pt-in" id="peAg" style="display:${PTA.quando==="agendar"?"":"none"};margin-top:2px" onchange="ptSujo()">
       <p class="muted small" id="peAgDica" style="display:${PTA.quando==="agendar"?"":"none"};margin:0">📅 Agendado: o <b>primeiro motoboy que aceitar</b> já fica com o serviço. Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
-      <div class="pt-enc"><span>⚡ Aceito encaixe</span><button type="button" id="peEncT" class="pt-sw ${PTA.encaixeEsc?"on":""}" role="switch" aria-checked="${!!PTA.encaixeEsc}" onclick="ptEncSet(!PTA.encaixeEsc)"></button></div>
-      <div class="muted small" id="peEncH" style="margin-top:-2px">${PTA.encaixeEsc?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido.":"Só motoboys livres veem este serviço."}</div>
+      <div class="pt-tog"><div class="pt-enc"><span>🔁 Retorno</span><button type="button" id="peRetT" class="pt-sw ${PTA.retorno?"on":""}" role="switch" aria-checked="${!!PTA.retorno}" onclick="ptRetSet(!PTA.retorno)"></button></div><div class="pt-enc"><span>⚡ Encaixe</span><button type="button" id="peEncT" class="pt-sw ${PTA.encaixeEsc?"on":""}" role="switch" aria-checked="${!!PTA.encaixeEsc}" onclick="ptEncSet(!PTA.encaixeEsc)"></button></div></div>
+      <div class="muted small pt-togh ${PTA.retorno?"on":""}" id="peRetH">No final, volta para o <b>mesmo endereço da retirada</b>.</div>
+      <div class="muted small pt-togh ${PTA.encaixeEsc?"on":""}" id="peEncH">${PTA.encaixeEsc?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido.":"Só motoboys livres veem este serviço."}</div>
       <details class="pt-obs"><summary>Observação para o motoboy (opcional)</summary><textarea id="peObs" maxlength="500" rows="2" class="pt-in" placeholder="Ex.: caixa pequena, falar com a recepção"></textarea></details>
       <p class="small" id="peErr" style="color:#ff8a80;margin:0"></p>
     </div>
     <div class="pt-card pt-res" id="peRes"><div class="pt-vazio">📍 Preencha a retirada e a entrega e o valor aparece aqui.</div></div>
   </div>
   <div class="pt-veu" id="peVeu" onclick="ptDet(false)"></div>
-  <div class="pt-bar" id="peBar"><div class="pt-bar-i" onclick="ptDet(true)"><small id="peBarK">Informe retirada e entrega</small><b id="peBarV">R$ —</b></div><button type="button" class="btn pt-go" id="peSoltar" onclick="ptSoltar()">Soltar serviço</button></div>
-  <details class="pt-meusd" ontoggle="if(this.open)ptMeus()"><summary>📋 Meus serviços</summary><div class="pt-card" style="margin:8px 0 0"><div class="row"><b>Meus serviços</b><div class="spacer"></div><button class="btn sm sec" onclick="ptRecibo()">🧾 Novo recibo</button><button class="btn sm sec" onclick="ptMeus()">Atualizar</button></div><div id="peMeus" class="small muted" style="margin-top:8px">Carregando…</div></div></details>`;
+  <div class="pt-bar" id="peBar"><div class="pt-bar-i" onclick="ptDet(true)"><small id="peBarK">Informe retirada e entrega</small><b id="peBarV">R$ —</b></div><button type="button" class="btn pt-go" id="peSoltar" onclick="ptSoltar()">Soltar serviço</button></div>`;
   ptAddParada(); ptMeus(); ptBar(); try{ spSalvCarregar(); }catch(e){}
 }
 
@@ -2607,7 +2638,7 @@ function ptAuto(abrir){
   ptCalcular(!!abrir);
 }
 /* número (obrigatório), bloco e apartamento de cada endereço */
-function ptExtra(id){ return `<div class="pt-ext"${id?` id="${id}"`:""}><input class="pt-xn" placeholder="Nº *" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad');ptSujo()"><input class="pt-xb" placeholder="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" maxlength="12" autocomplete="off"><button type="button" class="pt-mv" title="Subir na ordem" aria-label="Subir na ordem" onclick="ptMover(this,-1)">▲</button><button type="button" class="pt-mv" title="Descer na ordem" aria-label="Descer na ordem" onclick="ptMover(this,1)">▼</button></div>`; }
+function ptExtra(id,comTipo){ return `<div class="pt-ext"${id?` id="${id}"`:""}>${comTipo?'<input type="hidden" class="pt-xt" value="entrega">':""}<input class="pt-xn" placeholder="Nº *" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad');ptSujo()"><input class="pt-xb" placeholder="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" maxlength="12" autocomplete="off"><button type="button" class="pt-mv" title="Subir na ordem" aria-label="Subir na ordem" onclick="ptMover(this,-1)">▲</button><button type="button" class="pt-mv" title="Descer na ordem" aria-label="Descer na ordem" onclick="ptMover(this,1)">▼</button></div>`; }
 function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), v=c=>((ext.querySelector(c)||{}).value||"").trim();
   const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa");
   const temNum=!!num||endTemNum(endLimpo(q,true));
@@ -2618,14 +2649,21 @@ function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), 
 function ptAddParada(){
   const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=20){ toast("Máximo de 20 entregas"); return; }
   const d=document.createElement("div"); d.className="pt-par";
-  d.innerHTML=`<div class="pt-parl"><div class="pt-ln"><div class="pt-lb">ENTREGA${n?" "+(n+1):""}</div><input class="ac pt-in" placeholder="Digite ou marque no mapa" autocomplete="off" oninput="ptSujo()"></div>${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptSujo()">✕</button>`:""}</div>${ptExtra()}`;
-  box.appendChild(d); ptSujo();
+  d.innerHTML=`<div class="pt-parl"><div class="pt-ln"><button type="button" class="pt-tipo" onclick="ptTipoTroca(this)">ENTREGA</button><input class="ac pt-in" placeholder="Digite o endereço" autocomplete="off" oninput="ptSujo()"></div>${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptTipoPintar();ptSujo()">✕</button>`:""}</div>${ptExtra("",true)}`;
+  box.appendChild(d); ptTipoPintar(); ptSujo();
 }
 /* ordem dos endereços (como no Google Maps): subir/descer qualquer ponto e inverter tudo */
 function ptRows(){ return [{inp:$("#peRet"),ext:$("#peRetX")},...[...document.querySelectorAll("#peParadas .pt-par")].map(p=>({inp:p.querySelector(".pt-in"),ext:p.querySelector(".pt-ext")}))].filter(r=>r.inp&&r.ext); }
-const ptCampos=r=>[r.inp,r.ext.querySelector(".pt-xn"),r.ext.querySelector(".pt-xb"),r.ext.querySelector(".pt-xa")];
+const ptCampos=r=>[r.inp,r.ext.querySelector(".pt-xn"),r.ext.querySelector(".pt-xb"),r.ext.querySelector(".pt-xa"),r.ext.querySelector(".pt-xt")||{value:"",classList:{remove(){}}}];
 const ptLerRow=r=>ptCampos(r).map(e=>e.value);
-function ptEscRow(r,v){ ptCampos(r).forEach((e,i)=>{ e.value=v[i]||""; e.classList.remove("bad"); }); }
+function ptEscRow(r,v){ ptCampos(r).forEach((e,i)=>{ e.value=v[i]||""; e.classList.remove("bad"); }); ptTipoPintar(); }
+/* cada ponto depois do primeiro pode ser entrega ou retirada (ex.: 2 retiradas e 1 entrega, ou uma rota que mistura os dois) */
+function ptTipoTroca(b){ const x=b.closest(".pt-par").querySelector(".pt-xt"); if(!x) return; x.value=x.value==="retirada"?"entrega":"retirada"; ptTipoPintar(); ptSujo(); }
+function ptTipoPintar(){ const L=[...document.querySelectorAll("#peParadas .pt-par")], T=L.map(p=>(p.querySelector(".pt-xt")||{}).value==="retirada");
+  const nR=1+T.filter(Boolean).length, nE=T.length-nR+1; let r=1,e=0;
+  L.forEach((p,k)=>{ const b=p.querySelector(".pt-tipo"); if(!b) return; const ret=T[k]; if(ret) r++; else e++;
+    b.classList.toggle("ret",ret); b.innerHTML=`${ret?"RETIRADA "+r:"ENTREGA"+(nE>1?" "+e:"")} <span>trocar ⇄</span>`; b.setAttribute("aria-label",`Ponto ${k+2}: ${ret?"retirada":"entrega"}. Tocar para trocar`); });
+  const r1=$("#peRet")&&$("#peRet").closest(".pt-ln"), lb=r1&&r1.querySelector(".pt-lb"); if(lb) lb.textContent=nR>1?"RETIRADA 1":"RETIRADA"; }
 function ptManual(){ const n=ptRows().length-1; if(n>=2&&PTA.otim!==false){ PTA.otim=false; const c=$("#peOtim"); if(c) c.checked=false; toast("Ordem mantida como você definiu (roteirização automática desligada)"); } ptSujo(); }
 function ptMover(btn,d){ const rows=ptRows(), i=rows.findIndex(r=>r.ext===btn.closest(".pt-ext")), j=i+d; if(i<0||j<0||j>=rows.length) return;
   const a=ptLerRow(rows[i]), b=ptLerRow(rows[j]); ptEscRow(rows[i],b); ptEscRow(rows[j],a); ptManual(); const f=rows[j].inp; if(f&&f.scrollIntoView) f.scrollIntoView({block:"nearest",behavior:"smooth"}); }
@@ -2633,7 +2671,7 @@ function ptInverter(){ const rows=ptRows(); if(rows.length<2) return; const v=ro
 function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota){ ptMostrarRes(); PTA.extra=0; setTimeout(()=>ptAuto(false),50); } }
 function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; const d=$("#peAgDica"); if(d) d.style.display=q==="agendar"?"":"none"; }
 function ptSujo(){ { const fv=$("#peFav"); if(fv&&fv.classList.contains("on")){ fv.classList.remove("on"); fv.textContent="☆ Favoritar"; } const R=ptRows(); const semMv=R.length<=2; R.forEach((r,i)=>{ r.ext.classList.toggle("sem-mv",semMv); const bs=r.ext.querySelectorAll(".pt-mv"); if(bs[0]) bs[0].disabled=i===0; if(bs[1]) bs[1].disabled=i===R.length-1; }); } const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
-  ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ r.classList.remove("aberto"); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } const v=$("#peVeu"); if(v) v.classList.remove("on"); ptBar(); }
+  ptLinhas(); ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ r.classList.remove("aberto"); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } const v=$("#peVeu"); if(v) v.classList.remove("on"); ptBar(); }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
 const SP_CARRO_PADRAO={ate_km:23,valor:70,por_km:3,ponto_extra:5};
 const SP_TAB_PADRAO={carro_tab:SP_CARRO_PADRAO,faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{moto:1,carro:1.8,utilitario:2.5,caminhao:4}};
@@ -2655,6 +2693,7 @@ const ptSugestao=(km,v,n)=>spPreco(km,n||1,v);
 async function ptCalcular(abrir){
   if(PTA.calc) return; const err=$("#peErr"); err.textContent="";
   const L0=ptLerEnd($("#peRet"),$("#peRetX")), LD=[...document.querySelectorAll("#peParadas .pt-par")].map(p=>ptLerEnd(p.querySelector(".pt-in"),p.querySelector(".pt-ext"))).filter(x=>x.q);
+  const TD=[...document.querySelectorAll("#peParadas .pt-par")].filter(p=>ptLerEnd(p.querySelector(".pt-in"),p.querySelector(".pt-ext")).q).map(p=>(p.querySelector(".pt-xt")||{}).value==="retirada"?"retirada":"entrega");
   document.querySelectorAll(".pt-xn.bad,.pt-in.bad").forEach(e=>e.classList.remove("bad"));
   if(L0.q.length<5){ err.textContent="Digite o endereço de retirada."; return; }
   if(!LD.length){ err.textContent="Digite pelo menos um endereço de entrega."; return; }
@@ -2666,7 +2705,7 @@ async function ptCalcular(abrir){
     let pts=await Promise.all([L0,...LD].map(geocodeFino)), nomes=nomesTxt.slice(), otim=null;
     /* ponto que ficou no meio da rua: o km e o mapa saem errados, então avisa */
     const vagos=pts.map((x,i)=>(x&&x.tipo==="street")?(i?"entrega"+(LD.length>1?" "+i:""):"retirada"):null).filter(Boolean);
-    if(dests.length>=2 && PTA.otim!==false){
+    if(dests.length>=2 && PTA.otim!==false && !TD.includes("retirada")){
       ptBar("Organizando a rota…");
       let D; try{ D=(await matriz(pts)).dist; }catch(e){ D=null; }
       if(!D||D.some(l=>!l||l.some(v=>v==null))) D=pts.map(a=>pts.map(c=>kmEntre(a,c)*1000));
@@ -2678,11 +2717,12 @@ async function ptCalcular(abrir){
     }
     /* com retorno: sempre volta para o endereço de retirada atual (pts[0]), não importa
        a ordem das entregas nem se foi invertido — por isso é adicionado só aqui no final */
-    if(PTA.retorno){ pts=[...pts, pts[0]]; nomes=[...nomes, nomes[0]+" (retorno à retirada)"]; }
+    const tipos=TD.slice();
+    if(PTA.retorno){ pts=[...pts, pts[0]]; nomes=[...nomes, nomes[0]+" (retorno à retirada)"]; tipos.push("entrega"); }
     let km=0,min=0; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; }
     km=Math.round(km*10)/10;
     const url=`https://www.google.com/maps/dir/?api=1&origin=${pts[0].lat},${pts[0].lon}&destination=${pts[pts.length-1].lat},${pts[pts.length-1].lon}${pts.length>2?"&waypoints="+pts.slice(1,-1).map(p=>p.lat+","+p.lon).join("|"):""}&travelmode=${PTA.veic==="moto"?"two-wheeler":"driving"}`;
-    PTA.extra=0; PTA.rota={pts, nomes, km, min, url, valor:null, otim, retorno:!!PTA.retorno};
+    PTA.extra=0; PTA.rota={pts, nomes, tipos, km, min, url, valor:null, otim, retorno:!!PTA.retorno, manual:TD.includes("retirada")&&dests.length>=2};
     ptMostrarRes(); if(abrir) ptDet(true);
     if(vagos.length) err.innerHTML=`<span style="color:var(--warn)">⚠ Não achei o número exato em: <b>${esc(vagos.join(", "))}</b>. O ponto ficou no meio da rua e o km pode sair errado — confira o número, o bairro e a cidade.</span>`;
   }catch(e){ err.textContent=mapboxErr(e)||"Não consegui calcular a rota."; ptBar(); }
@@ -2695,8 +2735,9 @@ function ptMostrarRes(){
     <div class="pt-sheet-h"><b>Detalhes do serviço</b><button type="button" class="btn sm sec" onclick="ptDet(false)">Fechar ✕</button></div>
     <div id="peViag">${ptViagBanner(R)}</div>
     <div class="pt-km"><b>${fmtKm(R.km)}</b><span>· cerca de ${R.min} min${R.pts.length>2?` · ${R.pts.length-1} entregas`:""}</span></div>
+    ${R.manual?`<div class="pt-otim-ok">🧭 Com retirada no meio do caminho, a rota segue <b>a ordem que você digitou</b>.</div>`:""}
     ${R.otim?`<div class="pt-otim-ok">🧭 ${R.otim.mudou?`Rota organizada pelo <b>menor percurso de moto</b>${R.otim.economia>=0.1?` · economia de cerca de <b>${fmtKm(R.otim.economia)}</b>`:""}.`:`A ordem que você digitou já é o <b>menor percurso</b>.`}</div>`:""}
-    <ol class="pt-trajeto">${R.nomes.map((n,i)=>`<li><span>${i===0?"🏁":(R.retorno&&i===R.nomes.length-1?"🔁":(R.pts.length>2?`<b class="pt-n">${String.fromCharCode(65+i)}</b>`:"📦"))}</span>${esc(n)}</li>`).join("")}</ol>
+    <ol class="pt-trajeto">${R.nomes.map((n,i)=>`<li><span>${i===0?"🏁":(R.retorno&&i===R.nomes.length-1?"🔁":(R.pts.length>2?`<b class="pt-n">${String.fromCharCode(65+i)}</b>`:"📦"))}</span>${i>0&&R.tipos&&R.tipos[i-1]==="retirada"?"<b>Retirada:</b> ":""}${esc(n)}</li>`).join("")}</ol>
     <a class="small" href="${esc(R.url)}" target="_blank" rel="noopener">Ver rota no Google Maps ↗</a>
     <label style="margin-top:14px">Valor do frete para o ${PTA.veic==="moto"?"motoboy":"motorista"}</label>
     <div class="pt-stp">
@@ -2745,14 +2786,14 @@ async function ptSoltar(){
   const b=$("#peSoltar"); b.disabled=true; b.textContent="Soltando…";
   PTA.ultSnap=ptSnap();
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
-  const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe}});
+  const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:(R.tipos&&R.tipos[i])==="retirada"?"retirada":"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe}});
   if(r.error){ b.disabled=false; b.textContent="Soltar serviço"; toast(r.error.message); return; }
   toast("Serviço solto! Os motoboys perto já estão vendo.");
   $("#peRes").innerHTML=`<div class="pt-ok">✅<b>Serviço solto!</b><span>Os ${PTA.veic==="moto"?"motoboys":"motoristas"} perto da retirada já estão vendo.</span><button class="btn sec" id="ssPosBtn" onclick="ssAposSoltar()">⭐ Salvar este serviço nos favoritos</button><button class="btn sec" onclick="ptEnviarTela()">Soltar outro serviço</button></div>`;
   PTA.rota=null; PTA.extra=0; b.disabled=false; b.textContent="Soltar serviço"; ptBar(); ptDet(true); ptMeus();
 }
 const PT_ST={aberto:["Aberto — aguardando","s-Pendente"],aceito:["Aceito","s-Concluída"],em_andamento:["Em andamento","s-Em-rota"],concluido:["Concluído","s-Concluída"],cancelado:["Cancelado","s-Cancelada"]};
-function ptMeusEsp(){ clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },5000); }
+function ptMeusEsp(){ clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus,#peAgora")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },5000); }
 async function ptExcluir(id){
   if(!confirm("Excluir este serviço cancelado da sua lista?")) return;
   const r=await sbc.rpc("servico_excluir",{p_id:id}); if(r.error){ toast(r.error.message); return; }
@@ -2784,26 +2825,55 @@ async function ptBloqCarregar(){
   box.innerHTML=h;
 }
 async function ptMeus(){
-  const box=$("#peMeus"); if(!box) return;
+  if(!$("#peMeus")&&!$("#peAgora")) return;
   ptBloqCarregar();
   const r=await sbc.from("servicos").select("*").eq("criado_por",PT.uid).is("excluido_em",null).order("criado_em",{ascending:false}).range(0,19);
-  if(r.error){ box.textContent=r.error.message; return; }
+  if(r.error){ const b=$("#peMeus"); if(b) b.textContent=r.error.message; return; }
   PTA.meus=r.data||[];
   const ab=PTA.meus.filter(s=>s.status==="aberto").map(s=>s.id), nc={};
   if(ab.length){ const c=await sbc.from("candidaturas").select("servico_id,status").in("servico_id",ab); (c.data||[]).forEach(x=>{ if(x.status==="ativa") nc[x.servico_id]=(nc[x.servico_id]||0)+1; }); }
-  PTA.nc=nc; clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },(PTA.meus||[]).some(s=>s.status==="aberto")?5000:20000);
-  box.innerHTML=PTA.meus.length?PTA.meus.map(s=>`<div class="pt-meu clic" onclick="ptMeuAbrir('${s.id}')"><div style="flex:1;min-width:0"><b>#${s.numero} · ${esc(String(s.retirada.e).split(",")[0])} → ${esc(String((s.paradas[s.paradas.length-1]||{}).e||"").split(",")[0])}</b>
-      <div class="muted small">${fmtKm(s.km)} · ${esc(CAD_VEIC[s.veiculo]||"")} · <b style="color:var(--ink,#16181d)">${brl(s.valor)}</b> ${fpTag(s)}${ptViagemTag(s)}${s.aceita_encaixe?` <span class="tag" style="background:#fff4e0;color:#9a5b00">🔀 Encaixe</span>`:""}${s.valor_inicial?` <span class="pt-aum">⬆ aumentado</span>`:""}${Number(s.extra_frete)>0?` <span class="pt-extra">+ ${brl(s.extra_frete)} extra</span>`:""} · ${s.agendado_para?"📅 "+new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})+` · <b style="color:var(--brand)">quem pegar primeiro leva</b>`:"solto "+ptHa(s.criado_em)}</div>
-      <div class="pt-meu-tags"><span class="tag ${(PT_ST[s.status]||["",""])[1]}">${(PT_ST[s.status]||[s.status])[0]}</span>
-      ${s.status==="concluido"?ptPagTag(s):""}
-      ${s.status==="cancelado"?`<button type="button" class="btn sm sec" style="margin-left:auto" onclick="event.stopPropagation();ptExcluir('${s.id}')">🗑 Excluir</button>`:""}
-      ${s.status==="aberto"?`<span class="muted small">${ptFase(s)}</span><span class="small" style="font-weight:700;color:${nc[s.id]?"var(--brand)":"var(--muted,#8a8f98)"}">🙋 ${nc[s.id]?nc[s.id]+" interessado"+(nc[s.id]>1?"s":""):"nenhum interessado ainda"}</span>`:""}</div>
-      ${["aceito","em_andamento"].includes(s.status)?`<div class="prv-1" data-prv="${s.id}">${PRV[s.id]?prvLinha(PRV[s.id]):"🕒 calculando previsão…"}</div>`:""}
-      ${s.status==="em_andamento"?`<div style="padding-top:8px">${ptProgresso(s)}</div>`:""}</div>
-      <span class="pt-meu-seta">›</span></div>`).join("")
-    :`<span class="muted">Nenhum serviço ainda.</span>`;
+  PTA.nc=nc; clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus,#peAgora")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },(PTA.meus||[]).some(s=>s.status==="aberto")?5000:20000);
+  ptAgoraDesenhar(); ptMeusDesenhar();
   prvCarregar(PTA.meus.filter(s=>["aceito","em_andamento"].includes(s.status)).map(s=>s.id));
 }
+/* faixa "Seus serviços agora" no topo do formulário: o que está acontecendo, um toque para abrir */
+function ptMeuSit(s){ const n=(PTA.nc||{})[s.id]||0, P=s.paradas||[];
+  if(s.status==="aberto") return n?[`${n} interessado${n>1?"s":""} para escolher`,"am"]:["Procurando motoboy","am"];
+  if(s.status==="aceito") return ["Motoboy indo para a retirada",""];
+  if(s.status==="em_andamento") return [!s.retirada.feito_em?"Motoboy indo para a retirada":P.length>1?`Entregas ${P.filter(p=>p.feito_em).length}/${P.length}`:"Indo para a entrega",""];
+  if(s.status==="concluido") return [s.recebido_em?"Concluído e pago":s.pago_em?"Pago, aguardando confirmação":"Concluído · falta pagar","vd"];
+  return [(PT_ST[s.status]||[s.status])[0],""]; }
+function ptMeuAgora(s){ return ["aberto","aceito","em_andamento"].includes(s.status); }
+function ptMeuApagar(s){ return s.status==="concluido"&&!s.pago_em&&!s.recebido_em; }
+function ptAgoraDesenhar(){ const box=$("#peAgora"); if(!box) return;
+  const L=(PTA.meus||[]).filter(s=>ptMeuAgora(s)||ptMeuApagar(s)).slice(0,3);
+  if(!L.length){ box.innerHTML=(PTA.meus||[]).length?`<div class="pt-agora"><div class="pt-agora-h"><span>SEUS SERVIÇOS</span><button type="button" onclick="ptMeusTela()">Ver todos ›</button></div></div>`:""; return; }
+  box.innerHTML=`<div class="pt-agora"><div class="pt-agora-h"><span>SEUS SERVIÇOS AGORA</span><button type="button" onclick="ptMeusTela()">Ver todos ›</button></div>
+    ${L.map(s=>{ const [t,c]=ptMeuSit(s), pv=PRV[s.id]&&["aceito","em_andamento"].includes(s.status)?svPrevTxt(PRV[s.id],(svPontos(s).find(p=>!p.feito_em)||{})._i||0):"";
+      return `<button type="button" class="pt-agora-l" onclick="ptMeuAbrir('${s.id}')"><i class="${c}"></i><span>#${s.numero} · ${t}</span><small>${pv?pv+" ":""}›</small></button>`; }).join("")}</div>`; }
+/* tela "Meus serviços": abas Agora / A pagar / Todos, um card curto por serviço */
+function ptMeusTela(aba){ PTA.meusAba=aba||PTA.meusAba||"agora";
+  svAbrir(svTopo({volta:"closeModal()",titulo:"Meus serviços",sub:"Seus últimos 20 serviços",valor:`<button type="button" class="btn sm sec" onclick="ptRecibo()">🧾 Recibo</button>`})
+    +`<div class="sv-corpo"><div class="sv-abas" id="peMeusAbas"></div><div id="peMeus" style="display:flex;flex-direction:column;gap:10px"><p class="sv-nota">Carregando…</p></div></div>`);
+  ptMeusDesenhar(); ptMeus(); }
+function ptMeusAba(a){ PTA.meusAba=a; ptMeusDesenhar(); }
+function ptMeusDesenhar(){ const box=$("#peMeus"), ab=$("#peMeusAbas"); if(!box) return; const M=PTA.meus||[], a=PTA.meusAba||"agora";
+  const F={agora:M.filter(ptMeuAgora),pagar:M.filter(ptMeuApagar),todos:M};
+  if(ab) ab.innerHTML=[["agora","Agora"],["pagar","A pagar"],["todos","Todos"]].map(([k,n])=>`<button type="button" class="${a===k?"on":""}" onclick="ptMeusAba('${k}')">${n}${k!=="todos"&&F[k].length?" · "+F[k].length:""}</button>`).join("");
+  const L=F[a]||M;
+  box.innerHTML=L.length?L.map(s=>{ const ult=s.paradas[s.paradas.length-1]||{}, [t]=ptMeuSit(s), pts=svPontos(s), ag=pts.find(p=>!p.feito_em);
+    return `<div class="sv-card" style="padding:12px 14px;gap:8px"><button type="button" class="sv-meu" style="background:none;border:0;padding:0" onclick="ptMeuAbrir('${s.id}')">
+      <span class="sv-meu-l"><b>#${s.numero} · ${esc(svEndCurto(s.retirada.e).split(",")[0])} → ${esc(svEndCurto(ult.e).split(",")[0])}${s.paradas.length>1?` (+${s.paradas.length-1})`:""}</b><span class="sv-val" style="font-size:15px">${brl(s.valor)}</span></span>
+      ${["aceito","em_andamento"].includes(s.status)?svEtapas(s):""}
+      <span class="sv-meu-l sv-nota" style="margin:0"><span style="flex:1">${s.status==="aberto"?`<span class="sv-chip ${(PTA.nc||{})[s.id]?"laranja":""}">${t}</span> ${ptFase(s)}`:s.status==="concluido"?ptPagTag(s):s.status==="cancelado"?`<span class="sv-chip vermelho">Cancelado</span>`:t}</span>
+        <span>${ag&&PRV[s.id]&&["aceito","em_andamento"].includes(s.status)?svPrevTxt(PRV[s.id],ag._i)+" ":""}${s.status==="cancelado"?"":"›"}</span></span></button>
+      ${s.status==="cancelado"?`<button type="button" class="btn sm sec" style="align-self:flex-start" onclick="ptExcluir('${s.id}')">🗑 Excluir da lista</button>`:""}</div>`; }).join("")
+    :`<p class="sv-nota" style="text-align:center;padding:20px 0">${a==="agora"?"Nenhum serviço acontecendo agora.":a==="pagar"?"Nada para pagar. Tudo em dia.":"Nenhum serviço ainda."}</p>`; }
+/* botão "Bloco/apto": mostra ou esconde o bloco e o apartamento de todos os endereços */
+function ptCompTroca(){ const L=[...document.querySelectorAll(".pt-env2 .pt-ext")]; const on=!L.some(e=>e.classList.contains("comp")); L.forEach(e=>e.classList.toggle("comp",on)); ptLinhas(); }
+/* endereço e Nº na mesma linha só quando os campos extras estão fechados; com retirada no meio, a ordem é a digitada (sem roteirizar) */
+function ptLinhas(){ document.querySelectorAll(".pt-env2 .pt-ext").forEach(e=>{ const p=e.parentNode; if(p) p.classList.toggle("pt-uma",e.classList.contains("sem-mv")&&!e.classList.contains("comp")); });
+  const ob=$("#peOtimBox"); if(ob&&[...document.querySelectorAll("#peParadas .pt-xt")].some(x=>x.value==="retirada")) ob.style.display="none"; }
 /* ---------- previsões de retirada e entrega ---------- */
 const PRV={};
 const hhmm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -2835,9 +2905,9 @@ function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length
 /* viagem = acima de 90 km: entrega até as 18:00 do dia (do agendamento, se houver; se já passou das 17:30, no dia seguinte) */
 function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(18,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
 function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
-function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; const sw=$("#peEncT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
+function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; const sw=$("#peEncT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.classList.toggle("on",!!v); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
 function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
-function ptRetSet(v){ PTA.retorno=!!v; const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); }
+function ptRetSet(v){ PTA.retorno=!!v; { const h=$("#peRetH"); if(h) h.classList.toggle("on",!!v); } const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
   if(s.nao_recebi_em) return `<span class="tag bad">⚠️ Motoboy informou que não recebeu</span>`;
@@ -2988,6 +3058,7 @@ async function mpAtualizar(){
 function ptMeuAbrir(id){
   const s=(PTA.meus||[]).find(x=>x.id===id); if(!s) return; const n=(PTA.nc||{})[id]||0;
   if(["aceito","em_andamento","concluido"].includes(s.status)) return ptAcompanhar(s);
+  if(s.status==="aberto") return ptAbertoTela(s);
   const passos=[5,10,20,50];
   openModal(`<div class="modal-h">Serviço #${s.numero}</div><div class="modal-b" style="grid-template-columns:1fr;gap:12px">
     <div class="pt-serv-rota"><div><span>🏁</span>${esc(s.retirada.e)}</div>${s.paradas.map(p=>`<div><span>📦</span>${esc(p.e)}</div>`).join("")}</div>
@@ -3060,20 +3131,42 @@ async function ptAumentar(id, atual){
   closeModal(); toast("Valor aumentado para "+brl(r.data)+" e serviço reenviado!"); ptMeus();
 }
 async function ptCandidatos(id, numero){
+  const s=(PTA.meus||[]).find(x=>x.id===id); if(s&&s.status==="aberto") return ptAbertoTela(s);
   openModal(`<div class="modal-h">Interessados no serviço #${numero}</div><div class="modal-b" style="grid-template-columns:1fr" id="pcBox"><p class="muted">Carregando…</p></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button></div>`);
-  const r=await sbc.rpc("servico_candidatos",{p_id:id}); const box=$("#pcBox");
+  ptCandCarregar(id);
+}
+/* interessados: foto ou inicial, nome, verificado, moto e placa, distância e o botão Escolher na mesma linha */
+async function ptCandCarregar(id){
+  const r=await sbc.rpc("servico_candidatos",{p_id:id}); const box=$("#pcBox"); if(!box) return;
   if(r.error){ box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
-  const L=r.data||[]; if(!L.length){ box.innerHTML=`<p class="muted">Ninguém se candidatou ainda.</p>`; return; }
-  /* foto (selfie do cadastro) de quem se candidatou */
+  const L=r.data||[], n=$("#pcN"); if(n) n.textContent=L.length?String(L.length):"";
+  if(!L.length){ const s=(PTA.meus||[]).find(x=>x.id===id); box.innerHTML=`<p class="sv-nota" style="margin:0">Ninguém se candidatou ainda${s?" · "+ptFase(s):""}. Avisamos quando alguém aparecer.</p>`; return; }
   const fotos={}; const caminhos=L.map(c=>c.foto).filter(Boolean);
   if(caminhos.length){ try{ const u=await sbc.storage.from("documentos").createSignedUrls(caminhos,600); (u.data||[]).forEach((x,i)=>{ if(x&&x.signedUrl) fotos[caminhos[i]]=x.signedUrl; }); }catch(e){} }
-  box.innerHTML=`<p class="muted small" style="margin:0">Escolha quem vai fazer o serviço. Todos têm cadastro verificado pelo Soltou, Pegou.</p>`+L.map(c=>`<div class="pt-cand">
-      ${c.foto&&fotos[c.foto]?`<img class="pt-cand-av" src="${esc(fotos[c.foto])}" alt="Foto de ${esc(c.nome)}" style="object-fit:cover;padding:0">`:`<div class="pt-cand-av">${esc((c.nome||"?").trim()[0]||"?")}</div>`}
-      <div style="flex:1"><div class="pt-cand-n">${esc(c.nome)}</div> <span class="tag s-Concluída">✓ Verificado</span>
-        <div class="small">${esc(CAD_VEIC[c.veiculo]||"")}${c.modelo?" · "+esc(c.modelo):""} · placa ${esc(c.placa||"")}</div>
-        <div class="muted small">📍 a ${String(c.distancia_km??"?").replace(".",",")} km da retirada · ${c.servicos_feitos} serviço(s) feito(s) no Soltou, Pegou · interessado ${ptHa(c.criado_em)}</div></div>
-      <button class="btn in" onclick="ptEscolher('${id}','${c.prestador_id}',${JSON.stringify(esc(c.nome)).replace(/"/g,"&quot;")})">Escolher</button></div>`).join("");
+  if(!$("#pcBox")) return;
+  box.innerHTML=L.map(c=>`<div class="sv-cand">
+      ${c.foto&&fotos[c.foto]?`<img class="sv-av" src="${esc(fotos[c.foto])}" alt="Foto de ${esc(c.nome)}">`:`<div class="sv-av" aria-hidden="true">${esc((c.nome||"?").trim()[0]||"?")}</div>`}
+      <div><b>${esc(c.nome)}</b> <span class="sv-chip verde" style="font-size:11px">Verificado</span>
+        <small>${esc(c.modelo||CAD_VEIC[c.veiculo]||"")}${c.placa?" · "+esc(c.placa):""} · a ${String(c.distancia_km??"?").replace(".",",")} km</small>
+        <small>${c.servicos_feitos} serviço(s) no Soltou, Pegou · interessado ${ptHa(c.criado_em)}</small></div>
+      <button class="btn pt-quero" style="flex:none;padding:10px 14px" onclick="ptEscolher('${id}','${c.prestador_id}',${JSON.stringify(esc(c.nome)).replace(/"/g,"&quot;")})">Escolher</button></div>`).join("");
+}
+/* serviço aberto (ninguém escolhido ainda): interessados em cima, aumentar o valor, os endereços e o resto no "Mais" */
+function ptAbertoTela(s){
+  const pts=svPontos(s), rota=ptRotaUrl(s.veiculo,pts,false), passos=[5,10,20,50];
+  const mais=svMais([{txt:"🧾 Recibo para o cliente",on:`closeModal();ptRecibo('${s.id}')`},rota?{txt:"🗺 Rota no Maps",href:rota}:null,
+    {txt:"Cancelar serviço",on:`closeModal();ptCancelar('${s.id}','aberto',${s.numero})`,perigo:true}]);
+  svAbrir(svTopo({volta:"closeModal()",titulo:`#${s.numero} · Procurando motoboy`,sub:`${esc(CAD_VEIC[s.veiculo]||"")} · ${s.forma_pag==="dinheiro"?"dinheiro":"PIX"}${s.km?" · "+fmtKm(s.km):""} · ${ptFase(s).replace(/^\S+\s/,"")}`,valor:brl(s.valor)})
+    +`<div class="sv-corpo">
+      <div class="sv-card"><div class="sv-rot"><span>Interessados <span id="pcN"></span></span></div><div id="pcBox" style="display:flex;flex-direction:column;gap:10px"><p class="sv-nota" style="margin:0">Carregando…</p></div></div>
+      <div class="sv-card"><div class="sv-rot"><span>Ninguém bom? Aumente e reenvie</span></div>
+        <div class="sv-up">${passos.map(k=>`<button type="button" onclick="ptUpSet(${(Number(s.valor)+k).toFixed(2)})">+ ${brl(k)}</button>`).join("")}</div>
+        <div class="sv-acoes"><input class="pt-in" id="upVal" inputmode="decimal" style="flex:1;min-width:0;margin:0" placeholder="Novo valor (agora ${brl(s.valor)})" autocomplete="off"><button class="btn in" id="upBtn" style="flex:none" onclick="ptAumentar('${s.id}',${Number(s.valor)})">Reenviar</button></div>
+        <div class="sv-nota">O serviço volta para o topo da lista dos motoboys por 10 minutos e quem já se interessou recebe um aviso.${s.valor_inicial?` Começou em ${brl(s.valor_inicial)}.`:""}</div></div>
+      <div class="sv-card" style="padding:6px 12px"><div class="sv-linhas">${pts.map(p=>svLinha(p)).join("")}</div>${s.obs?`<div class="sv-obs" style="margin:4px 0 8px">${esc(s.obs)}</div>`:""}</div>
+    </div>`+svRodape(`<button class="btn sec sv-pri" onclick="closeModal()">Fechar</button>`,mais));
+  ptCandCarregar(s.id);
 }
 async function ptEscolher(id, prest, nome){
   const r=await sbc.rpc("servico_escolher",{p_id:id,p_prestador:prest});
@@ -3406,18 +3499,20 @@ function svTopo(o){ return `<div class="sv-topo"><div class="sv-topo-l">${svIb("
 /* barra de etapas: Aceito · Retirada · Entrega(s) · Fim */
 function svEtapas(t){ const P=t.paradas||[], r=t.retirada||{}, feitas=P.filter(p=>p.feito_em).length, st=t.status;
   const E=[["Aceito",st!=="aceito",st==="aceito"],["Retirada",!!r.feito_em,st==="em_andamento"&&!r.feito_em],
-    [P.length>1?`Entregas ${feitas}/${P.length}`:"Entrega",st==="concluido"||(P.length&&feitas===P.length),st==="em_andamento"&&!!r.feito_em&&feitas<P.length],["Fim",st==="concluido",false]];
+    [P.some(p=>p.t==="retirada")?`Paradas ${feitas}/${P.length}`:P.length>1?`Entregas ${feitas}/${P.length}`:"Entrega",st==="concluido"||(P.length&&feitas===P.length),st==="em_andamento"&&!!r.feito_em&&feitas<P.length],["Fim",st==="concluido",false]];
   return `<div class="sv-etapas" role="list" aria-label="Etapas do serviço">${E.map(([n,ok,on])=>`<div role="listitem" class="${ok?"ok":on?"on":""}"><i></i>${n}</div>`).join("")}</div>`; }
 /* endereço curto (rua, número) e o resto (bairro, cidade) */
 function svEndCurto(e){ const p=String(e||"").split(" - "), a=p[0].split(","); return a.length>2?a.slice(0,2).join(",").trim():p[0].trim(); }
 function svEndResto(e){ const t=String(e||""), c=svEndCurto(t); return t.slice(c.length).replace(/^[\s,\-–]+/,""); }
 /* pontos do serviço: retirada (i=0) e entregas (i=1..) */
-function svPontos(t){ const n=(t.paradas||[]).length; return [{...t.retirada,_i:0,_tipo:"Retirada"},...(t.paradas||[]).map((p,i)=>({...p,_i:i+1,_tipo:n>1?"Entrega "+(i+1):"Entrega"}))]; }
+function svPontos(t){ const P=t.paradas||[], nR=1+P.filter(p=>p.t==="retirada").length, nE=P.length-nR+1; let r=1,e=0;
+  return [{...t.retirada,_i:0,_ret:true,_tipo:nR>1?"Retirada 1":"Retirada"},...P.map((p,i)=>{ const ret=p.t==="retirada"; if(ret) r++; else e++;
+    return {...p,_i:i+1,_ret:ret,_tipo:ret?"Retirada "+r:(nE>1?"Entrega "+e:"Entrega")}; })]; }
 /* horário previsto (~22:28) ou real (✓ 22:14) de um ponto, a partir das previsões do servidor */
 function svPrevTxt(x,i){ if(!x) return ""; const p=i===0?x.retirada:(x.entregas||[])[i-1]; if(!p) return ""; return p.real?"✓ "+hhmm(p.real):p.prev?"~"+hhmm(p.prev):""; }
 /* uma linha de ponto: feito (✓), atual (laranja) ou a fazer. idPrv liga o horário às previsões */
 function svLinha(p,o){ o=o||{}; const feito=!!p.feito_em, h=feito?hhmm(p.feito_em):(o.idPrv&&PRV[o.idPrv]?svPrevTxt(PRV[o.idPrv],p._i):"");
-  const quem=feito&&p.nome?` · ${p._i===0?"entregue por":"recebido por"} ${esc(p.nome)}`:"";
+  const quem=feito&&p.nome?` · ${p._ret?"entregue por":"recebido por"} ${esc(p.nome)}`:"";
   return `<div class="sv-lin ${feito?"ok":o.on?"on":""}"><span class="sv-mk">${feito?SV_ICO.ok:"<i></i>"}</span><span class="sv-tx">${p._tipo} · ${esc(svEndCurto(p.e))}${quem}</span><span class="sv-h"${!feito&&o.idPrv?` data-prvt="${o.idPrv}" data-pi="${p._i}"`:""}>${h}</span></div>`; }
 /* botão "Mais" com o menu de opções. itens: [{txt, on} | {txt, href} | {nota} | {txt, on, perigo:true}] */
 function svMais(itens,baixo){ const L=(itens||[]).filter(Boolean); if(!L.length) return "";
@@ -3553,13 +3648,19 @@ function ptExecAcoes(t,p){
     <button class="sv-foto" type="button" onclick="document.getElementById('${id}').click()">${SV_ICO.foto}<span>${txt}${opc?` <small>(opcional)</small>`:""}</span></button>`;
   if(!p.chegou_em) return {
     campos:`<div class="sv-nota" id="exPerto"></div>${foto("chFoto","Foto da frente do local",true,"chFotoEscolhida",true)}<div id="chFotoPrev"></div><div id="exPertoForcar"></div>`,
-    botao:`<button class="btn pt-big pt-go sv-pri" id="exChegou" data-id="${t.id}" data-ponto="${p._i}" data-la="${p.la==null?"":p.la}" data-lo="${p.lo==null?"":p.lo}" data-rot="${p._i===0?"na retirada":"no destino"}" disabled onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._i===0?"na retirada":"no destino"}</button>`};
+    botao:`<button class="btn pt-big pt-go sv-pri" id="exChegou" data-id="${t.id}" data-ponto="${p._i}" data-la="${p.la==null?"":p.la}" data-lo="${p.lo==null?"":p.lo}" data-rot="${p._ret?"na retirada":"no destino"}" disabled onclick="ptChegou('${t.id}',${p._i})">📍 Cheguei ${p._ret?"na retirada":"no destino"}</button>`};
   const {g,v}=PT_ESP(), chip=`<span class="sv-chip" id="exEsp" data-ini="${esc(p.chegou_em)}">Espera 00:00</span>`, nota=`<div class="sv-nota">Espera grátis até ${g} min; depois ${brl(v)} por minuto, somado ao seu repasse.</div>`;
   if(p._i===0) return {chip,
     campos:`<label class="sv-campo">Quem entregou a carga
         <div class="sv-lado"><input class="pt-in" id="exNome" maxlength="80" placeholder="Ex.: Maria da recepção" autocomplete="off"><input type="file" id="retFoto" accept="image/*" style="display:none" onchange="retFotoEscolhida(this)">${svIb("foto","Tirar foto da carga (opcional)","document.getElementById('retFoto').click()")}</div></label>
       <div id="retFotoPrev"></div>${nota}`,
     botao:`<button class="btn pt-big pt-go sv-pri" onclick="ptRetirei('${t.id}')">📦 Retirei a carga</button>`};
+  if(p._ret) return {chip,
+    campos:`<label class="sv-campo">Quem entregou a carga
+        <div class="sv-par"><input class="pt-in" id="exNome" maxlength="80" placeholder="Nome" aria-label="Nome de quem entregou a carga" autocomplete="off"><input class="pt-in" id="exRg" maxlength="16" placeholder="RG (opcional)" aria-label="RG de quem entregou (opcional)" autocomplete="off"></div></label>
+      <div class="sv-foto-l">${foto("exFoto","Foto da carga",true,"exFotoEscolhida",false)}</div>
+      <div id="exFotoPrev"></div>${nota}`,
+    botao:`<button class="btn pt-big pt-go sv-pri" data-entregar="1" onclick="ptEntreguei('${t.id}',${p._i},1)">📦 Retirei a carga</button>`};
   return {chip,
     campos:`<div class="sv-campo">Quem recebeu
         <div class="sv-par"><input class="pt-in" id="exNome" maxlength="80" placeholder="Nome completo" aria-label="Nome de quem recebeu" autocomplete="off"><input class="pt-in" id="exRg" maxlength="16" placeholder="RG" aria-label="RG de quem recebeu" autocomplete="off"></div></div>
@@ -3665,11 +3766,13 @@ async function fotoReduzir(file){ /* JPEG de até 1280 px: leve para enviar pelo
 function exFotoPrev(){ const pv=document.getElementById("exFotoPrev"); if(!pv) return;
   pv.innerHTML=EXFOTO?`<img src="${URL.createObjectURL(EXFOTO)}" alt="Foto da entrega" style="max-width:100%;max-height:180px;border-radius:10px;margin-top:6px">`:""; }
 function exFotoEscolhida(inp){ EXFOTO=(inp.files&&inp.files[0])||null; exFotoPrev(); }
-async function ptEntreguei(id,i){
-  const n=val("exNome"), rg=val("exRg"); if(n.length<2){ toast("Digite o nome de quem recebeu"); return; } if(rg.replace(/\W/g,"").length<5){ toast("Digite o RG de quem recebeu"); return; }
-  const sem=!!(document.getElementById("exSemFoto")&&document.getElementById("exSemFoto").checked);
+async function ptEntreguei(id,i,ret){   /* ret: ponto de retirada no meio da rota (nome obrigatório; RG e foto opcionais) */
+  const n=val("exNome"), rg=val("exRg"); if(n.length<2){ toast(ret?"Digite o nome de quem entregou a carga":"Digite o nome de quem recebeu"); return; }
+  if(!ret&&rg.replace(/\W/g,"").length<5){ toast("Digite o RG de quem recebeu"); return; }
+  if(ret&&rg&&rg.replace(/\W/g,"").length<5){ toast("RG incompleto. Corrija ou deixe em branco"); return; }
+  const sem=ret?!EXFOTO:!!(document.getElementById("exSemFoto")&&document.getElementById("exSemFoto").checked);
   if(!EXFOTO&&!sem){ toast("Tire a foto da entrega (ou marque que não foi possível)"); return; }
-  const b=document.querySelector("[data-entregar]"); const volta=()=>{ if(b){ b.disabled=false; b.textContent="✅ Entreguei"; } };
+  const b=document.querySelector("[data-entregar]"); const volta=()=>{ if(b){ b.disabled=false; b.textContent=ret?"📦 Retirei a carga":"✅ Entreguei"; } };
   if(b){ b.disabled=true; b.textContent="Enviando…"; }
   let caminho=null;
   if(EXFOTO&&!sem){
@@ -3692,7 +3795,7 @@ async function ptEntreguei(id,i){
       <p style="margin:0">Todas as entregas desse serviço foram registradas e ele já está marcado como concluído.</p>
       <div class="modal-f"><button class="btn" onclick="closeModal()">Ok, confirmo a finalização</button></div></div>`);
   } else {
-    toast("Entrega registrada");
+    toast(ret?"Retirada registrada":"Entrega registrada");
   }
 }
 /* foto de uma parada (retirada ou entrega — quem soltou, quem pegou e a equipe veem) */
@@ -3758,10 +3861,10 @@ async function ptRastLigar(id){
 function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ R.ch&&sbc.removeChannel(R.ch); }catch(e){} try{ if(window.SPNativo&&SPNativo.rastreioDesligar) SPNativo.rastreioDesligar(); }catch(e){} PTA.rast=null; }
 /* progresso do serviço (quem enviou e a RL) */
 function ptProgresso(s){
-  const pts=[{...s.retirada,_l:"Retirada"},...s.paradas.map((p,i)=>({...p,_l:s.paradas.length>1?"Entrega "+(i+1):"Entrega"}))];
+  const pts=svPontos(s).map(p=>({...p,_l:p._tipo}));
   const hr=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   return `<div class="ex-prog">${pts.map((p,i)=>`<div class="${p.feito_em?"ok":p.chegou_em?"on":""}"><span>${p.feito_em?"✓":p.chegou_em?"⏱":"○"}</span><div><b>${p._l}</b> · ${esc(String(p.e).split(",").slice(0,2).join(","))}
-      ${p.feito_em?`<div class="muted">${i===0?"Entregue por":"Recebido por"} <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${hr(p.feito_em)}${p.espera_min>0?` · espera ${p.espera_min} min`:""}${p.foto&&s.id?` · <a href="#" class="no-print" onclick="fotoVer('${s.id}',${i});return false">📷 ver foto</a>`:i>0&&p.sem_foto?" · sem foto":""}</div>`:p.chegou_em?`<div class="muted">Motoboy chegou às ${hr(p.chegou_em)}</div>`:""}</div></div>`).join("")}</div>
+      ${p.feito_em?`<div class="muted">${p._ret?"Entregue por":"Recebido por"} <b>${esc(p.nome||"")}</b>${p.rg?" · RG "+esc(p.rg):""} · ${hr(p.feito_em)}${p.espera_min>0?` · espera ${p.espera_min} min`:""}${p.foto&&s.id?` · <a href="#" class="no-print" onclick="fotoVer('${s.id}',${i});return false">📷 ver foto</a>`:i>0&&p.sem_foto?" · sem foto":""}</div>`:p.chegou_em?`<div class="muted">Motoboy chegou às ${hr(p.chegou_em)}</div>`:""}</div></div>`).join("")}</div>
     ${Number(s.espera_valor)>0?`<div class="small">Espera cobrada: <b>${s.espera_min} min = ${brl(s.espera_valor)}</b> · total ao motoboy <b>${brl(Number(s.valor)+Number(s.espera_valor))}</b></div>`:""}`;
 }
 async function ptComprovante(id){
