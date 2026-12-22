@@ -777,9 +777,12 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pt-env2 .pt-tiles button{flex-direction:row;gap:6px;padding:8px 12px;border-radius:999px;font-size:12.5px;white-space:nowrap;flex:none}.pt-env2 .pt-tiles i{font-size:15px}
 .pt-tog{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pt-tog .pt-enc{padding:8px 10px;font-size:13px;border-radius:14px}.pt-tog .pt-sw{transform:scale(.85);transform-origin:right center}
 .pt-togh{display:none}.pt-togh.on{display:block}
-/* opções em 2 linhas: Agora/PIX em cima; retorno, encaixe e atalhos numa linha só embaixo */
-.pt-env2 .pt-opc{margin-top:2px}.pt-env2 .pt-opc .pt-ch{background:#1d2b3a;color:#fff;border:1.5px solid #2b3d50}
-.pt-env2 .pt-opc .pt-ch.on{background:#e85d04;border-color:#e85d04}.pt-env2 .pt-opc .pt-ch:disabled{opacity:.45}
+/* opções em 2 linhas no mesmo padrão: a 2ª linha usa o mesmo trilho, altura e botões de Agora/PIX */
+.pt-env2 .pt-opc{display:grid;grid-template-columns:1fr 1fr 1fr 40px;gap:3px;background:#1d2b3a;padding:3px;border-radius:14px}
+.pt-env2 .pt-opc>button,.pt-env2 .pt-opc .sv-ib{background:transparent;color:#cfd8e1;border:0;border-radius:11px;padding:7px 2px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;height:28px;line-height:1;display:flex;align-items:center;justify-content:center;gap:4px}
+.pt-env2 .pt-opc>button.on{background:#e85d04;color:#fff}.pt-env2 .pt-opc>button:disabled{opacity:.45}
+.pt-env2 .pt-opc .sv-mais{display:flex}.pt-env2 .pt-opc .sv-ib{width:40px;height:auto;padding:0}.pt-env2 .pt-opc .sv-ib svg{width:18px;height:18px}
+.pt-env2 .pt-opc .sv-menu{color:var(--ink)}
 body.so-env-dark #peRes .pt-stp-n{color:#6b7280!important}body.so-env-dark #peRes .pt-stp-n b{color:#1f1f1f!important}
 /* lista "Meus serviços" e serviço aberto */
 .sv-abas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f2f3f5;border-radius:12px;padding:3px}
@@ -2495,7 +2498,7 @@ function ptEnviarTela(){
         <div class="pt-seg" id="peQuando"><button type="button" data-q="agora" class="${PTA.quando==="agora"?"on":""}" onclick="ptQuando('agora')">Agora</button><button type="button" data-q="agendar" class="${PTA.quando==="agendar"?"on":""}" onclick="ptQuando('agendar')">Agendar</button></div>
         <div class="pt-seg" id="peFp"><button type="button" data-v="pix" class="${(PTA.fpag||"pix")==="pix"?"on":""}" onclick="ptFpSet('pix')">PIX</button><button type="button" data-v="dinheiro" class="${PTA.fpag==="dinheiro"?"on":""}" onclick="ptFpSet('dinheiro')">Dinheiro</button></div>
       </div>
-      <div class="pt-tiles pt-opc"><button type="button" id="peRetT" class="pt-ch ${PTA.retorno?"on":""}" role="switch" aria-checked="${!!PTA.retorno}" onclick="ptRetSet(!PTA.retorno)"><i>🔁</i>Com retorno</button><button type="button" id="peEncT" class="pt-ch ${PTA.encaixeEsc?"on":""}" role="switch" aria-checked="${!!PTA.encaixeEsc}" onclick="ptEncSet(!PTA.encaixeEsc)"><i>⚡</i>Encaixe</button><button type="button" onclick="ptFavoritos()"><i>⭐</i>Favoritos</button><button type="button" onclick="ptAtalho('mapa')"><i>📍</i>Mapa</button><button type="button" onclick="ptSalvarEnd()"><i>📌</i>Salvar endereço</button><button type="button" onclick="ptRecibo()"><i>🧾</i>Recibo</button></div>
+      <div class="pt-opc"><button type="button" id="peRetT" class="${PTA.retorno?"on":""}" role="switch" aria-checked="${!!PTA.retorno}" onclick="ptRetSet(!PTA.retorno)">🔁 Retorno</button><button type="button" id="peEncT" class="${PTA.encaixeEsc?"on":""}" role="switch" aria-checked="${!!PTA.encaixeEsc}" onclick="ptEncSet(!PTA.encaixeEsc)">⚡ Encaixe</button><button type="button" onclick="ptFavoritos()">⭐ Favoritos</button>${svMais([{txt:"📍 Marcar no mapa",on:"ptAtalho('mapa')"},{txt:"📌 Salvar endereço",on:"ptSalvarEnd()"},{txt:"🧾 Recibo",on:"ptRecibo()"}])}</div>
       <input type="datetime-local" class="pt-in" id="peAg" style="display:${PTA.quando==="agendar"?"":"none"};margin-top:2px" onchange="ptSujo()">
       <p class="muted small" id="peAgDica" style="display:${PTA.quando==="agendar"?"":"none"};margin:0">📅 Agendado: o <b>primeiro motoboy que aceitar</b> já fica com o serviço. Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
       <div class="muted small pt-togh ${PTA.retorno?"on":""}" id="peRetH">No final, volta para o <b>mesmo endereço da retirada</b>.</div>
