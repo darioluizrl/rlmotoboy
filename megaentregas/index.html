@@ -1583,11 +1583,11 @@ function telaLogin(modo, email){
   const topo=`<div style="text-align:center;padding:22px 20px 6px"><img src="${CT_?LOGO_ME:LOGO}" style="width:84px;height:84px;border-radius:${CT_?20:14}px"><h2 style="margin:10px 0 2px">${CT_?"Soltou, Pegou":"RL Motoboy"}</h2><p class="muted small" style="margin:0">${CT_?"Entregas rápidas":"Controle Logístico"}</p></div>`;
   if(modo==="removido"||modo==="bloqueado"){
     box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0;text-align:center">Olá, <b>${esc(email||"")}</b>.<br>${modo==="removido"?"Seu acesso a este sistema foi <b>encerrado</b>.":"Seu acesso está <b>bloqueado</b> no momento."}</p>
-      <p class="muted small" style="margin:0;text-align:center">Se acha que é um engano, fale com a RL Motoboy.</p></div>
+      <p class="muted small" style="margin:0;text-align:center">Se acha que é um engano, fale com a ${CT_?"Soltou, Pegou":"RL Motoboy"}.</p></div>
       <div class="modal-f"><button class="btn sec" onclick="sbSair()">Sair</button></div>`; return;
   }
   if(modo==="aguardando"){
-    box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0;text-align:center">Olá, <b>${esc(email||"")}</b>!<br>Seu acesso foi criado e está <b>aguardando liberação</b> do administrador da RL.</p>
+    box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0;text-align:center">Olá, <b>${esc(email||"")}</b>!<br>Seu acesso foi criado e está <b>aguardando liberação</b> do administrador${CT_?"":" da RL"}.</p>
       <p class="muted small" style="margin:0;text-align:center">Depois de liberado, clique em “Já fui liberado”.</p></div>
       <div class="modal-f"><button class="btn sec" onclick="sbSair()">Sair</button><button class="btn" onclick="location.reload()">Já fui liberado</button></div>`; return;
   }
@@ -1776,7 +1776,7 @@ async function telaConvite(){ $("#login").classList.add("sp-fundo");
   }
   box.innerHTML=topo+`<form id="cvF"><div class="modal-b" style="grid-template-columns:1fr">
     <div class="eco" style="text-align:center">Você foi convidado como <b>${esc(CAD_TIPO[tipo])}</b></div>
-    <p class="muted small" style="margin:0">1. Crie sua conta com e-mail e senha · 2. Confirme o e-mail · 3. Preencha seus dados e envie os documentos · 4. A RL confere e aprova.</p>
+    <p class="muted small" style="margin:0">1. Crie sua conta com e-mail e senha · 2. Confirme o e-mail · 3. Preencha seus dados e envie os documentos · 4. A Soltou, Pegou confere e aprova.</p>
     <div><label>E-mail</label><input type="email" id="lgE" required autocomplete="username"></div>
     <div><label>Senha (mínimo 6 caracteres)</label><input type="password" id="lgP" minlength="6" required autocomplete="new-password"></div>
     <p class="small" id="lgM" style="margin:0;color:var(--bad)"></p>
@@ -7275,7 +7275,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="8088c97150";
+<script>(function(){var V="0f76262c8c";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
