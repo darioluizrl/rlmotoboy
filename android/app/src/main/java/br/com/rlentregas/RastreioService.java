@@ -41,7 +41,10 @@ public class RastreioService extends Service implements LocationListener {
     static final String PREFS = "sp_rast";
     static final String CANAL = "sp_rastreio1";
     static final int ID_FIXO = 2;
-    static final long INTERVALO_MS = 5_000;   // manda a posição a cada 5 s
+    /* manda a posição a cada 9 s. O banco (rastreio_posicao) só grava se a última posição tem mais de 8 s:
+       com 5 s, metade das chamadas era descartada e a posição saía a cada 10 s; com 9 s ela sai a cada 9 s
+       e o app faz 44% menos chamadas (menos bateria, internet e carga no banco). */
+    static final long INTERVALO_MS = 9_000;
 
     private LocationManager lm;
     private HandlerThread fio;
