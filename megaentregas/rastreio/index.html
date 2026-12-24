@@ -39,6 +39,14 @@ body.embed .top{display:none}body.embed .ops{height:calc(100vh - 24px)}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const CFG={url:"https://glkltcsulanqsbzpwcdf.supabase.co",key:"sb_publishable_8h9FIs5NBKLtTajVgs4FxA_MIMPOmJ1"};
+/* se o Leaflet (mapa) não carregou (internet fraca, unpkg fora), a página ficava em branco com "L is not defined".
+   Agora troca por um L "vazio" que aceita qualquer chamada, e no lugar do mapa aparece um aviso; o status da entrega continua. */
+const SEM_MAPA=!window.L;
+if(SEM_MAPA){ const aviso=()=>{ const m=document.getElementById("map"); if(m&&!m.dataset.sem){ m.dataset.sem="1"; m.style.height="auto"; m.style.minHeight="0"; m.style.padding="14px"; m.style.background="#fff";
+    m.textContent="O mapa não carregou agora (internet fraca). A situação da entrega continua atualizando aqui."; } };
+  const nada=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>"":k==="then"?undefined:nada, apply:()=>{ aviso(); return nada; }});
+  window.L=nada; }
+if(!window.supabase){ document.getElementById("app").innerHTML='<div class="st err">Não foi possível carregar o rastreio (internet fraca).<small><a href="" onclick="location.reload();return false">Tocar aqui para tentar de novo</a></small></div>'; throw new Error("supabase-js não carregou"); }
 const sb=supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false}});
 const $=s=>document.querySelector(s), app=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

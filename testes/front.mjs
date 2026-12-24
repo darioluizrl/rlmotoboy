@@ -66,13 +66,14 @@ const SHIM_MOCK = `
     return r; };
   return c; }; })();`;
 
-async function abrir(u, pagina) {
+async function abrir(u, pagina, op = {}) {
   const ctx = await browser.newContext({ viewport: { width: VW, height: 844 }, geolocation: { latitude: -23.6944, longitude: -46.5654 }, permissions: ['geolocation'] });
   await ctx.addInitScript(INIT);
   /* nunca deixa o teste falar com o banco de verdade (nem pelo canal ao vivo) */
   if (ctx.routeWebSocket) await ctx.routeWebSocket(/^wss?:\/\/(?!127\.0\.0\.1)/, ws => ws.close());
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, rt => {
     const url = rt.request().url();
+    if (op.semLeaflet && /leaflet/.test(url)) return rt.abort('blockedbyclient');
     if (temLeaflet && /unpkg\.com\/leaflet@1\.9\.4\/dist\/leaflet\.(js|css)/.test(url)) return rt.fulfill({ path: path.join(LEAFLET_DIR, url.endsWith('.css') ? 'leaflet.css' : 'leaflet.js') });
     if (/chart\.umd/.test(url) && fs.existsSync(path.join(LIBS_LOCAL, 'chart.umd.js'))) return rt.fulfill({ path: path.join(LIBS_LOCAL, 'chart.umd.js') });
     if (/supabase-js@[0-9.]+\/dist\/umd\/supabase(\.min)?\.js/.test(url)) return rt.fulfill({ path: path.join(ROOT, 'lib/supabase.js') });
@@ -216,6 +217,28 @@ for (const u of ['moto1', 'loja', 'dono']) {
   }
 }
 
+/* ---------- avisos por cima da tela no app de motoboy/quem solta (a regra so-portal escondia todos) ---------- */
+for (const u of ['moto1', 'loja']) {
+  const s = await abrir(u);
+  await s.p.route(/versao\.txt/, rt => rt.fulfill({ body: 'versao-de-teste-' + Date.now() }));
+  s.setOnde('avisos por cima');
+  await s.p.evaluate(() => { CM.fila = [{ id: 999, titulo: 'Comunicado de teste', texto: 'texto' }]; CM.aberto = null; cmMostrar(); });
+  await s.ctx.setOffline(true); await s.p.waitForTimeout(600);
+  await s.p.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await s.p.waitForTimeout(2500);
+  const vis = await s.p.evaluate(() => Object.fromEntries(['cmOv', 'rlOffline'].map(id => { const d = document.getElementById(id); return [id, !!d && d.getBoundingClientRect().height > 0]; })));
+  for (const [id, ok] of Object.entries(vis)) if (!ok) s.erros.push({ u, onde: 'avisos por cima', tipo: 'aviso invisível', txt: `#${id} não aparece para ${u}` });
+  await s.ctx.setOffline(false); await s.p.waitForTimeout(500);
+  if (await s.p.evaluate(() => !!document.getElementById('rlOffline'))) s.erros.push({ u, onde: 'avisos por cima', tipo: 'aviso preso', txt: 'faixa Sem internet não sumiu quando a conexão voltou' });
+  /* botão "Atualização disponível": força a checagem de versão (o app confere ao voltar para a tela) */
+  await s.p.evaluate(() => { const ev = new Event('visibilitychange'); document.dispatchEvent(ev); });
+  await s.p.waitForTimeout(1500);
+  const nova = await s.p.evaluate(() => { const d = document.getElementById('rlNova'); return d ? d.getBoundingClientRect().height > 0 : null; });
+  if (nova === false) s.erros.push({ u, onde: 'avisos por cima', tipo: 'aviso invisível', txt: `botão "Atualização disponível" existe mas não aparece para ${u}` });
+  if (nova === null) console.log(`aviso: botão de atualização não foi criado no teste (${u})`);
+  todos.push(...s.erros); await s.ctx.close();
+}
+
 /* ---------- app de verdade (sem demo) com o servidor fora do ar: a mensagem tem que ser em português ---------- */
 {
   const s = await abrir(null);
@@ -236,6 +259,25 @@ for (const u of ['moto1', 'loja', 'dono']) {
 for (const pg of ['megaentregas/rastreio/index.html?v=' + 'a'.repeat(32) + '&e=' + 'b'.repeat(32), 'megaentregas/rastreio/index.html?v=' + 'a'.repeat(32), 'megaentregas/rastreio/index.html?ops=1', 'megaentregas/rastreio/index.html', 'baixar/index.html', 'inicio/index.html']) {
   const s = await abrir(null, pg); s.setOnde(pg); await s.p.waitForTimeout(2500);
   if (await telaVazia(s.p)) s.erros.push({ u: '-', onde: pg, tipo: 'tela em branco', txt: '' });
+  todos.push(...s.erros); await s.ctx.close();
+}
+
+/* rastreio do cliente com o mapa (Leaflet) fora do ar: o status tem que aparecer mesmo assim */
+{
+  const pg = 'megaentregas/rastreio/index.html?v=' + 'a'.repeat(32) + '&e=' + 'b'.repeat(32);
+  const s = await abrir(null, pg, { semLeaflet: true }); s.setOnde('rastreio sem mapa'); await s.p.waitForTimeout(3000);
+  const st = await s.p.evaluate(() => ({ st: (document.querySelector('#stBox')?.innerText || '').trim(), sem: !!document.querySelector('#map[data-sem]') }));
+  if (!st.st) s.erros.push({ u: '-', onde: 'rastreio sem mapa', tipo: 'tela', txt: 'status da entrega não apareceu sem o mapa' });
+  if (!st.sem) s.erros.push({ u: '-', onde: 'rastreio sem mapa', tipo: 'tela', txt: 'aviso de mapa indisponível não apareceu' });
+  todos.push(...s.erros); await s.ctx.close();
+}
+/* chat aberto e fechado não deixa timer para trás */
+{
+  const s = await abrir('loja'); s.setOnde('chat');
+  const t0 = (await timers(s.p)).length;
+  for (let i = 0; i < 3; i++) { await s.p.evaluate(() => ptChat('d-101', 'Serviço #101 — conversa')); await s.p.waitForTimeout(700); await s.p.evaluate(() => { chatFechar(); closeModal(); }); }
+  const t1 = (await timers(s.p)).length;
+  if (t1 > t0) s.erros.push({ u: 'loja', onde: 'chat', tipo: 'vazamento de timer', txt: `${t0} → ${t1} setInterval depois de abrir/fechar o chat 3 vezes` });
   todos.push(...s.erros); await s.ctx.close();
 }
 

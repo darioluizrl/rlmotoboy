@@ -91,7 +91,9 @@ table.ptab{table-layout:fixed}table.ptab td{white-space:normal;word-break:break-
 .pt-otim input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--brand)}
 .pt-otim-ok{margin:8px 0;padding:8px 10px;border-radius:10px;background:#e8f7ee;color:#17603a;font-size:13px}
 .pt-n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:11px}
-body.so-portal>*:not(#login):not(#toast):not(.av-ban):not(script):not(#acBox):not(#ov){display:none!important}
+/* no app de motoboy/quem solta (so-portal) o resto da página some; o que precisa aparecer por cima tem que estar na lista:
+   avisos (.av-ban), faixa sem internet/sessão (.rl-faixa), "Atualização disponível" (#rlNova), APK novo (#apkAviso), comunicado (.cm-ov) */
+body.so-portal>*:not(#login):not(#toast):not(.av-ban):not(.rl-faixa):not(#rlNova):not(#apkAviso):not(.cm-ov):not(script):not(#acBox):not(#ov){display:none!important}
 body.so-portal #ov{z-index:95}
 .t-entrada{background:var(--in-l);color:var(--in)}
 .t-saida{background:var(--out-l);color:var(--out)}
@@ -1285,7 +1287,7 @@ function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.appe
 function notice(msg){ const n=$("#notice"); n.textContent=msg||""; n.classList.toggle("show",!!msg); }
 /* faixa fixa no alto da tela (sem internet, sessão terminou); some com faixaAviso(id,"") */
 function faixaAviso(id,txt,fn){ let d=document.getElementById(id); if(!txt){ if(d) d.remove(); return; }
-  if(!d){ d=document.createElement(fn?"button":"div"); d.id=id; d.setAttribute("role","status");
+  if(!d){ d=document.createElement(fn?"button":"div"); d.id=id; d.className="rl-faixa"; d.setAttribute("role","status");
     d.style.cssText="position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:10001;background:#16181d;color:#fff;border:0;border-radius:14px;padding:11px 14px;font:700 14px system-ui,sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35)";
     document.body.appendChild(d); }
   d.textContent=txt; d.onclick=fn||null; }
@@ -3209,14 +3211,16 @@ function ptChat(id, titulo){
     const r=await sbc.rpc("chat_enviar",{p_id:id,p_texto:t}); if(r.error){ toast(r.error.message); $("#chatT").value=t; return; } chatCarregar(); };
   $("#chatT").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#chatF").requestSubmit(); } });
   chatCarregar();
-  try{ CHAT.ch=sbc.channel("chat-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"mensagens",filter:"servico_id=eq."+id},()=>chatCarregar()).subscribe(); }catch(e){}
-  CHAT.t=setInterval(()=>{ if(!$("#chatMsgs")){ chatFechar(); return; } chatCarregar(); },8000);
+  CHAT.rt=false; CHAT.tc=Date.now();
+  try{ CHAT.ch=sbc.channel("chat-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"mensagens",filter:"servico_id=eq."+id},()=>chatCarregar()).subscribe(st=>{ CHAT.rt=st==="SUBSCRIBED"; }); }catch(e){}
+  /* com o canal ao vivo ligado, as mensagens chegam na hora; a consulta fica só de reserva (30 s). Sem canal, 8 s como antes. */
+  CHAT.t=setInterval(()=>{ if(!$("#chatMsgs")){ chatFechar(); return; } if(CHAT.rt&&Date.now()-CHAT.tc<30000) return; chatCarregar(); },8000);
 }
 function chatFechar(){ clearInterval(CHAT.t); if(CHAT.ch){ try{ sbc.removeChannel(CHAT.ch); }catch(e){} } CHAT.ch=null; CHAT.id=null; }
 async function chatCarregar(){
   const id=CHAT.id, box=$("#chatMsgs"); if(!id||!box) return;
-  const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
-  if(r.error){ box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
+  CHAT.tc=Date.now(); const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
+  if(r.error){ if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
   const novas=r.data||[]; if(!CHAT.ult) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
   if(!novas.length) return;
   if(box.querySelector("p.muted")) box.innerHTML="";
