@@ -4029,13 +4029,13 @@ async function renderCadastros(){
     sbc.from("documentos").select("user_id,tipo"),
     sbc.from("membros").select("user_id,email,nome,papel")]);
   if(cv.error||pf.error){ $("#cadBox").innerHTML=`<p class="small" style="color:var(--bad);padding:12px 16px">${esc((cv.error||pf.error).message)}</p>`; return; }
-  CAD.convites=cv.data; CAD.perfis=pf.data; CAD.docs=dc.data||[]; CAD.membros=(mb&&mb.data)||[];
+  CAD.convites=cv.data; CAD.perfis=pf.data; CAD.docs=dc.data||[]; CAD.membros=(mb&&mb.data)||[]; cadDocsIndexar();
   const pend=CAD.perfis.filter(p=>p.status==="pendente").length;
   $("#cadPend").textContent=pend?`${pend} aguardando aprovação`:"";
   const lista=CAD.perfis.filter(p=>cadTipoTem(p,CAD.tipo)).filter(p=>!CAD.filtro||(CAD.filtro==="faltando"?cadFaltando(p).length>0:p.status===CAD.filtro));
   const nSt=k=>CAD.perfis.filter(p=>p.status===k).length, nFalta=CAD.perfis.filter(p=>cadFaltando(p).length).length;
   const kpis=[["Todos","",CAD.perfis.length],["Em análise","pendente",nSt("pendente")],["Com pendência","faltando",nFalta],["Aprovados","aprovado",nSt("aprovado")],["Recusados","recusado",nSt("recusado")],["Bloqueados","bloqueado",nSt("bloqueado")]];
-  const ndocs=u=>new Set(CAD.docs.filter(d=>d.user_id===u).map(d=>d.tipo)).size;
+  const ndocs=u=>(CAD.docsPor.get(u)||new Set()).size;
   const conv=CAD.convites.map(c=>{ const venc=c.expira_em&&new Date(c.expira_em)<new Date(); const ok=c.ativo&&!venc&&c.usos<c.usos_max;
     return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Motoboy / motorista":"Empresa / pessoa"}${c.ambos?`<div class="muted small">pega e solta</div>`:""}${c.para_user?`<div class="muted small">pessoal</div>`:""}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
       <td><span class="tag ${ok?"s-Concluída":"s-Cancelada"}">${ok?"Ativo":!c.ativo?"Desativado":venc?"Vencido":"Esgotado"}</span></td>
@@ -4086,6 +4086,8 @@ async function cadExcluir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid
   if(cams.length){ try{ await sbc.storage.from("documentos").remove(cams); }catch(e){} }
   toast("Cadastro excluído"); renderCadastros(); }
 /* o que falta em cada cadastro (campos e documentos obrigatórios) */
+/* documentos por pessoa num Map (antes cada linha varria a lista inteira de documentos: com 5 mil cadastros a tela levava ~2 s só nessa conta) */
+function cadDocsIndexar(){ const m=new Map(); (CAD.docs||[]).forEach(d=>{ let st=m.get(d.user_id); if(!st){ st=new Set(); m.set(d.user_id,st); } st.add(d.tipo); }); m._n=(CAD.docs||[]).length; CAD.docsPor=m; }
 function cadFaltando(p){
   if(p&&p.equipe) return [];
   const f=[], dig=v=>String(v||"").replace(/\D/g,"");
@@ -4100,7 +4102,8 @@ function cadFaltando(p){
     if(!p.cnh_validade) f.push("Validade da CNH"); else if(new Date(p.cnh_validade+"T23:59:59")<new Date()) f.push("CNH vencida");
   }
   if(!String(p.pix_chave||"").trim()) f.push("Chave PIX"); else { if(!String(p.pix_nome||"").trim()) f.push("Titular do PIX"); if(!String(p.pix_banco||"").trim()) f.push("Banco do PIX"); }
-  const tem=new Set((CAD.docs||[]).filter(d=>d.user_id===p.user_id).map(d=>d.tipo));
+  if(!CAD.docsPor||CAD.docsPor._n!==(CAD.docs||[]).length) cadDocsIndexar();
+  const tem=CAD.docsPor.get(p.user_id)||new Set();
   cadDocsNecessarios(p).filter(x=>x[2]&&!tem.has(x[0])).forEach(x=>f.push(x[1].split(" (")[0]));
   return f;
 }
