@@ -1204,7 +1204,7 @@ body.so-env-dark #peRes .pt-stp-n{color:#6b7280!important}body.so-env-dark #peRe
       <button class="btn sec" onclick="permCarregar()">Atualizar</button>
     </div>
     <div class="panel"><div class="tbl-wrap" id="permTab"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
-    <p class="muted small">Cada item é checado no servidor, não só escondido na tela. <b>Nº de membros</b> = lista de usuários da equipe. <b>Painel</b> = painel ao vivo com os números das corridas. <b>Financeiro</b> = créditos, recargas e repasses (hoje só o dono vê; aqui você pode abrir para alguém de confiança). <b>Ocorrências</b> = ocorrências, chat de suporte e cadastro/documentos de prestadores. <b>Gerenciar admins</b> = além do dono, só quem tiver esta marcada pode configurar as permissões dos outros administradores (nunca a própria, nunca a do dono) — só o dono concede ou retira essa permissão.</p>
+    <p class="muted small">Cada item é checado no servidor, não só escondido na tela. <b>Nº de membros</b> = lista de usuários da equipe. <b>Painel</b> = painel ao vivo com os números das corridas. <b>Financeiro</b> = créditos, recargas e repasses (hoje só o dono vê; aqui você pode abrir para alguém de confiança). <b>Ocorrências</b> = ocorrências, chat de suporte e cadastro/documentos de prestadores. <b>Gerenciar admins</b> = não tem mais efeito: esta tela e as permissões são só do dono.</p>
   </section>
 
   <!-- RELATÓRIOS -->
@@ -1287,7 +1287,7 @@ function show(v){
   if(!VIEWS.includes(v)) v="painel";
   if(S.papel==="orcamento" && v!=="painel") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
-  if(v==="permissoes" && S.papel!=="dono" && !S.podeGerenciarAdmins) v="painel";
+  if(v==="permissoes" && S.papel!=="dono") v="painel";   /* tela de permissões: só o dono (no "ver como adm" também some) */
   if(v==="calor" && S.papel!=="dono") v="painel";
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
   if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
@@ -1520,10 +1520,7 @@ async function sbIniciarSessao(session){
   if(window.RL_CENTRAL && ["dono","admin"].includes(S.papel)) document.body.classList.add("perfil-central");
   if(S.papel==="orcamento"){ document.body.classList.add("perfil-orc"); show("orcamentos"); }
   if(window.RL_CENTRAL && S.papel==="dono"){ const np=$("#navPerm"); if(np) np.style.display=""; }
-  else if(window.RL_CENTRAL && S.papel==="admin"){
-    try{ const r=await pz(sbc.rpc("tem_permissao",{p_chave:"gerenciar_admins"}),8000);
-      if(r.data===true){ S.podeGerenciarAdmins=true; const np=$("#navPerm"); if(np){ np.style.display=""; navMobileBuild(); } } }catch(e){}
-  }
+  else { const np=$("#navPerm"); if(np) np.remove(); }   /* admins (e o dono no "ver como adm") não veem a aba de permissões */
   navMobileBuild();
   try{ await sbCarregar(); }catch(e){ notice("Não foi possível carregar os dados: "+e.message); return null; }
   if(window.RL_CENTRAL && !mbToken()){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor&&r.data.valor.token) window.RL_MAPBOX_TOKEN=r.data.valor.token; }catch(e){} }
@@ -4741,7 +4738,7 @@ function render(){
   if(v==="v-orcamentos"){ renderOrcamentos(); renderCfg(); if(SB && !render._usu){ render._usu=1; renderUsuarios(); } }
   if(v==="v-clientes"){ renderRanking(); renderClientes(); }
   if(v==="v-config" && S.papel==="dono" && !render._cfg){ render._cfg=1; cfgCarregar(); cfgAba(CFGU.aba||"regras"); }
-  if(v==="v-permissoes" && (S.papel==="dono"||S.podeGerenciarAdmins)) permCarregar();
+  if(v==="v-permissoes" && S.papel==="dono") permCarregar();
   if(v==="v-calor" && S.papel==="dono") cfgCalorIniciar();
   if(v==="v-central" && document.body.classList.contains("perfil-central") && !render._ct){ render._ct=1; ctCarregar(); }
   if(v==="v-equipe"){ renderEquipe(); if(SB && window.RL_CENTRAL && ["admin","dono"].includes(S.papel) && !render._cad){ render._cad=1; renderCadastros(); setTimeout(()=>{render._cad=0;},15000); } }
