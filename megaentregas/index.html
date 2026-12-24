@@ -95,7 +95,9 @@ table.ptab{table-layout:fixed}table.ptab td{white-space:normal;word-break:break-
 .pt-otim input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--brand)}
 .pt-otim-ok{margin:8px 0;padding:8px 10px;border-radius:10px;background:#e8f7ee;color:#17603a;font-size:13px}
 .pt-n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:11px}
-body.so-portal>*:not(#login):not(#toast):not(.av-ban):not(script):not(#acBox):not(#ov){display:none!important}
+/* no app de motoboy/quem solta (so-portal) o resto da página some; o que precisa aparecer por cima tem que estar na lista:
+   avisos (.av-ban), faixa sem internet/sessão (.rl-faixa), "Atualização disponível" (#rlNova), APK novo (#apkAviso), comunicado (.cm-ov) */
+body.so-portal>*:not(#login):not(#toast):not(.av-ban):not(.rl-faixa):not(#rlNova):not(#apkAviso):not(.cm-ov):not(script):not(#acBox):not(#ov){display:none!important}
 body.so-portal #ov{z-index:95}
 .t-entrada{background:var(--in-l);color:var(--in)}
 .t-saida{background:var(--out-l);color:var(--out)}
@@ -1269,6 +1271,9 @@ function loadLocal(){
 }
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* texto dentro de string JS num atributo (onclick="f('...')"): o navegador desfaz o &#39; do esc() antes de rodar o JS,
+   então um apóstrofo no nome (ex.: "Pão D'Ouro") quebrava o botão. escJ escapa para JS e depois para HTML. */
+const escJ = v => esc(String(v ?? "").replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/\r?\n/g,"\\n"));
 const pad = n => String(n).padStart(2,"0");
 const today = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
 const nowHM = () => { const d=new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -1284,6 +1289,14 @@ function toastAcao(msg, rotulo, fn){ const t=$("#toast"); t.innerHTML=""; t.appe
   b.onclick=()=>{ t.classList.remove("show"); fn(); }; t.append(b); t.style.pointerEvents="auto"; t.classList.add("show"); clearTimeout(toast._t);
   toast._t=setTimeout(()=>{ t.classList.remove("show"); t.style.pointerEvents=""; },5000); }
 function notice(msg){ const n=$("#notice"); n.textContent=msg||""; n.classList.toggle("show",!!msg); }
+/* faixa fixa no alto da tela (sem internet, sessão terminou); some com faixaAviso(id,"") */
+function faixaAviso(id,txt,fn){ let d=document.getElementById(id); if(!txt){ if(d) d.remove(); return; }
+  if(!d){ d=document.createElement(fn?"button":"div"); d.id=id; d.className="rl-faixa"; d.setAttribute("role","status");
+    d.style.cssText="position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:10001;background:#16181d;color:#fff;border:0;border-radius:14px;padding:11px 14px;font:700 14px system-ui,sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35)";
+    document.body.appendChild(d); }
+  d.textContent=txt; d.onclick=fn||null; d.style.pointerEvents=fn?"auto":"none"; d.style.opacity=fn?"1":".93"; }   /* só aviso: o toque passa para os botões de baixo (Suporte, Sair) */
+window.addEventListener("offline",()=>faixaAviso("rlOffline","📵 Sem internet. O que você fizer agora pode não ser salvo — o app volta sozinho quando o sinal voltar."));
+window.addEventListener("online",()=>faixaAviso("rlOffline",""));
 
 /* ---------- navegação ---------- */
 const VIEWS = ["painel","calor","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config","permissoes"];
@@ -1450,6 +1463,22 @@ function telaCarregando(erro){
           :`<p class="muted">Carregando…</p>`}</div>`;
   $("#login").classList.add("show");
 }
+/* fetch usado pelo supabase: põe prazo (25 s no banco/login, 60 s nas funções; upload de arquivo sem prazo) e troca a
+   falha de rede por uma resposta 503 com mensagem em português. Antes, sem internet a tela mostrava
+   "TypeError: Failed to fetch" (ou ficava em "Carregando…" sem fim se o servidor não respondesse).
+   503 continua sendo "erro temporário" para o login, que tenta renovar a sessão de novo sozinho. */
+function sbFetch(url,opt){
+  const u=String((url&&url.url)||url), ms=/\/storage\/v1\//.test(u)?0:/\/functions\/v1\//.test(u)?60000:25000;
+  const ac=new AbortController(), sinal=opt&&opt.signal; let prazo=false;
+  if(sinal){ if(sinal.aborted) ac.abort(); else sinal.addEventListener("abort",()=>ac.abort(),{once:true}); }
+  const t=ms?setTimeout(()=>{ prazo=true; ac.abort(); },ms):null;
+  return fetch(url,{...(opt||{}),signal:ac.signal}).catch(e=>{
+    if(sinal&&sinal.aborted) throw e;   /* cancelado por quem pediu: deixa como está */
+    const m=prazo?"O servidor demorou para responder. Tente de novo em instantes."
+      :navigator.onLine===false?"Sem internet. Confira o sinal e tente de novo.":"Não foi possível falar com o servidor. Confira a internet e tente de novo.";
+    return new Response(JSON.stringify({message:m,msg:m,error_description:m,code:"rede"}),{status:503,headers:{"Content-Type":"application/json"}});
+  }).finally(()=>{ if(t) clearTimeout(t); });
+}
 function loadScriptT(src,ms){ return Promise.race([loadScript(src), new Promise((_,f)=>setTimeout(()=>f(new Error("tempo")),ms))]); }
 /* evita ficar preso no "Carregando..." pra sempre: se o pedido ao servidor não voltar em ms,
    desiste (rejeita) em vez de deixar o await pendurado indefinidamente numa conexão ruim */
@@ -1465,12 +1494,15 @@ async function initSupabase(){
   }
   if(!window.supabase){
     try{ await loadScriptT("../lib/supabase.js?v=2.119.2",12000); }
-    catch(e){ try{ await loadScriptT("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js",15000); }catch(e2){} }
+    catch(e){ try{ await loadScriptT("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js",15000); }catch(e2){} }
   }
   if(!window.supabase||!window.supabase.createClient){ telaCarregando(true); return null; }
-  sbc=window.supabase.createClient(SB.url, SB.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+  sbc=window.supabase.createClient(SB.url, SB.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}, global:{fetch:sbFetch}});
   if(window.RL_DEMO){ window.DEMO_SBC=sbc; window.DEMO_MM=MM; }
-  sbc.auth.onAuthStateChange((ev)=>{ if(ev==="PASSWORD_RECOVERY") telaLogin("nova"); });
+  sbc.auth.onAuthStateChange((ev)=>{ if(ev==="PASSWORD_RECOVERY") telaLogin("nova");
+    /* sessão que acabou sozinha (renovação recusada, saiu em outro aparelho): antes o app seguia aberto e tudo dava erro sem explicar */
+    else if(ev==="SIGNED_OUT" && !window.RL_SAINDO && ((typeof S!=="undefined"&&S.uid)||(typeof PT!=="undefined"&&PT.uid)))
+      faixaAviso("rlSessao","🔒 Sua sessão terminou. Toque aqui para entrar de novo.",()=>location.reload()); });
   let session=null;
   try{ const r=await pz(sbc.auth.getSession(),15000); session=r.data.session; }
   catch(e){ telaCarregando(true); return null; }
@@ -1571,7 +1603,7 @@ function emailCadastrar(){
     delete $("#ov").dataset.travado; closeModal(); toast("E-mail cadastrado ✅ Da próxima vez entre com "+a);
     const ub=$("#userBar span"); if(ub) ub.textContent="👤 "+a; };
 }
-async function sbSair(){ if(typeof ptEmServico==="function"&&ptEmServico()&&!PT.adm){ toast(PT_MSG_SERVICO); return; } lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
+async function sbSair(){ if(typeof ptEmServico==="function"&&ptEmServico()&&!PT.adm){ toast(PT_MSG_SERVICO); return; } lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} window.RL_SAINDO=true; try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="400px";
   const CT_=!!window.RL_CENTRAL;
@@ -1615,7 +1647,7 @@ function telaLogin(modo, email){
     }
     const {data,error}=await sbc.auth.signInWithPassword({email:em,password:pw});
     if(error){ $("#lgM").textContent=traduzAuth(error.message); $("#lgB").disabled=false;
-      if(/Email not confirmed/i.test(error.message)) $("#lgM").insertAdjacentHTML("beforeend",` <a href="#" onclick="sbReenviar('${esc(em)}');return false">Reenviar o e-mail de confirmação</a>`);
+      if(/Email not confirmed/i.test(error.message)) $("#lgM").insertAdjacentHTML("beforeend",` <a href="#" onclick="sbReenviar('${escJ(em)}');return false">Reenviar o e-mail de confirmação</a>`);
       return; }
     location.reload();
   };
@@ -1651,14 +1683,14 @@ async function renderUsuarios(){
   $("#usuPanel").style.display="";
   const {data,error}=await sbc.rpc("listar_usuarios");
   if(error){ box.innerHTML=`<p class="small" style="color:var(--bad)">${esc(error.message)}</p>`; return; }
-  const sel=(u)=>`<select style="width:auto;padding:5px 8px" onchange="usuAcao('liberar','${esc(u.email)}',this.value)">${Object.entries(PERFIS).map(([k,l])=>`<option value="${k}" ${u.papel===k?"selected":""}>${l}</option>`).join("")}</select>`;
+  const sel=(u)=>`<select style="width:auto;padding:5px 8px" onchange="usuAcao('liberar','${escJ(u.email)}',this.value)">${Object.entries(PERFIS).map(([k,l])=>`<option value="${k}" ${u.papel===k?"selected":""}>${l}</option>`).join("")}</select>`;
   box.innerHTML = `<table><tr><th>E-mail</th><th>Situação</th><th>Perfil</th><th></th></tr>`+data.map(u=>{
     const eu = sbc && u.email && $("#userBar").textContent.includes(u.email);
     if(u.liberado&&u.ativo) return `<tr><td>${esc(u.email)}${eu?' <span class="muted small">(você)</span>':""}</td><td><span class="tag s-Concluída">Liberado</span></td>
       <td>${eu?PERFIS[u.papel]:sel(u)}</td><td>${eu?"":`<button class="btn ghost sm" onclick="usuAcao('bloquear','${esc(u.user_id)}')">Bloquear</button>`}</td></tr>`;
     return `<tr><td>${esc(u.email)}</td><td>${u.liberado?'<span class="tag s-Cancelada">Bloqueado</span>':'<span class="tag s-Pendente">Aguardando liberação</span>'}</td>
-      <td colspan="2"><button class="btn sm in" onclick="usuAcao('liberar','${esc(u.email)}','orcamento')">Liberar só orçamentos</button>
-      <button class="btn sm sec" onclick="usuAcao('liberar','${esc(u.email)}','funcionario')">Liberar acesso completo</button></td></tr>`; }).join("")+`</table>`;
+      <td colspan="2"><button class="btn sm in" onclick="usuAcao('liberar','${escJ(u.email)}','orcamento')">Liberar só orçamentos</button>
+      <button class="btn sm sec" onclick="usuAcao('liberar','${escJ(u.email)}','funcionario')">Liberar acesso completo</button></td></tr>`; }).join("")+`</table>`;
 }
 async function usuAcao(a, x, papel){
   const r = a==="liberar" ? await sbc.rpc("liberar_usuario",{p_email:x,p_papel:papel}) : await sbc.rpc("bloquear_usuario",{p_user:x});
@@ -3185,14 +3217,16 @@ function ptChat(id, titulo){
     const r=await sbc.rpc("chat_enviar",{p_id:id,p_texto:t}); if(r.error){ toast(r.error.message); $("#chatT").value=t; return; } chatCarregar(); };
   $("#chatT").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#chatF").requestSubmit(); } });
   chatCarregar();
-  try{ CHAT.ch=sbc.channel("chat-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"mensagens",filter:"servico_id=eq."+id},()=>chatCarregar()).subscribe(); }catch(e){}
-  CHAT.t=setInterval(()=>{ if(!$("#chatMsgs")){ chatFechar(); return; } chatCarregar(); },8000);
+  CHAT.rt=false; CHAT.tc=Date.now();
+  try{ CHAT.ch=sbc.channel("chat-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"mensagens",filter:"servico_id=eq."+id},()=>chatCarregar()).subscribe(st=>{ CHAT.rt=st==="SUBSCRIBED"; }); }catch(e){}
+  /* com o canal ao vivo ligado, as mensagens chegam na hora; a consulta fica só de reserva (30 s). Sem canal, 8 s como antes. */
+  CHAT.t=setInterval(()=>{ if(!$("#chatMsgs")){ chatFechar(); return; } if(CHAT.rt&&Date.now()-CHAT.tc<30000) return; chatCarregar(); },8000);
 }
 function chatFechar(){ clearInterval(CHAT.t); if(CHAT.ch){ try{ sbc.removeChannel(CHAT.ch); }catch(e){} } CHAT.ch=null; CHAT.id=null; }
 async function chatCarregar(){
   const id=CHAT.id, box=$("#chatMsgs"); if(!id||!box) return;
-  const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
-  if(r.error){ box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
+  CHAT.tc=Date.now(); const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
+  if(r.error){ if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
   const novas=r.data||[]; if(!CHAT.ult) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
   if(!novas.length) return;
   if(box.querySelector("p.muted")) box.innerHTML="";
@@ -4881,7 +4915,7 @@ function renderClientes(){
   $("#tCli").innerHTML = list.length
     ? `<tr><th>Nome / empresa</th><th>WhatsApp</th><th>Endereço</th><th>Último serviço</th><th class="num">Serviços</th><th class="num">Faturado</th><th></th></tr>`+list.map(c=>{ const ms=S.movs.filter(m=>m.clienteId===c.id && m.status!=="Cancelada"); const ult=ms.reduce((a,m)=>m.data>a?m.data:a,""); return `<tr>
       <td><button class="lnk" onclick="openHist('${esc(c.id)}')">${esc(c.nome)}</button>${c.doc?`<div class="muted small">${esc(c.doc)}</div>`:""}</td><td>${esc(c.telefone)}</td><td class="wrap">${esc(c.endereco)}</td><td>${ult?fmtD(ult):'<span class="muted">—</span>'}</td><td class="num">${ms.length}</td><td class="num">${brl(ms.reduce((s,m)=>s+(Number(m.valor)||0),0))}</td>
-      <td><button class="btn sec sm" onclick="openHist('${esc(c.id)}')">📋 Histórico</button> <button class="btn ghost sm" onclick="openCli('${esc(c.id)}')">Editar</button><button class="btn ghost sm" onclick="askDel('clientes','${esc(c.id)}','o cliente ${esc(c.nome)}')">Excluir</button></td></tr>`;}).join("")
+      <td><button class="btn sec sm" onclick="openHist('${esc(c.id)}')">📋 Histórico</button> <button class="btn ghost sm" onclick="openCli('${esc(c.id)}')">Editar</button><button class="btn ghost sm" onclick="askDel('clientes','${escJ(c.id)}','o cliente ${escJ(c.nome)}')">Excluir</button></td></tr>`;}).join("")
     : `<tr><td class="empty">${S.clientes.length?"Nenhum cliente encontrado.":"Nenhum cliente cadastrado ainda. Você também pode cadastrar na hora de lançar o serviço."}</td></tr>`;
 }
 $("#cBusca").addEventListener("input",renderClientes);
@@ -4896,7 +4930,7 @@ function renderEquipe(){
     ? `<tr><th>Nome</th><th>Função</th><th>WhatsApp</th><th>PIX</th><th>Última corrida</th><th class="num">Corridas no mês</th><th class="num">A pagar no mês</th><th></th></tr>`+list.map(e=>{ const dm=doMes(e.id); return `<tr>
       <td><b>${esc(e.nome)}</b>${e.ativo===false?' <span class="tag s-Cancelada">Inativo</span>':""}${e.placa?`<div class="muted small">${esc(e.placa)}</div>`:""}</td><td>${tipoTag(e.tipo)}</td><td>${esc(e.telefone)}</td><td class="small">${esc(e.pix)}</td>
       <td>${ult(e.id)?fmtD(ult(e.id)):'<span class="muted">—</span>'}</td><td class="num">${dm.length}</td><td class="num"><b>${brl(dm.reduce((s,m)=>s+(Number(m.repasse)||0),0))}</b></td>
-      <td><button class="btn ghost sm" onclick="openEnt('${esc(e.id)}')">Editar</button><button class="btn ghost sm" onclick="askDel('equipe','${esc(e.id)}','${esc(e.nome)}')">Excluir</button></td></tr>`;}).join("")
+      <td><button class="btn ghost sm" onclick="openEnt('${esc(e.id)}')">Editar</button><button class="btn ghost sm" onclick="askDel('equipe','${escJ(e.id)}','${escJ(e.nome)}')">Excluir</button></td></tr>`;}).join("")
     : `<tr><td class="empty">${S.equipe.length?"Ninguém nesse filtro.":"Ninguém cadastrado ainda. Você também pode cadastrar na hora de lançar a corrida."}</td></tr>`;
 }
 $("#eFiltro").addEventListener("change",renderEquipe);
@@ -5109,7 +5143,7 @@ function askDel(key,id,label){
   let extra="";
   if(key==="clientes"){ const n=S.movs.filter(m=>m.clienteId===id).length; if(n) extra=`<p class="muted small full" style="margin:0">Há ${n} lançamento(s) desse cliente; eles continuam no histórico com o nome salvo.</p>`; }
   if(key==="equipe"){ const n=S.movs.filter(m=>m.entregadorId===id).length; if(n) extra=`<p class="muted small full" style="margin:0">Há ${n} lançamento(s) dessa pessoa; eles continuam no histórico. Se só parou de trabalhar, prefira marcar como Inativo.</p>`; }
-  openModal(`<div class="modal-h">Excluir</div><div class="modal-b"><p class="full" style="margin:0">Tem certeza que deseja excluir ${label}? Essa ação não pode ser desfeita.</p>${extra}</div>
+  openModal(`<div class="modal-h">Excluir</div><div class="modal-b"><p class="full" style="margin:0">Tem certeza que deseja excluir ${esc(label)}? Essa ação não pode ser desfeita.</p>${extra}</div>
   <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn danger" id="dOk">Excluir</button></div>`);
   $("#dOk").onclick=async()=>{ await remove(key,id); closeModal(); toast("Excluído"); };
 }
@@ -7142,8 +7176,8 @@ const CRED_TIPO={recarga:"Recarga",cortesia:"Cortesia",ajuste:"Ajuste",debito:"U
 async function spSaldoAtualizar(){ const el=$("#ptSaldo"); if(!el) return; try{ const r=await sbc.rpc("meu_saldo"); if(r.error) return; SPC.d=r.data; el.textContent=r.data.isento?"Grátis":credR(r.data.saldo); const b=el.closest("button"); if(b) b.classList.toggle("sp-cred-baixo",!r.data.isento&&r.data.cfg.cobrar&&Number(r.data.saldo)<Math.max(Number(r.data.cfg.creditos_envia)||1,Number(r.data.cfg.creditos_pega)||1)); }catch(e){} }
 async function spCarteira(){
   openModal(`<div class="modal-h">💳 Meu saldo</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted">Carregando…</p></div>`); $("#modal").style.maxWidth="560px";
-  const r=await sbc.rpc("meu_saldo"); if(r.error){ $("#modal .modal-b").innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
-  const d=SPC.d=r.data, c=d.cfg, vc=Number(c.valor_credito)||0.75, porOS=Math.max(Number(c.creditos_envia)||0,Number(c.creditos_pega)||0)||1;
+  const r=await sbc.rpc("meu_saldo"); if(r.error||!r.data){ const mb=$("#modal .modal-b"); if(mb) mb.innerHTML=`<p style="color:var(--bad)">${esc(r.error?r.error.message:"Não consegui ler o seu saldo agora. Tente de novo em instantes.")}</p>`; return; }
+  const d=SPC.d=r.data, c=d.cfg||{}, vc=Number(c.valor_credito)||0.75, porOS=Math.max(Number(c.creditos_envia)||0,Number(c.creditos_pega)||0)||1;
   const saldo=Number(d.saldo)||0, os=Math.floor(saldo/porOS);
   const ext=(d.extrato||[]).map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.obs&&!m.numero?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+ ":"− "}${brl(Math.abs(m.creditos)*vc)}</td></tr>`).join("");
   $("#modal").innerHTML=`<div class="modal-h">💳 Meu saldo</div><div class="modal-b" style="grid-template-columns:1fr">

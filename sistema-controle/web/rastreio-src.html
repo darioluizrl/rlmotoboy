@@ -35,14 +35,26 @@ body.embed .top{display:none}body.embed .ops{height:calc(100vh - 24px)}
 </style></head><body>
 <div class="top"><img src="__LOGO__" alt=""><div><b>__MARCA__</b><small id="sub">Rastreio da corrida</small></div></div>
 <div class="wrap" id="app"><div class="card muted">Carregando…</div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const CFG=__CFG__;
+/* se o Leaflet (mapa) não carregou (internet fraca, unpkg fora), a página ficava em branco com "L is not defined".
+   Agora troca por um L "vazio" que aceita qualquer chamada, e no lugar do mapa aparece um aviso; o status da entrega continua. */
+const SEM_MAPA=!window.L;
+if(SEM_MAPA){ const aviso=()=>{ const m=document.getElementById("map"); if(m&&!m.dataset.sem){ m.dataset.sem="1"; m.style.height="auto"; m.style.minHeight="0"; m.style.padding="14px"; m.style.background="#fff";
+    m.textContent="O mapa não carregou agora (internet fraca). A situação da entrega continua atualizando aqui."; } };
+  const nada=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>"":k==="then"?undefined:nada, apply:()=>{ aviso(); return nada; }});
+  window.L=nada; }
+if(!window.supabase){ document.getElementById("app").innerHTML='<div class="st err">Não foi possível carregar o rastreio (internet fraca).<small><a href="" onclick="location.reload();return false">Tocar aqui para tentar de novo</a></small></div>'; throw new Error("supabase-js não carregou"); }
 const sb=supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false}});
 const $=s=>document.querySelector(s), app=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const q=new URLSearchParams(location.search), M=q.get("m"), V=q.get("v");
+/* repete fn a cada ms só com a página visível (aba/celular em segundo plano não fica consultando o banco),
+   confere na hora quando a pessoa volta para a página, e para de vez quando parar() responder true */
+function repetir(fn,ms,parar){ const t=setInterval(()=>{ if(parar&&parar()){ clearInterval(t); return; } if(document.visibilityState!=="hidden") fn(); },ms);
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!(parar&&parar())) fn(); }); return t; }
 const TIPO={entrega:"Entrega",retirada:"Retirada",ambos:"Retirada e entrega"};
 /* Tempo real: o celular do motoboy transmite a posição no canal da corrida (nome = token secreto de acompanhamento).
    Quem tem o link de acompanhamento escuta o canal e vê a moto andar na hora. O banco continua recebendo a posição
@@ -137,7 +149,7 @@ async function acompanhar(){
   app.innerHTML=`<div id="stBox"></div><div id="map"></div><div class="card" id="info" style="margin-top:12px"></div>`;
   map=L.map("map",{zoomControl:true}).setView([-23.6,-46.57],11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
-  await atualizar(); setInterval(atualizar,5000);
+  await atualizar(); repetir(atualizar,5000,()=>ULT&&ULT.status==="finalizado");
   canal(V,p=>{ if(p.fim){ atualizar(); return; } if(p.lat==null) return;
     VIVO.t=Date.now(); try{ trilhaLive(p.lat,p.lon); }catch(e){}
     if(!mk) mk=L.marker([p.lat,p.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(map).bindPopup("Motoboy"); else deslizar(mk,p.lat,p.lon);
@@ -236,7 +248,7 @@ async function operacao(){
   map=L.map("map").setView([-23.6,-46.57],11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
   if(!OPS.length){ $("#lst").innerHTML=`<div class="st ag">Nenhum rastreio gerado ainda<small>Gere os links de rastreio nas O.S. do sistema.</small></div>`; return; }
-  await opsAtualizar(); setInterval(opsAtualizar,5000); setInterval(opsVivoTxt,1000);
+  await opsAtualizar(); repetir(opsAtualizar,5000); setInterval(opsVivoTxt,1000);
 }
 const OVIVO={};   /* v -> hora da última posição ao vivo */
 function opsOuvir(){
@@ -309,12 +321,15 @@ async function cliente(){
   app.innerHTML=`<div id="stBox"></div><div id="map"></div><div class="card" id="info" style="margin-top:12px"></div>`;
   cmap=L.map("map",{zoomControl:true}).setView([-23.6,-46.57],12);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(cmap);
-  await clAtualizar(); setInterval(clAtualizar,8000);
+  await clAtualizar(); repetir(clAtualizar,8000,()=>CL_FIM);
 }
+let CL_FIM=false, CL_POS=0;   /* entregue, cancelada ou link inválido: não precisa mais consultar */
 async function clAtualizar(){
   const {data:r,error}=await sb.rpc("rastreio_cliente",{p_ver:V,p_tok:E});
   if(error){ $("#stBox").innerHTML=`<div class="st err">Não foi possível carregar.<small>Tentando de novo…</small></div>`; return; }
-  if(!r){ $("#stBox").innerHTML=`<div class="st err">Link inválido ou expirado<small>Peça um novo link a quem enviou a sua entrega.</small></div>`; $("#info").innerHTML=""; return; }
+  if(!r){ CL_FIM=true; $("#stBox").innerHTML=`<div class="st err">Link inválido ou expirado<small>Peça um novo link a quem enviou a sua entrega.</small></div>`; $("#info").innerHTML=""; return; }
+  if(r.servico_status==="cancelado") CL_FIM=true;
+  if(r.feito_em){ CL_POS=(CL_POS||0)+1; if(CL_POS>15) CL_FIM=true; }   /* depois de entregue ainda confere ~2 min (a foto pode chegar depois) */
   if(r.marca){ $("#sub").textContent="Entrega de "+r.marca; document.title="Entrega de "+r.marca; }
   const prev=r.prev?new Date(r.prev):null, min=prev?Math.round((prev-new Date(r.agora))/60000):null;
   const seg=r.atualizado_em?Math.round((new Date(r.agora)-new Date(r.atualizado_em))/1000):null, semSinal=seg!=null&&seg>180;
