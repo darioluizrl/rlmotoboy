@@ -554,6 +554,26 @@ select tst.espera('E') as c5 \gset
 select tst.ok((select status from public.servicos where id = :'r5') = 'cancelado' and :'c5' like 'ERRO%',
   'C5 cancelar x iniciar: fica cancelado e o iniciar avisa [iniciar respondeu: ' || :'c5' || ']');
 
+-- C6: duas empresas escolhem o mesmo motoboy (fretes sem encaixe) ao mesmo tempo
+select set_config('request.jwt.claims', json_build_object('sub',tst.id('loja'),'role','authenticated')::text, false);
+set role authenticated;
+select tst.frete(jsonb_build_array(tst.p('Rua Corrida 6', -23.5670,-46.6900))) as r6 \gset
+select tst.como('loja2'); select tst.frete(jsonb_build_array(tst.p('Rua Corrida 7', -23.5670,-46.6900))) as r7 \gset
+reset role;
+update public.localizacoes set lat=-23.5650, lon=-46.6559, atualizado_em=now() where user_id=tst.id('moto4');
+set role authenticated;
+select tst.como('moto4'); select public.servico_candidatar(:'r6'), public.servico_candidatar(:'r7');
+reset role;
+select tst.con('L2','loja2');
+select dblink_exec('A', 'begin');
+select tst.r('A', format('select public.servico_escolher(%L,%L)', :'r6', tst.id('moto4')));
+select dblink_send_query('L2', format('select public.servico_escolher(%L,%L)', :'r7', tst.id('moto4')));
+select pg_sleep(0.7);
+select dblink_exec('A', 'commit');
+select tst.espera('L2') as c6 \gset
+select tst.ok((select count(*) from public.servicos where pego_por = tst.id('moto4') and status in ('aceito','em_andamento')) = 1,
+  'C6 duas empresas escolhem o mesmo motoboy ao mesmo tempo: ele fica com um frete só [2ª respondeu: ' || :'c6' || ']');
+
 select dblink_disconnect(x) from unnest(dblink_get_connections()) x;
 
 select 'verificações: ' || count(*) filter (where ok) || ' ok, ' || count(*) filter (where not ok) || ' falharam' from tst.log;

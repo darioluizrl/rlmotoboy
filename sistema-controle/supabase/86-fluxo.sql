@@ -209,6 +209,7 @@ begin
   todos := coalesce((cfg->>'minutos_para_todos')::int, 10);
   select * into loc from public.localizacoes where user_id = auth.uid();
   if loc.user_id is null or loc.atualizado_em < now() - interval '10 minutes' then raise exception 'Libere sua localização para se candidatar'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('sp-prestador:' || auth.uid()::text, 0));   -- fila com servico_escolher
   if not public._encaixe_ok(auth.uid(), s, loc.lat, loc.lon) then raise exception 'Você está com um serviço em andamento. Só dá para pegar outro se os dois aceitarem encaixe e forem no mesmo sentido.'; end if;
   dist := round(public._dist_km(loc.lat, loc.lon, (s.retirada->>'la')::double precision, (s.retirada->>'lo')::double precision)::numeric, 1);
   -- mesma regra da lista: raio inicial, depois de "amp" min o raio máximo, depois de "todos" min qualquer distância; agendado: todos
@@ -250,6 +251,8 @@ begin
   if not exists (select 1 from public.membros m join public.perfis p on p.user_id = m.user_id
                  where m.user_id = p_prestador and m.ativo and m.removido_em is null and p.status = 'aprovado') then
     raise exception 'Este candidato não está mais ativo. Escolha outro.'; end if;
+  -- uma decisão por motoboy de cada vez: duas empresas escolhendo o mesmo motoboy ao mesmo tempo ficam em fila
+  perform pg_advisory_xact_lock(hashtextextended('sp-prestador:' || p_prestador::text, 0));
   if exists (select 1 from public.servicos x where x.pego_por = p_prestador and x.status in ('aceito','em_andamento') and x.id <> p_id) then
     select l.lat, l.lon into la, lo from public.localizacoes l where l.user_id = p_prestador;
     if not public._encaixe_ok(p_prestador, s, coalesce(la, (s.retirada->>'la')::double precision), coalesce(lo, (s.retirada->>'lo')::double precision)) then
