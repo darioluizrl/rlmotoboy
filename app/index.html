@@ -791,7 +791,7 @@ body.so-env-dark #peRes .pt-stp-n{color:#6b7280!important}body.so-env-dark #peRe
 .pt-disp.on{background:linear-gradient(135deg,#c2410c,#9a3412)!important}.pt-disp.on span{color:rgba(255,255,255,.96)!important}
 .pt-disp .pt-sw{position:relative}.pt-disp .pt-sw::before{content:"";position:absolute;inset:-8px -6px}
 /* textos cinza da lista com contraste (antes 4,4:1 e 3,3:1) */
-.pt-ajus .muted,#prLista>.muted,.ps-meta,.rel-btn span{color:#5d6370}
+.pt-ajus .muted,#prLista>.muted,.ps-meta,.rel-btn span,.pt-vazio,body.so-portal:not(.so-env-dark) #ptConteudo .muted{color:#5d6370}
 .pt-ajus .btn{min-height:44px}
 /* cartão do frete: o "✕" repetia o "Não quero" do mesmo cartão e tinha só 32 px */
 .ps-x{display:none}
@@ -822,6 +822,8 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
   /* topo branco: botões claros (antes escuros) e com 44 px. Na aba Enviar (fundo escuro) as regras com !important continuam valendo */
   body.so-portal .pt-fixo .btn.sec{background:#fff;color:var(--ink);border-color:#e1e4e9;min-height:44px}
   body.so-portal .pt-fixo>div:first-child .btn{font-size:13px!important}
+  /* celular (até 420 px): o nome ao lado da logo sai para os 3 botões caberem numa linha só (a logo continua) */
+  @media(max-width:420px){body.so-portal .pt-fixo>div:first-child>div:not(:has(button)){display:none}}
   /* barra de baixo: rótulos com contraste (antes 2,5:1 e 3,6:1) */
   body.so-portal .pt-aba{color:#6b7280}body.so-portal .pt-aba.on{color:var(--brand-d)}
   /* janelas (modais), campos, entrada e cadastro do app: alvo de toque de 44 px no celular */
