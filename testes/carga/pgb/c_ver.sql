@@ -1,0 +1,5 @@
+\set f random(1, :nfr)
+BEGIN;
+select set_config('role','anon',true);
+select length(public.rastreio_ver((select ver from public.carga_fretes where f=:f))::text);
+END;
