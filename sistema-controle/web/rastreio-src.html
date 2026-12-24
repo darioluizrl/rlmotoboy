@@ -13,9 +13,9 @@
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .st{border-radius:12px;padding:12px 14px;font-weight:700;margin-bottom:12px}
 .st small{display:block;font-weight:500;margin-top:3px}
-.st.ag{background:var(--warn-l);color:var(--warn)}.st.on{background:var(--in-l);color:var(--in)}.st.fim{background:#eef2ff;color:#3730a3}.st.err{background:var(--bad-l);color:var(--bad)}
+.st.ag{background:var(--warn-l);color:var(--warn)}.st.on{background:var(--in-l);color:#0a6e3d}.st.fim{background:#eef2ff;color:#3730a3}.st.err{background:var(--bad-l);color:var(--bad)}
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:16px;font-size:17px;font-weight:800;cursor:pointer;margin-top:10px}
-.btn.go{background:var(--or);color:#fff}.btn.ok{background:var(--in);color:#fff}.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line);font-size:15px;padding:12px}
+.btn.go{background:#c2410c;color:#fff}.btn.ok{background:#0b7a43;color:#fff}.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line);font-size:15px;padding:12px}
 .btn:disabled{opacity:.5}
 #map{height:56vh;min-height:300px;border-radius:14px;border:1px solid var(--line)}
 .lst div{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.lst div:last-child{border:0}
@@ -214,8 +214,8 @@ async function previsao(){
   const h=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const em=t=>{ const m=Math.round((new Date(t)-Date.now())/60000); return m<=1?"chegando":"em ~"+m+" min"; };
   const lin=(ic,rot,x)=>{ const feita=!!x.real;
-    return `<div style="display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);${feita?"opacity:.85":""}"><span>${ic}</span><div style="flex:1"><b${feita?' style="color:#0f9d58"':''}>${rot}</b><div class="sm muted"${feita?' style="color:#0f9d58"':''}>${esc(String(x.e||"").split(",")[0])}</div></div>
-    <div style="text-align:right">${x.real?`<b style="color:#0f9d58">✓ ${h(x.real)}</b><div class="sm muted" style="color:#0f9d58">feita</div>`:x.prev?`<b>${h(x.prev)}</b><div class="sm muted">${em(x.prev)}</div>`:`<span class="sm muted">—</span>`}</div></div>`; };
+    return `<div style="display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);"><span>${ic}</span><div style="flex:1"><b${feita?' style="color:#0a6e3d"':''}>${rot}</b><div class="sm muted"${feita?' style="color:#0a6e3d"':''}>${esc(String(x.e||"").split(",")[0])}</div></div>
+    <div style="text-align:right">${x.real?`<b style="color:#0a6e3d">✓ ${h(x.real)}</b><div class="sm muted" style="color:#0a6e3d">feita</div>`:x.prev?`<b>${h(x.prev)}</b><div class="sm muted">${em(x.prev)}</div>`:`<span class="sm muted">—</span>`}</div></div>`; };
   el.innerHTML=`<div style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff">
     <div class="sm" style="font-weight:800;margin-bottom:2px">🕒 Previsões</div>
     ${lin("🏁","Retirada",PREV.retirada||{})}${(PREV.entregas||[]).map((e,i)=>lin("📦",(PREV.entregas.length>1?"Entrega "+(i+1):"Entrega"),e)).join("")}
@@ -275,7 +275,7 @@ function opsSit(r){
 function opsDesenhar(){
   $("#fA").classList.toggle("on",FIL==="ativos"); $("#fT").classList.toggle("on",FIL==="todos");
   const n={on:0,ag:0,err:0,fim:0}; OPS.forEach(x=>n[opsSit(OPSD[x.v])[0]]++);
-  $("#cnt").innerHTML=`<span style="color:#0f9d58">● ${n.on} em rota</span><span style="color:#b45309">${n.ag} aguardando</span>${n.err?`<span style="color:#c62828">${n.err} sem sinal</span>`:""}<span style="color:#3730a3">${n.fim} finalizadas</span>`;
+  $("#cnt").innerHTML=`<span style="color:#0a6e3d">● ${n.on} em rota</span><span style="color:#b45309">${n.ag} aguardando</span>${n.err?`<span style="color:#c62828">${n.err} sem sinal</span>`:""}<span style="color:#3730a3">${n.fim} finalizadas</span>`;
   const vis=OPS.map((x,i)=>({...x,i:i+1,r:OPSD[x.v]})).filter(x=>FIL==="todos"||!x.r||x.r.status!=="finalizado");
   $("#lst").innerHTML=vis.length?vis.map(x=>{ const [c,t]=opsSit(x.r); return `<div class="it" onclick="opsFoco('${x.v}')">
       <b>${x.i}. ${esc((x.r&&x.r.titulo)||x.t||"Corrida")}</b>${x.c?`<div class="muted sm">${esc(x.c)}</div>`:""}

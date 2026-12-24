@@ -26,6 +26,16 @@
   Q.prototype.in=function(c,v){ this.f.push(r=>v.includes(r[c])); return this; };
   Q.prototype.order=function(c,o){ this.ord=[c,(o&&o.ascending===false)?-1:1]; return this; };
   Q.prototype.range=function(){ return this; };
+  /* revisão 24/12: o app usa .is/.gte/.lte/.neq/.limit/.or; sem eles a demo quebrava ("is is not a function") e "Meus serviços" não carregava */
+  Q.prototype.is=function(c,v){ this.f.push(r=>v===null?(r[c]===null||r[c]===undefined):r[c]===v); return this; };
+  Q.prototype.neq=function(c,v){ this.f.push(r=>r[c]!==v); return this; };
+  Q.prototype.gte=function(c,v){ this.f.push(r=>r[c]!=null&&r[c]>=v); return this; };
+  Q.prototype.lte=function(c,v){ this.f.push(r=>r[c]!=null&&r[c]<=v); return this; };
+  Q.prototype.limit=function(){ return this; };
+  Q.prototype.gt=function(c,v){ this.f.push(r=>r[c]!=null&&r[c]>v); return this; };
+  Q.prototype.lt=function(c,v){ this.f.push(r=>r[c]!=null&&r[c]<v); return this; };
+  Q.prototype.not=function(c,op,v){ if(op==='is'&&v===null) this.f.push(r=>r[c]!=null); return this; };
+  Q.prototype.or=function(){ return this; };
   Q.prototype.maybeSingle=function(){ this.single=true; return this; };
   Q.prototype.insert=function(v){ this.op="insert"; this.v=v; return this; };
   Q.prototype.update=function(v){ this.op="update"; this.v=v; return this; };
@@ -106,6 +116,23 @@
     servico_escolher(db,a){ const s=db.servicos.find(x=>x.id===a.p_id&&x.criado_por===me(db).id); if(!s) throw "Serviço não encontrado"; if(s.status!=="aberto") throw "Este serviço já tem alguém escolhido";
       s.status="aceito"; s.pego_por=a.p_prestador; db.candidaturas.filter(c=>c.servico_id===a.p_id&&c.status==="ativa").forEach(c=>c.status=c.prestador_id===a.p_prestador?"escolhida":"recusada");
       db.mensagens=db.mensagens||[]; db.mensagens.push({id:db.mensagens.length+1,servico_id:a.p_id,autor:me(db).id,texto:"Serviço confirmado. Combine os detalhes da retirada por aqui.",criado_em:new Date().toISOString()}); return "ok"; },
+    /* revisão 24/12: mapa/"quem vem" e saldo para quem solta (antes faltavam e a tela de acompanhar ficava sem o motoboy) */
+    servico_mapa(db,a){ const s=(db.servicos||[]).find(x=>x.id===a.p_id); if(!s) throw "Serviço não encontrado"; const pf=db.perfis.find(x=>x.user_id===s.pego_por)||{};
+      const r=s.retirada, alvo=!r.feito_em?r:(s.paradas.find(p=>!p.feito_em)||r);
+      return {numero:s.numero,status:s.status,retirada:r,paradas:s.paradas,agora:new Date().toISOString(),trilha:[],
+        motoboy:s.pego_por?{nome:pf.nome,tel:pf.telefone,placa:pf.placa,modelo:pf.modelo,veiculo:pf.veiculo}:null,
+        moto:s.pego_por&&s.status!=="concluido"?{lat:alvo.la+0.006,lon:alvo.lo-0.004,em:new Date(Date.now()-20000).toISOString()}:null}; },
+    meu_saldo(db){ return {isento:false,saldo:12,cfg:{cobrar:true,valor_credito:0.5,creditos_envia:2,creditos_pega:1}}; },
+    /* pedidos do d-motoboy (revisão 24/12): versões simples, só para a demo não dar erro */
+    meu_relatorio(db){ const u=me(db); return (db.servicos||[]).filter(s=>s.pego_por===u.id); },
+    servico_desistir_aceito(db,a){ const u=me(db); const s=(db.servicos||[]).find(x=>x.id===a.p_id&&x.pego_por===u.id&&x.status==="aceito"); if(!s) throw "Só dá para desistir de um serviço aceito que ainda não começou";
+      s.status="aberto"; s.pego_por=null; (db.candidaturas||[]).filter(c=>c.servico_id===s.id&&c.prestador_id===u.id).forEach(c=>c.status="desistiu"); return "ok"; },
+    suporte_listar(db,a){ const u=me(db); return (db.suporte||[]).filter(m=>m.user_id===(a.p_user||u.id)&&m.id>(a.p_depois||0)); },
+    suporte_enviar(db,a){ const u=me(db); db.suporte=db.suporte||[]; const id=db.suporte.length+1; db.suporte.push({id,user_id:a.p_user||u.id,texto:a.p_texto,de_admin:!!a.p_user,criado_em:new Date().toISOString()}); return id; },
+    suporte_nao_lidas(db){ return 0; },
+    avisos_novos(db,a){ return {ult:0,itens:[]}; },
+    comunicados_abertos(db){ return []; },
+    disp_token_criar(db){ return "demo-token"; },
     servicos_previsoes(db,a){ const o={}; (a.p_ids||[]).forEach(id=>{ const s=(db.servicos||[]).find(x=>x.id===id); if(!s) return; const t=m=>new Date(Date.now()+m*60000).toISOString();
       o[id]={status:s.status,gps:true,minutos_rota:s.minutos||12,retirada:{e:s.retirada.e,prev:s.status==="aberto"?null:(s.retirada.feito_em?null:t(9)),real:s.retirada.feito_em||null},entregas:s.paradas.map((p,i)=>({e:p.e,prev:s.status==="aberto"?null:(p.feito_em?null:t(25+i*10)),real:p.feito_em||null}))}; }); return o; },
     meu_pix(db,a){ const p=db.perfis.find(x=>x.user_id===me(db).id); if(!p) throw "Complete seu cadastro primeiro"; Object.assign(p,{pix_tipo:a.p_dados.pix_tipo,pix_chave:a.p_dados.pix_chave,pix_nome:a.p_dados.pix_nome,pix_banco:a.p_dados.pix_banco}); return "ok"; },
