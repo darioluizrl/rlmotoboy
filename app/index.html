@@ -797,7 +797,7 @@ body.so-env-dark #peRes .pt-stp-n{color:#6b7280!important}body.so-env-dark #peRe
 .ps-x{display:none}
 .ps-l1 .tag{white-space:nowrap}
 .pt-quem{padding:7px 12px;gap:8px}.pt-quem-i{font-size:18px}.pt-quem-n{font-size:17px}
-.pt-cand-ok{color:#0b6b3a}
+.pt-cand-ok{color:#0b6b3a}body.so-portal .eco{color:#0b6b3a}
 .ps-acoes .btn.sm{min-height:48px;padding:0 16px;border-radius:14px;font-size:14px}
 /* relatório: botões com 44 px */
 .rel-btn{min-height:48px}.rel-hd button{min-height:44px;padding:0 14px}.rel-seg button{min-height:44px}
@@ -824,6 +824,12 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
   body.so-portal .pt-fixo>div:first-child .btn{font-size:13px!important}
   /* barra de baixo: rótulos com contraste (antes 2,5:1 e 3,6:1) */
   body.so-portal .pt-aba{color:#6b7280}body.so-portal .pt-aba.on{color:var(--brand-d)}
+  /* janelas (modais), campos, entrada e cadastro do app: alvo de toque de 44 px no celular */
+  body.so-portal .modal-f .btn,body.so-portal .modal-b .btn{min-height:44px}
+  body.so-portal .modal input:not([type=checkbox]):not([type=radio]):not([type=file]),body.so-portal .modal select,#login.sp-fundo #loginBox input:not([type=checkbox]):not([type=radio]):not([type=file]),#login.sp-fundo #loginBox .btn{min-height:44px}
+  body.so-portal #loginBox>div:first-child>.btn,body.so-portal #ptConteudo label.btn.sm,body.so-portal #ptConteudo .row>.btn.sm,body.so-portal #ptConteudo .eco .btn.sm{min-height:44px}
+  .olho-btn{width:44px;height:40px}
+  body.so-portal #toast button{min-height:44px;padding:0 14px!important}
 }
 </style>
 </head>
