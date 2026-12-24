@@ -532,6 +532,42 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 .cred-topo{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 16px}.cred-topo.on{border-color:#b2dfbf;background:#f3faf5}
 /* ===== TEMA 2 (modelos A, C, D) — só aparência, sem mexer na lógica ===== */
 :root{--bg:#f6f4f1;--radius:18px;--ink2:#16181d}
+/* ===== AJUSTES d-solta (revisão 24/12): telas de quem SOLTA frete. Só CSS: contraste AA (4,5:1), toque de 44 px,
+   letra mínima ~11,5 px. Os seletores do formulário usam .pt-env2:not(.pf) para valer só no formulário atual (a v5/.pf tem os dela). ===== */
+/* formulário: o texto do endereço passava por baixo do 📍/🎤 (padding:2px 0 !important vencia a padding-right) */
+.pt-env2:not(.pf) .pt-ln .sp-micw>input.ac{padding-right:84px!important}
+.pt-env2:not(.pf) .pt-ln .sp-micw.sp-sem-voz>input.ac{padding-right:42px!important}
+.pt-env2:not(.pf) .pt-ln .sp-mic::after{content:"";position:absolute;inset:-7px}
+/* laranja com letra branca: #e85d04 dá 3,5:1; #c2410c dá 5,2:1 (o mesmo tom da v5) */
+body .pt-env2:not(.pf) .pt-card.pt-card-end .pt-seg button.on{background:#c2410c}
+body .pt-env2:not(.pf)~.pt-bar .pt-go{background:#c2410c;border-color:#c2410c}
+body .pt-env2:not(.pf) .pt-ln:not(.pt-ln-r) .pt-lb,body .pt-env2:not(.pf) .pt-tipo:not(.ret){color:#c2410c}
+body .pt-env2:not(.pf) .pt-lb,body .pt-env2:not(.pf) .pt-tipo{font-size:11.5px}
+body .pt-env2:not(.pf) .pt-tipo span{font-size:11.5px;padding:3px 8px}
+body .pt-env2:not(.pf) .pt-tipo{padding:8px 0;margin:-8px 0}
+body .pt-env2:not(.pf) .pt-card.pt-card-end .pt-seg button{min-height:44px}
+body .pt-env2:not(.pf) .pt-acoes2 .lnk{min-height:44px;padding:4px 6px}
+body .pt-env2:not(.pf) .pt-tiles button{min-height:44px}
+body .pt-env2:not(.pf) .pt-obs summary{padding:12px 0;font-size:13px}
+body .pt-env2:not(.pf) .pt-agora-h button,body .pt-env2:not(.pf) .pt-agora-l{min-height:44px}
+body .pt-env2:not(.pf) .pt-tog .pt-sw::before{content:"";position:absolute;inset:-9px -4px}
+/* folha "Detalhes do serviço" (igual na main e na v5) */
+#peRes .pt-stp-v small{color:#4b5563}
+#peRes .sp-tab summary{color:#c2410c;padding:12px 0}
+#peRes .pt-sheet-h .btn{min-height:44px}
+#peRes>a.small{display:inline-block;padding:12px 0}
+#peRes .pt-taxa{gap:12px;align-items:flex-start}#peRes .pt-taxa b{white-space:nowrap}
+#peRes .pt-taxa small{display:block;font-weight:500;font-size:12.5px;color:#4b5563;margin-top:2px}
+/* serviço aberto / acompanhar / pagar / Meus serviços (peças sv-*: só as de quem solta; o d-motoboy cuida das dele) */
+.sv-rodape .btn.sv-pri:not(.sec):not(.pt-go):not(.pt-quero):not(.in){background:var(--brand-d)}
+.sv-cand .pt-quero{background:#0b7a43;border-color:#0b7a43;min-height:44px}
+.sv-acoes .btn.in{background:#0b7a43;min-height:44px}
+.sv-up button{min-height:44px}
+body .sv-abas button{min-height:44px}body .sv-abas button:not(.on){color:#4b5563}
+.sv-topo .sv-val .btn{min-height:44px}
+#pgBox .btn{min-height:44px}#pgBox .btn:not(.sec){background:var(--brand-d)}
+/* chat do serviço, suporte e salvar favorito/endereço: botão laranja #e8590c com branco dava 3,6:1 */
+.chat-form .btn:not(.sec),#seBtn,#ssNome+.btn{background:var(--brand-d)}
 .card,.panel,.cbox,.kt{border-radius:18px;border-color:#ece9e4;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .panel-h{padding:16px 20px;font-size:16px;font-weight:800;border-bottom-color:#eef0f2}
 th{background:#fff;font-size:11.5px;padding:12px 14px}td{padding:14px}
@@ -2824,7 +2860,7 @@ function ptMostrarRes(){
     <div class="pt-stp-n"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b93c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>A tabela oficial é o <b>mínimo</b>. Você pode oferecer mais para chamar mais motoboys, nunca menos. <b>Toque no valor e digite</b> quanto quer pagar, ou use o − e o + (segure para ir mais rápido).</span></div>
     <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}<div id="peExtraL" class="sp-ex"><span>Extra que você oferece</span><b></b></div></div>
     ${(T=>`<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`)(spTab())}
-    <div class="pt-taxa"><span>Taxa Soltou, Pegou</span><b>${brl(taxa)} por serviço</b></div>
+    ${(d=>{ const gr=!!(d&&(d.isento||!(d.cfg&&d.cfg.cobrar))); return `<div class="pt-taxa"><span>Taxa Soltou, Pegou<small>${gr?"Sua conta não paga taxa.":"Sai do seu saldo de créditos quando a carga é retirada."} O frete você paga direto ao ${PTA.veic==="moto"?"motoboy":"motorista"}.</small></span><b>${gr?"Grátis":brl(taxa)+" por serviço"}</b></div>`; })(typeof SPC!=="undefined"&&SPC.d)}
     <div class="pt-total" id="peTotal"></div>
     <p class="muted small" style="margin:6px 0 0;text-align:center">Confira e toque em <b>Soltar serviço</b>. Os motoboys perto da retirada veem na hora.</p>`;
   ptTotal(); ptExtraAtual(); ptEncUI();
@@ -5535,8 +5571,8 @@ document.addEventListener("input",e=>{
   if(el.classList.contains("pt-in")){ if(spLinkCurto(q)){ acFechar(); toast("Esse link curto não mostra o ponto. No Maps, toque em Compartilhar e copie as coordenadas, ou peça o pino de localização no WhatsApp."); return; } const pc=spCoordsDe(q); if(pc){ acFechar(); spUsarPonto(el,pc.lat,pc.lon); return; } }
   { const fv0=favLista(el,q); if(q.length>=2&&fv0.length&&q.length<4){ ACP.el=el; ACP.itens=fv0; ACP.sel=-1; acRender(); return; } }
   if(q.length<4){ acFechar(); return; }
-  ACP.t=setTimeout(async()=>{ const meu=++ACP.seq; acDesenhar('<div class="msg">Buscando endereços…</div>');
-    try{ const r=await sugerirEnd(q); if(meu!==ACP.seq||ACP.el!==el||document.activeElement!==el) return; const fv=favLista(el,q); ACP.itens=fv.concat(r); ACP.sel=-1; acRender(); }
+  ACP.t=setTimeout(async()=>{ if(document.activeElement!==el) return; const meu=++ACP.seq; acDesenhar('<div class="msg">Buscando endereços…</div>');
+    try{ const r=await sugerirEnd(q); if(meu!==ACP.seq) return; if(ACP.el!==el||document.activeElement!==el){ acFechar(); return; } const fv=favLista(el,q); ACP.itens=fv.concat(r); ACP.sel=-1; acRender(); }
     catch(err){ if(meu===ACP.seq) acDesenhar(`<div class="msg">${esc(mapboxErr(err))}</div>`); } }, 550);
 });
 document.addEventListener("keydown",e=>{
