@@ -2756,12 +2756,14 @@ const ptValorLe = el => { const t=String((el&&el.value)||"").replace(/[^\d,.]/g,
   return Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):t); };
 function ptValorDigita(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return;
   const v=ptValorLe(el); if(!isFinite(v)) return;
-  PTA.extra=Math.max(0,Math.min(PT_EXTRA_MAX,Math.round((v-R.base)*100)/100));
+  /* o servidor (servico_soltar) só aceita extra em reais inteiros e arredonda para baixo: faz igual aqui */
+  PTA.extra=Math.max(0,Math.min(PT_EXTRA_MAX,Math.floor(v-R.base+1e-9)));
   ptValorLarg(el); ptExtraAtual(true); }
 function ptValorPronto(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return;
   const v=ptValorLe(el);
   if(!isFinite(v)||v<R.base){ PTA.extra=0; if(el.value.trim()!=="") toast("A tabela oficial é o mínimo: "+brl(R.base)); }
   else if(v>R.base+PT_EXTRA_MAX){ PTA.extra=PT_EXTRA_MAX; toast("O extra pode ser de no máximo "+brl(PT_EXTRA_MAX)); }
+  else if(Math.abs((v-R.base)-PTA.extra)>0.004) toast("O extra é em reais inteiros: ficou "+brl(R.base+PTA.extra));
   ptExtraAtual(); }
 function ptValorLarg(el){ if(el) el.style.width=Math.min(7.5,Math.max(2,String(el.value||"").length+0.4))+"ch"; }
 function ptExtraAtual(digitando){ const R=PTA.rota; if(!R) return; const e=PTA.extra||0; R.valor=R.base+e;
@@ -3424,7 +3426,7 @@ async function ptTrabalhos(){
   const ativos=L.filter(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)), outros=L.filter(t=>!ativos.includes(t));
   box.innerHTML=ban+ativos.map(ptTrabCard).join("")+(outros.length?`<div class="pt-card" style="margin-top:10px"><b>📋 Meus trabalhos</b>${outros.map(t=>{
     if(t.minha==="escolhida"&&t.status==="concluido") return ptTrabPag(t);
-    return `<div class="pt-trab"><div class="pt-trab-info"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">Outro motoboy foi escolhido para este serviço.</div></div></div>`; }).join("")}</div>`:"");
+    return `<div class="pt-trab"><div class="pt-trab-info"><b>#${t.numero} · ${brl(t.valor)}</b><div class="muted small">${t.status==="cancelado"?"Este serviço foi cancelado.":"Outro motoboy foi escolhido para este serviço."}</div></div></div>`; }).join("")}</div>`:"");
 }
 /* card do serviço aceito / em andamento na lista do motoboy: o principal e um botão por vez */
 function ptTrabCard(t){
@@ -3733,6 +3735,7 @@ async function ptRetirei(id){
   }
   if(b){ b.disabled=true; b.textContent="Enviando…"; }
   const r=await comLimite(sbc.rpc("servico_retirada",{p_id:id,p_nome:n,p_foto:caminho})).catch(e=>({error:e}));
+  if(r.error&&/já foi registrada/.test(r.error.message||"")){ RETFOTO=null; toast("A retirada já estava registrada"); await ptTrabalhos(); return; }
   if(r.error){ volta(); toast(r.error.message); return; }
   RETFOTO=null;
   toast("Retirada registrada"); await ptTrabalhos();
@@ -3777,6 +3780,7 @@ async function ptEntreguei(id,i,ret){   /* ret: ponto de retirada no meio da rot
     }catch(e){ volta(); toast("Não consegui enviar a foto: "+msgFoto(e)+". Tente de novo."); return; }
   }
   const r=await comLimite(sbc.rpc("servico_entrega",{p_id:id,p_ponto:i,p_nome:n,p_rg:rg,p_foto:caminho})).catch(e=>({error:e}));
+  if(r.error&&/já foi registrada/.test(r.error.message||"")){ EXFOTO=null; toast("Esta parada já estava registrada"); await ptTrabalhos(); return; }
   if(r.error){ volta(); toast(r.error.message); return; }
   EXFOTO=null;
   await ptTrabalhos();
