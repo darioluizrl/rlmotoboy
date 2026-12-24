@@ -784,6 +784,54 @@ body.so-env-dark #peRes .pt-stp-n{color:#6b7280!important}body.so-env-dark #peRe
 .sv-cand{display:flex;gap:10px;align-items:center}.sv-cand+.sv-cand{border-top:1px solid #f0f1f4;padding-top:10px}.sv-cand>div:nth-child(2){flex:1;min-width:0}.sv-cand small{display:block;color:var(--muted);font-size:12.5px}
 .sv-cand img.sv-av{object-fit:cover;padding:0}
 .sv-up{display:flex;gap:6px;flex-wrap:wrap}.sv-up button{border:0;background:#f2f3f5;border-radius:999px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+/* ===== AJUSTES d-motoboy (revisão 24/12/2026): toque de 44 px, contraste WCAG AA, menos repetição.
+   Só aparência: nenhuma regra, nenhum fluxo muda. Tudo deste bloco é do app de quem pega (e topo/barra de baixo do app). ===== */
+/* cartão Disponível: texto branco legível no sol (laranja mais escuro: 5,2:1) e área de toque maior na chave */
+.pt-disp.on{background:linear-gradient(135deg,#c2410c,#9a3412)!important}.pt-disp.on span{color:rgba(255,255,255,.96)!important}
+.pt-disp .pt-sw{position:relative}.pt-disp .pt-sw::before{content:"";position:absolute;inset:-8px -6px}
+/* textos cinza da lista com contraste (antes 4,4:1 e 3,3:1) */
+.pt-ajus .muted,#prLista>.muted,.ps-meta,.rel-btn span,.pt-vazio,body.so-portal:not(.so-env-dark) #ptConteudo .muted{color:#5d6370}
+.pt-ajus .btn{min-height:44px}
+/* cartão do frete: o "✕" repetia o "Não quero" do mesmo cartão e tinha só 32 px */
+.ps-x{display:none}
+.ps-l1 .tag{white-space:nowrap}
+.pt-quem{padding:7px 12px;gap:8px}.pt-quem-i{font-size:18px}.pt-quem-n{font-size:17px}
+.pt-cand-ok{color:#0b6b3a}body.so-portal .eco{color:#0b6b3a}
+.ps-acoes .btn.sm{min-height:48px;padding:0 16px;border-radius:14px;font-size:14px}
+/* relatório: botões com 44 px */
+.rel-btn{min-height:48px}.rel-hd button{min-height:44px;padding:0 14px}.rel-seg button{min-height:44px}
+.rel-dk .rel-per button{min-height:44px;padding:0 14px}
+/* concluído / receber pagamento */
+.pt-trab .btn{min-height:44px}
+.btn.pt-quero{background:#0b7a43;border-color:#0b7a43}.pt-trab.ok b{color:#0b7a43}body.so-portal .btn.in{background:#0b7a43}.btn.pt-quero:hover{background:#09693a}
+/* botão principal do serviço (cartão "Você foi escolhido" e tela do serviço): sempre o mesmo laranja escuro (branco 5,2:1) */
+.sv-pri.pt-go,.btn.pt-quero.sv-pri{background:var(--brand-d);border-color:var(--brand-d)}.sv-pri.pt-go:hover,.btn.pt-quero.sv-pri:hover{background:#9a3412}
+/* tela do serviço: toque de 44 px */
+.sv-ib.sv-volta{width:44px;height:44px}
+.sv-campo .pt-in{min-height:46px}.sv-foto{min-height:46px}
+.sv-foto-l label{min-height:44px;padding:0 4px;cursor:pointer}
+.sv-menu button,.sv-menu a{min-height:44px}
+.ex-if-end .btn{min-height:44px;padding:0 14px}
+.sv-lin .sv-h{color:#5d6370}
+/* aviso que desce no topo: X de fechar com 44 px */
+body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;opacity:.85}
+/* entrada: links "Criar meu acesso" / "Esqueci a senha" com área de toque */
+#loginBox .row.small>a{display:inline-block;padding:12px 0}
+@media(max-width:600px){
+  /* topo branco: botões claros (antes escuros) e com 44 px. Na aba Enviar (fundo escuro) as regras com !important continuam valendo */
+  body.so-portal .pt-fixo .btn.sec{background:#fff;color:var(--ink);border-color:#e1e4e9;min-height:44px}
+  body.so-portal .pt-fixo>div:first-child .btn{font-size:13px!important}
+  /* celular (até 420 px): o nome ao lado da logo sai para os 3 botões caberem numa linha só (a logo continua) */
+  @media(max-width:420px){body.so-portal .pt-fixo>div:first-child>div:not(:has(button)){display:none}}
+  /* barra de baixo: rótulos com contraste (antes 2,5:1 e 3,6:1) */
+  body.so-portal .pt-aba{color:#6b7280}body.so-portal .pt-aba.on{color:var(--brand-d)}
+  /* janelas (modais), campos, entrada e cadastro do app: alvo de toque de 44 px no celular */
+  body.so-portal .modal-f .btn,body.so-portal .modal-b .btn{min-height:44px}
+  body.so-portal .modal input:not([type=checkbox]):not([type=radio]):not([type=file]),body.so-portal .modal select,#login.sp-fundo #loginBox input:not([type=checkbox]):not([type=radio]):not([type=file]),#login.sp-fundo #loginBox .btn{min-height:44px}
+  body.so-portal #loginBox>div:first-child>.btn,body.so-portal:not(.so-env-dark) #ptConteudo .btn.sm{min-height:44px}
+  .olho-btn{width:44px;height:40px}
+  body.so-portal #toast button{min-height:44px;padding:0 14px!important}
+}
 </style>
 </head>
 <body>
@@ -3350,7 +3398,9 @@ function ptPararGps(){ if(PTA.watch!==null){ try{ navigator.geolocation.clearWat
 async function ptTelaAcesa(on){ try{ if(on){ if(!PTA.wake && navigator.wakeLock && document.visibilityState==="visible") PTA.wake=await navigator.wakeLock.request("screen"); } else if(PTA.wake){ await PTA.wake.release(); PTA.wake=null; } }catch(e){ PTA.wake=null; } }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && PTA.watch!==null){ PTA.wake=null; ptTelaAcesa(true); } });
 function ptGpsTxt(){ if(!$("#prGps")) return; ptDispTela();
-  const sp=document.querySelector(".pt-disp.on span"); if(sp) sp.textContent=PTA.pos?`Você está recebendo serviços${PTA.ultBusca?" · lista atualizada às "+new Date(PTA.ultBusca).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}. Sua localização está sendo usada.${window.SPNativo?" Pode minimizar o app ou apagar a tela: avisamos quando aparecer serviço.":""}`:"Buscando sua localização…"; }
+  const sp=document.querySelector(".pt-disp.on span"), atr=(PTA.trab||[]).some(t=>t.minha==="escolhida"&&t.status==="concluido"&&!t.recebido_em&&!t.nao_recebi_em&&Date.now()-new Date(t.concluido_em)>48*3600e3);
+  if(sp&&atr){ sp.textContent="Ligado, mas sem serviços novos até você dar a baixa do pagamento (veja acima)."; return; }
+  if(sp) sp.textContent=PTA.pos?`Você está recebendo serviços${PTA.ultBusca?" · lista atualizada às "+new Date(PTA.ultBusca).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}. Sua localização está sendo usada.${window.SPNativo?" Pode minimizar o app ou apagar a tela: avisamos quando aparecer serviço.":""}`:"Buscando sua localização…"; }
 async function ptBuscar(){
   if(!PTA.pos) return; PTA.ultBusca=Date.now();
   const r=await sbc.rpc("servicos_proximos",{p_lat:PTA.pos.lat,p_lon:PTA.pos.lon});
@@ -3713,8 +3763,8 @@ function ptPertoAtualiza(){ const b=$("#exChegou"); if(!b) return; const r=ptPer
   b.disabled=!ok; b.style.opacity=ok?1:.45;
   if(m) m.innerHTML=r.semGps?"📍 Aguardando o GPS do aparelho… ative a localização para liberar."
     :(!r.ok&&!r.sem)?`🔒 Você está a <b>${r.d>=1000?(r.d/1000).toFixed(1).replace(".",",")+" km":Math.round(r.d)+" m"}</b> do endereço. O botão libera quando você chegar (até ${PT_RAIO_M} m).`
-    :r.sem?(CHFOTO?`<span style="color:#0f9d58;font-weight:700">✅ Foto tirada</span>`:"")
-    :`<span style="color:#0f9d58;font-weight:700">✅ Você está no endereço${CHFOTO?" e com a foto":""}</span>`;
+    :r.sem?(CHFOTO?`<span style="color:#0b7a43;font-weight:700">✅ Foto tirada</span>`:"")
+    :`<span style="color:#0b7a43;font-weight:700">✅ Você está no endereço${CHFOTO?" e com a foto":""}</span>`;
   /* endereço com numeração duplicada, geocodificação errada, prédio/condomínio etc.:
      o GPS pode nunca bater com o pino salvo. Deixa o motoboy confirmar manualmente,
      explicando o motivo (a foto do local é opcional) — fica registrado no histórico. */
@@ -3963,7 +4013,7 @@ function ptServDetalhe(id){
       ${s.eu_candidato?`<div class="pt-cand-ok">✓ Você está na lista · aguardando quem enviou escolher</div>`:""}
     </div>
     <div class="modal-f" style="flex-wrap:wrap"><a class="btn sec" target="_blank" rel="noopener" href="${esc(url)}">Ver rota ↗</a><div class="spacer"></div>
-      ${s.eu_candidato?`<button class="btn sec" onclick="closeModal();ptDesistir('${s.id}')">Desistir</button>`:`<button class="ps-nao" onclick="closeModal();ptNaoQuero('${s.id}')">Não quero</button><button class="ps-quero" onclick="closeModal();ptCandidatar('${s.id}')">Pegar este serviço</button>`}</div>`);
+      ${s.eu_candidato?`<button class="btn sec" onclick="closeModal();ptDesistir('${s.id}')">Desistir</button>`:`<button class="ps-nao" onclick="closeModal();ptNaoQuero('${s.id}')">Não quero</button><button class="ps-quero" onclick="closeModal();ptCandidatar('${s.id}')">Pegar</button>`}</div>`);
 }
 /* com um serviço aceito ou em andamento, não mostra outros trabalhos até finalizar */
 function ptOcupado(){ return (PTA.trab||[]).some(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)); }
@@ -3973,10 +4023,10 @@ function ptDesenharLista(){
   const ocup=ptOcupado(), avisoEnc=ocup?`<div class="muted small" style="margin-bottom:6px">🛵 Você está com um serviço em andamento. Só aparecem <b>encaixes</b>: serviços no mesmo sentido do seu.</div>`:"";
   if(ocup&&!PTA.lista.length){ l.innerHTML=`<div class="pt-vazio">🛵 Você está com um serviço em andamento.<br><span class="small">Se o seu serviço aceitar encaixe, os que forem no mesmo sentido aparecem aqui. Quando não, finalize o serviço para ver novos trabalhos.</span></div>`; return; }
   const oc=ptOcultos(), todos=PTA.lista, lista=todos.filter(s=>s.eu_candidato||!oc[s.id]), nOc=todos.length-lista.length;
-  const rodOc=nOc?`<div style="text-align:center;margin-top:6px"><button class="btn sm sec" onclick="ptMostrarOcultos()">👁 Mostrar ${nOc} serviço(s) escondido(s)</button></div>`:"";
+  const rodOc=nOc?`<div style="text-align:center;margin-top:6px"><button class="btn sm sec" onclick="ptMostrarOcultos()">👁 Mostrar ${nOc} ${nOc===1?"serviço escondido":"serviços escondidos"}</button></div>`:"";
   if(!lista.length && nOc){ l.innerHTML=`<div class="pt-vazio">Você escondeu os serviços que apareceram.<br><span class="small">Quando surgir outro, ele aparece aqui.</span></div>`+rodOc; return; }
   if(!PTA.lista.length){ l.innerHTML=`<div class="pt-vazio">Nenhum serviço aberto perto de você agora.<br><span class="small">Deixe esta tela aberta: quando surgir um, ele aparece aqui.</span></div>`; return; }
-  l.innerHTML=avisoEnc+`<div class="muted small">${lista.length} serviço(s) ${ocup?"de encaixe":"perto de você"} · cada serviço aceita até ${lista[0].max_candidatos||3} interessados e quem enviou escolhe um</div>`+lista.map(s=>{
+  l.innerHTML=avisoEnc+`<div class="muted small">${lista.length} ${lista.length===1?"serviço":"serviços"} ${ocup?"de encaixe":"perto de você"} · até ${lista[0].max_candidatos||3} interessados por serviço; quem enviou escolhe</div>`+lista.map(s=>{
     const ult=s.paradas[s.paradas.length-1]||{};
     const url=`https://www.google.com/maps/dir/?api=1&origin=${s.retirada.la},${s.retirada.lo}&destination=${ult.la},${ult.lo}${s.paradas.length>1?"&waypoints="+s.paradas.slice(0,-1).map(p=>p.la+","+p.lo).join("|"):""}&travelmode=two-wheeler`;
     const vv={moto:28,carro:22,utilitario:20,caminhao:18}[s.veiculo]||22, che=Math.round(Number(s.distancia_km||0)*1.35/vv*60+3), dur=Number(s.minutos||Math.round(Number(s.km||0)*1.35/vv*60));
