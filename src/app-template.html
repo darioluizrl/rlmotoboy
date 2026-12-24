@@ -1290,7 +1290,7 @@ function faixaAviso(id,txt,fn){ let d=document.getElementById(id); if(!txt){ if(
   if(!d){ d=document.createElement(fn?"button":"div"); d.id=id; d.className="rl-faixa"; d.setAttribute("role","status");
     d.style.cssText="position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:10001;background:#16181d;color:#fff;border:0;border-radius:14px;padding:11px 14px;font:700 14px system-ui,sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35)";
     document.body.appendChild(d); }
-  d.textContent=txt; d.onclick=fn||null; }
+  d.textContent=txt; d.onclick=fn||null; d.style.pointerEvents=fn?"auto":"none"; d.style.opacity=fn?"1":".93"; }   /* só aviso: o toque passa para os botões de baixo (Suporte, Sair) */
 window.addEventListener("offline",()=>faixaAviso("rlOffline","📵 Sem internet. O que você fizer agora pode não ser salvo — o app volta sozinho quando o sinal voltar."));
 window.addEventListener("online",()=>faixaAviso("rlOffline",""));
 
