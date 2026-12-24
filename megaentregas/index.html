@@ -93,6 +93,8 @@ body.perfil-central:not(.so-portal) :focus-visible{outline:3px solid #2563eb;out
   body.perfil-central:not(.so-portal) main input[type=checkbox]{width:20px!important;height:20px}
 }
 @media(max-width:379px){ body:not(.so-portal) #navBottom button .lb{font-size:10px;letter-spacing:-.1px} }
+/* computador 1366x768: com 14 itens no menu, Senha e Sair ficavam abaixo da dobra da barra lateral */
+@media(min-width:1100px){ body.perfil-central:not(.so-portal)>header nav button{padding:9px 12px} body.perfil-central:not(.so-portal)>header .logo{padding-bottom:12px} }
 .notice{background:var(--warn-l);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:500;display:none}
 .notice.show{display:block}
 h2{font-size:20px;margin:0 0 4px}
