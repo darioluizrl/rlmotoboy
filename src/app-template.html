@@ -2887,10 +2887,12 @@ async function ptCalcular(abrir){
        a ordem das entregas nem se foi invertido — por isso é adicionado só aqui no final */
     const tipos=TD.slice();
     if(PTA.retorno){ pts=[...pts, pts[0]]; nomes=[...nomes, nomes[0]+" (retorno à retirada)"]; tipos.push("entrega"); }
-    let km=0,min=0; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; }
+    let km=0,min=0; const geos=[]; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; geos.push(r.geo||null); }
     km=Math.round(km*10)/10;
+    /* linha da rota para os mapas (guardada no frete depois de solto; não muda km nem preço) */
+    let geo=null; try{ geo=rotaJuntar(geos,pts); }catch(e){}
     const url=`https://www.google.com/maps/dir/?api=1&origin=${pts[0].lat},${pts[0].lon}&destination=${pts[pts.length-1].lat},${pts[pts.length-1].lon}${pts.length>2?"&waypoints="+pts.slice(1,-1).map(p=>p.lat+","+p.lon).join("|"):""}&travelmode=${PTA.veic==="moto"?"two-wheeler":"driving"}`;
-    PTA.extra=0; PTA.rota={pts, nomes, tipos, km, min, url, valor:null, otim, retorno:!!PTA.retorno, manual:TD.includes("retirada")&&dests.length>=2};
+    PTA.extra=0; PTA.rota={pts, nomes, tipos, km, min, url, valor:null, otim, retorno:!!PTA.retorno, manual:TD.includes("retirada")&&dests.length>=2, geo};
     ptMostrarRes(); if(abrir) ptDet(true);
     if(vagos.length) err.innerHTML=`<span style="color:var(--warn)">⚠ Não achei o número exato em: <b>${esc(vagos.join(", "))}</b>. O ponto ficou no meio da rua e o km pode sair errado — confira o número, o bairro e a cidade.</span>`;
   }catch(e){ err.textContent=mapboxErr(e)||"Não consegui calcular a rota."; ptBar(); }
@@ -2958,6 +2960,7 @@ async function ptSoltar(){
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
   const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:(R.tipos&&R.tipos[i])==="retirada"?"retirada":"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe}});
   if(r.error){ b.disabled=false; b.textContent="Soltar serviço"; toast(r.error.message); return; }
+  if(R.geo&&r.data) sbc.rpc("servico_rota_guardar",{p_id:r.data,p_rota:R.geo}).then(()=>{},()=>{});   /* só para desenhar o mapa; se falhar, o mapa usa linha reta */
   toast("Serviço solto! Os motoboys perto já estão vendo.");
   $("#peRes").innerHTML=`<div class="pt-ok">✅<b>Serviço solto!</b><span>Os ${PTA.veic==="moto"?"motoboys":"motoristas"} perto da retirada já estão vendo.</span><button class="btn sec" id="ssPosBtn" onclick="ssAposSoltar()">⭐ Salvar este serviço nos favoritos</button><button class="btn sec" onclick="ptEnviarTela()">Soltar outro serviço</button></div>`;
   PTA.rota=null; PTA.extra=0; b.disabled=false; b.textContent="Soltar serviço"; ptBar(); ptDet(true); ptMeus();
@@ -3164,12 +3167,39 @@ async function pagVerComp(caminho){
   window.open(r.data.signedUrl,"_blank","noopener");
 }
 /* ---------- mapa do serviço para quem enviou: rota, deslocamento do motoboy e o que falta ---------- */
-const MP={map:null,id:null,t:null,rota:{},fit:false};
-async function rotaLinha(pts){   /* desenha o caminho pelas ruas (só para mostrar; preço e km seguem a tabela oficial) */
-  try{ const u="https://router.project-osrm.org/route/v1/driving/"+pts.map(p=>p[1]+","+p[0]).join(";")+"?overview=full&geometries=geojson";
-    const j=await (await fetch(u)).json(); const g=j.routes&&j.routes[0]&&j.routes[0].geometry; if(g&&g.coordinates&&g.coordinates.length) return g.coordinates.map(c=>[c[1],c[0]]); }catch(e){}
-  return null;
+const MP={map:null,id:null,t:null,rota:{},fit:false,falhas:0};
+/* rota desenhada no mapa: a linha vem do Mapbox Directions na hora de soltar o frete (a mesma chamada que
+   calcula o km), simplificada e guardada no banco (servico_rota_guardar). Os mapas leem uma vez (rastreio_rota).
+   Antes vinha do servidor de demonstração do OSRM, que não aguenta uso de verdade. Sem rota guardada: linha reta. */
+function rotaDec(s){   /* "polyline" (precisão 5) -> [[lat,lon],...]; null se vier estragada ou fora do Brasil */
+  if(typeof s!=="string"||!/^[?-~]{4,6000}$/.test(s)) return null;
+  const P=[]; let i=0,la=0,lo=0;
+  const num=()=>{ let r=0,sh=0,b; do{ if(i>=s.length) throw 0; b=s.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32&&sh<30); return (r&1)?~(r>>1):(r>>1); };
+  try{ while(i<s.length){ la+=num(); lo+=num(); const a=la/1e5,o=lo/1e5; if(a<-34||a>6||o<-75||o>-28||P.length>1500) return null; P.push([a,o]); } }catch(e){ return null; }
+  return P.length>1?P:null;
 }
+function rotaEnc(P){ let s="",pa=0,po=0; const e=v=>{ v=v<0?~(v<<1):v<<1; let o=""; while(v>=32){ o+=String.fromCharCode((32|(v&31))+63); v>>=5; } return o+String.fromCharCode(v+63); };
+  for(const p of P){ const a=Math.round(p[0]*1e5), o=Math.round(p[1]*1e5); s+=e(a-pa)+e(o-po); pa=a; po=o; } return s; }
+/* tira pontos que quase não mudam o desenho (Douglas-Peucker) até ficar com no máximo "max" pontos */
+function rotaSimpl(P,max){ if(P.length<=2) return P;
+  const corta=t=>{ const k=new Uint8Array(P.length); k[0]=k[P.length-1]=1; const st=[[0,P.length-1]];
+    while(st.length){ const [a,b]=st.pop(), c=Math.cos(P[a][0]*Math.PI/180), dx=(P[b][1]-P[a][1])*c, dy=P[b][0]-P[a][0], L2=dx*dx+dy*dy; let md=0,mi=-1;
+      for(let i=a+1;i<b;i++){ const px=(P[i][1]-P[a][1])*c, py=P[i][0]-P[a][0]; let u=L2?(px*dx+py*dy)/L2:0; u=u<0?0:u>1?1:u; const ex=px-u*dx, ey=py-u*dy, d=ex*ex+ey*ey; if(d>md){ md=d; mi=i; } }
+      if(mi>0&&md>t*t){ k[mi]=1; st.push([a,mi],[mi,b]); } }
+    return P.filter((_,i)=>k[i]); };
+  let t=0.00008, R=corta(t); while(R.length>max&&t<0.02){ t*=1.6; R=corta(t); } return R; }
+/* junta as linhas de cada trecho (retirada -> entrega 1 -> entrega 2 ...); trecho sem linha vira reta */
+function rotaJuntar(geos,pts){ if(!geos.some(Boolean)) return null; let P=[];
+  geos.forEach((g,i)=>{ const L=rotaDec(g)||[[pts[i].lat,pts[i].lon],[pts[i+1].lat,pts[i+1].lon]]; P=P.concat(P.length?L.slice(1):L); });
+  return P.length>1?rotaEnc(rotaSimpl(P,150)):null; }
+/* onde cada ponto do serviço cai na linha (índice do vértice mais perto, sempre andando para frente) */
+function rotaMarcas(R,stops){ const d2=(a,b)=>{ const c=Math.cos(a[0]*Math.PI/180), x=(a[1]-b[1])*c, y=a[0]-b[0]; return x*x+y*y; }; let de=0;
+  return stops.map((s,k)=>{ if(k===0) return 0; let m=de,md=Infinity; for(let i=de;i<R.length;i++){ const d=d2(s,R[i]); if(d<md){ md=d; m=i; } } de=m; return m; }); }
+/* caminho do motoboy até o próximo ponto pela rota guardada; null (linha reta) se ele está a mais de ~300 m da rota */
+function rotaTrecho(RR,k,moto,alvo){ if(!RR||!(k>0)||!RR.M[k]) return null; const R=RR.R, a=RR.M[k-1], b=RR.M[k];
+  const d2=(p,q)=>{ const c=Math.cos(p[0]*Math.PI/180), x=(p[1]-q[1])*c, y=p[0]-q[0]; return x*x+y*y; }; let j=-1,md=Infinity;
+  for(let i=a;i<=b;i++){ const d=d2(moto,R[i]); if(d<md){ md=d; j=i; } }
+  return j<0||md>0.0027*0.0027?null:[moto,...R.slice(j+1,b+1),alvo]; }
 function mpKm(a,b,c,d){ const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function mpPin(cor,txt,extra){ return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<div class="mm-pin" style="border-color:${cor};font-size:${extra||15}px;font-weight:800">${txt}</div>`}); }
 async function mpCarregar(id){
@@ -3189,15 +3219,21 @@ async function mpSoQuem(id){ const q=$("#mpQuem"); if(!q) return; const r=await 
   q.innerHTML=!r.error&&r.data&&r.data.motoboy?svQuem(r.data.motoboy,id,r.data.numero):""; }
 async function mpAtualizar(){
   clearTimeout(MP.t); const el=$("#mpMapa"); if(!el||!MP.map||!MP.id) return;
-  const r=await sbc.rpc("servico_mapa",{p_id:MP.id});
-  if(!$("#mpMapa")) return;
-  if(r.error||!r.data||!r.data.retirada){ const b=$("#mpBox"); if(b) b.innerHTML=""; const q=$("#mpQuem"); if(q) q.innerHTML=""; return; }
+  /* app em segundo plano: não consulta; confere de novo em 10 s (e na hora em que a pessoa volta) */
+  if(document.visibilityState==="hidden"){ MP.t=setTimeout(mpAtualizar,10000); return; }
+  const id=MP.id, r=await sbc.rpc("servico_mapa",{p_id:id});
+  if(!$("#mpMapa")||MP.id!==id) return;
+  /* falha de rede: mantém o mapa e tenta de novo, esperando mais a cada falha (20 s, 40 s, até 60 s) */
+  if(r.error){ MP.falhas=Math.min(3,(MP.falhas||0)+1); MP.t=setTimeout(mpAtualizar,Math.min(60000,10000*2**MP.falhas)); return; }
+  MP.falhas=0;
+  if(!r.data||!r.data.retirada){ const b=$("#mpBox"); if(b) b.innerHTML=""; const q=$("#mpQuem"); if(q) q.innerHTML=""; return; }
   const d=r.data, P=[d.retirada,...(d.paradas||[])].filter(p=>p.la!=null); if(P.length<2){ return; }
-  const chave=MP.id+"|"+P.map(p=>p.la+","+p.lo).join(";");
-  if(MP.rota[chave]===undefined) MP.rota[chave]=(await rotaLinha(P.map(p=>[p.la,p.lo])))||false;
-  if(!$("#mpMapa")) return;
+  /* linha da rota guardada quando o frete foi solto: lida uma vez por serviço */
+  if(MP.rota[id]===undefined){ MP.rota[id]=false;
+    if(d.ver){ try{ const q=await sbc.rpc("rastreio_rota",{p_ver:d.ver}); const R=!q.error&&rotaDec(q.data); if(R) MP.rota[id]={R,M:rotaMarcas(R,P.map(p=>[p.la,p.lo]))}; }catch(e){} }
+    if(!$("#mpMapa")||MP.id!==id) return; }
   MP.cam.clearLayers(); const fit=[];
-  const plan=MP.rota[chave]; L.polyline(plan||P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:plan?null:"8 8"}).addTo(MP.cam);
+  const plan=MP.rota[id]; L.polyline(plan?plan.R:P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:plan?null:"8 8"}).addTo(MP.cam);
   P.forEach((p,i)=>{ const ok=!!p.feito_em; L.marker([p.la,p.lo],{icon:i===0?mpPin(ok?"#9ca3af":"#16181d",ok?"✓":"🏁"):mpPin(ok?"#9ca3af":"#0f9d58",ok?"✓":String(i),14)}).addTo(MP.cam).bindTooltip(esc((i===0?"Retirada: ":"Entrega "+(P.length>2?i+": ":": "))+(p.e||""))); fit.push([p.la,p.lo]); });
   const tr=(d.trilha||[]).map(x=>[x[0],x[1]]); if(tr.length>1){ L.polyline(tr,{color:"#e8590c",weight:4,opacity:.9}).addTo(MP.cam); tr.forEach(x=>fit.push(x)); }
   const prox=!d.retirada.feito_em?d.retirada:(d.paradas||[]).find(p=>!p.feito_em);
@@ -3207,10 +3243,8 @@ async function mpAtualizar(){
     const m=d.moto, seg=Math.max(0,Math.round((new Date(d.agora)-new Date(m.em))/1000));
     L.marker([m.lat,m.lon],{icon:mpPin("#e8590c","🏍"),zIndexOffset:1000}).addTo(MP.cam).bindTooltip("Motoboy"); fit.push([m.lat,m.lon]);
     if(prox&&prox.la!=null){
-      const ck=Math.round(m.lat*1000)+","+Math.round(m.lon*1000)+">"+prox.la+","+prox.lo;
-      if(MP.rota[ck]===undefined) MP.rota[ck]=(await rotaLinha([[m.lat,m.lon],[prox.la,prox.lo]]))||false;
-      if(!$("#mpMapa")) return;
-      L.polyline(MP.rota[ck]||[[m.lat,m.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(MP.cam);
+      const tre=prox.la!=null&&rotaTrecho(plan,P.indexOf(prox),[m.lat,m.lon],[prox.la,prox.lo]);
+      L.polyline(tre||[[m.lat,m.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(MP.cam);
       const km=mpKm(m.lat,m.lon,prox.la,prox.lo), min=Math.max(1,Math.round(km*1.35/28*60)), alvo=prox===d.retirada?"retirada":"entrega"+((d.paradas||[]).length>1?" "+((d.paradas||[]).indexOf(prox)+1):"");
       top=`${d.status==="aceito"?"🏍 Motoboy escolhido":"🏍 Em rota"} · a <b>${km<1?Math.round(km*1000)+" m":km.toFixed(1).replace(".",",")+" km"}</b> da ${alvo} (~${min} min)${seg>120?` · <span style="color:#b45309">sem sinal há ${Math.round(seg/60)} min</span>`:""}`;
     } else top="🏍 Motoboy em rota";
@@ -3344,7 +3378,10 @@ async function ptEscolher(id, prest, nome){
   closeModal(); toast(nome+" foi escolhido. O chat do serviço está aberto."); ptMeus();
 }
 /* ---------- chat do serviço (quem enviou, quem pegou e a RL) ---------- */
-const CHAT={id:null, ult:0, ch:null, t:null};
+/* sem tempo real (Postgres Changes) desde a 90: com o chat aberto consulta a cada 10 s; se a consulta falhar,
+   espera mais (20 s, 40 s, até 60 s); com o app em segundo plano não consulta e confere na hora em que volta.
+   Com o chat fechado não consulta nada: a mensagem nova chega como aviso (tg_aviso_chat -> avisos_novos). */
+const CHAT={id:null, ult:0, t:null, falhas:0};
 function ptChat(id, titulo){
   chatFechar(); CHAT.id=id; CHAT.ult=0; CHAT.titulo=titulo;
   openModal(`<div class="modal-h">💬 ${esc(titulo)}</div><div class="chat-info">A equipe Soltou, Pegou acompanha esta conversa para ajudar se precisar.</div>
@@ -3355,22 +3392,25 @@ function ptChat(id, titulo){
   $("#chatF").onsubmit=async e=>{ e.preventDefault(); const t=$("#chatT").value.trim(); if(!t) return; $("#chatT").value="";
     const r=await sbc.rpc("chat_enviar",{p_id:id,p_texto:t}); if(r.error){ toast(r.error.message); $("#chatT").value=t; return; } chatCarregar(); };
   $("#chatT").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#chatF").requestSubmit(); } });
-  chatCarregar();
-  CHAT.rt=false; CHAT.tc=Date.now();
-  try{ CHAT.ch=sbc.channel("chat-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"mensagens",filter:"servico_id=eq."+id},()=>chatCarregar()).subscribe(st=>{ CHAT.rt=st==="SUBSCRIBED"; }); }catch(e){}
-  /* com o canal ao vivo ligado, as mensagens chegam na hora; a consulta fica só de reserva (30 s). Sem canal, 8 s como antes. */
-  CHAT.t=setInterval(()=>{ if(!$("#chatMsgs")){ chatFechar(); return; } if(CHAT.rt&&Date.now()-CHAT.tc<30000) return; chatCarregar(); },8000);
+  CHAT.falhas=0; chatCarregar().then(chatAgendar,chatAgendar);
 }
-function chatFechar(){ clearInterval(CHAT.t); if(CHAT.ch){ try{ sbc.removeChannel(CHAT.ch); }catch(e){} } CHAT.ch=null; CHAT.id=null; }
+function chatAgendar(){ clearTimeout(CHAT.t); if(!CHAT.id) return; const id=CHAT.id;
+  CHAT.t=setTimeout(async()=>{ if(CHAT.id!==id) return; if(!$("#chatMsgs")){ chatFechar(); return; }
+    if(document.visibilityState!=="hidden"){ try{ await chatCarregar(); }catch(e){} } if(CHAT.id===id) chatAgendar(); },
+    Math.min(60000,10000*2**CHAT.falhas)); }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&CHAT.id&&$("#chatMsgs")) chatCarregar().catch(()=>{}); });
+function chatFechar(){ clearTimeout(CHAT.t); CHAT.t=null; CHAT.id=null; }
 async function chatCarregar(){
   const id=CHAT.id, box=$("#chatMsgs"); if(!id||!box) return;
-  CHAT.tc=Date.now(); const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
-  if(r.error){ if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
-  const novas=r.data||[]; if(!CHAT.ult) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
+  const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
+  if(CHAT.id!==id) return;
+  if(r.error){ CHAT.falhas=Math.min(3,CHAT.falhas+1); if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
+  CHAT.falhas=0;
+  const novas=(r.data||[]).filter(m=>m.id>CHAT.ult); if(!CHAT.ult&&!box.querySelector(".chat-b")) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
   if(!novas.length) return;
   if(box.querySelector("p.muted")) box.innerHTML="";
   const eu=PT.uid||S.uid||null;
-  novas.forEach(m=>{ CHAT.ult=Math.max(CHAT.ult,m.id); const meu=m.autor===eu;
+  novas.forEach(m=>{ if(m.id<=CHAT.ult) return; CHAT.ult=Math.max(CHAT.ult,m.id); const meu=m.autor===eu;
     const d=document.createElement("div"); d.className="chat-b "+(meu?"eu":"")+(m.papel==="rl"?" rl":"");
     d.innerHTML=`<div class="chat-n">${meu?"Você":m.papel==="rl"?"🛡 Suporte":esc(m.nome)}${m.papel==="enviou"?" · enviou":m.papel==="pegou"?" · pegou":meu&&m.papel==="rl"?" · RL":""}</div>${esc(m.texto).replace(/\n/g,"<br>")}<div class="chat-h"><button type="button" class="chat-wa" title="Encaminhar no WhatsApp" aria-label="Encaminhar no WhatsApp">💬</button>${new Date(m.criado_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>`;
     d.querySelector(".chat-wa").onclick=()=>chatEncaminhar(m.texto);
@@ -4017,24 +4057,28 @@ async function ptLinksCliente(id){
 function ptLinkWpp(k){ const x=LNK[k]; if(!x) return;
   const t="Olá! Acompanhe o serviço"+(x.quem?" de "+x.quem:"")+" em tempo real (previsão, entregador no mapa e foto da entrega): "+x.u;
   window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener"); }
-/* rastreio ao vivo do serviço em andamento (mesmo canal da página de acompanhamento) */
+/* rastreio do serviço em andamento: a posição vai só para o banco (rastreio_posicao). Quem acompanha
+   (página do link e mapa de quem soltou) lê do banco a cada 10 s. Não abre mais canal de tempo real
+   (websocket) no celular do motoboy: eram 1 conexão por frete ativo + 1 mensagem a cada 6 s, com ou sem
+   alguém olhando — estourava as cotas do Realtime com algumas centenas de fretes (G5/G6). */
 async function ptRastLigar(id){
   if(PTA.rast&&PTA.rast.id===id) return; ptRastDesligar();
   const r=await sbc.rpc("servico_meu_rastreio",{p_id:id}); if(r.error||!r.data) return;
   const nativo=!!(window.SPNativo&&SPNativo.rastreioLigar);
-  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tv:0, tb:0, w:null, ch:null, nativo};
-  /* no app: o nativo manda a posição pro servidor sozinho, até com a tela apagada ou app minimizado */
+  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tb:0, ult:null, w:null, nativo};
+  /* no app: o nativo manda a posição pro servidor sozinho (a cada 9 s), até com a tela apagada ou app minimizado */
   if(nativo){ try{ SPNativo.rastreioLigar(SB.url, SB.key, R.moto); }catch(e){} }
-  try{ R.ch=sbc.channel("rast-"+R.ver,{config:{broadcast:{self:false,ack:false}}}); R.ch.subscribe(); }catch(e){}
   if(!("geolocation" in navigator)) return;
   R.w=navigator.geolocation.watchPosition(async pos=>{
     const now=Date.now(), c=pos.coords; R.ok=true; R.pos={lat:c.latitude,lon:c.longitude,prec:c.accuracy||0,t:now};
-    if(now-R.tv>=6000){ R.tv=now; try{ R.ch&&R.ch.send({type:"broadcast",event:"pos",payload:{lat:c.latitude,lon:c.longitude,prec:Math.round(c.accuracy||0),t:now}}); }catch(e){} }
-    /* com o nativo ligado, ele já grava no servidor sozinho: evita gravar duas vezes */
-    if(!R.nativo && now-R.tb>=12000){ R.tb=now; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
+    /* com o nativo ligado, ele já grava no servidor sozinho: evita gravar duas vezes.
+       Sem o nativo (navegador): grava andando (mais de 15 m e 12 s desde a última) ou a cada 30 s parado */
+    if(R.nativo) return;
+    const andou=R.ult?mpKm(R.ult.lat,R.ult.lon,c.latitude,c.longitude)*1000:1e9;
+    if((andou>15&&now-R.tb>=12000)||now-R.tb>=30000){ R.tb=now; R.ult={lat:c.latitude,lon:c.longitude}; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
   },()=>{ R.ok=false; },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
-function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ R.ch&&sbc.removeChannel(R.ch); }catch(e){} try{ if(window.SPNativo&&SPNativo.rastreioDesligar) SPNativo.rastreioDesligar(); }catch(e){} PTA.rast=null; }
+function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ if(window.SPNativo&&SPNativo.rastreioDesligar) SPNativo.rastreioDesligar(); }catch(e){} PTA.rast=null; }
 /* progresso do serviço (quem enviou e a RL) */
 function ptProgresso(s){
   const pts=svPontos(s).map(p=>({...p,_l:p._tipo}));
@@ -5337,10 +5381,13 @@ const SP_ROTA_VEIC={moto:{max_width:1,max_height:1.5},carro:{max_width:1.9,max_h
 function spModoVeic(v){ const d=SP_ROTA_VEIC[v]||SP_ROTA_VEIC.moto; MOTO_ARGS={alternatives:true,...d}; MOTO_Q="alternatives=true&max_width="+d.max_width+"&max_height="+d.max_height; }
 const menorRota = routes => (routes||[]).filter(r=>r&&r.distance!=null).sort((x,y)=>x.distance-y.distance)[0] || null;
 async function routeREST(a,b){
-  const u=`https://api.mapbox.com/directions/v5/mapbox/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false&${MOTO_Q}&access_token=${mbToken()}`;
+  /* overview=simplified&geometries=polyline: a mesma chamada (mesmo custo) já traz a linha da rota para o mapa */
+  const u=`https://api.mapbox.com/directions/v5/mapbox/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=polyline&${MOTO_Q}&access_token=${mbToken()}`;
   const j=await mbFetch(u,"rota"); const rt=menorRota(j.routes);
   if(!rt) throw {code:"not_found",message:"Não encontrei uma rota entre esses endereços."};
-  return {km:Math.round(rt.distance/100)/10, min:Math.round((rt.duration||0)/60)};
+  /* no cache deste aparelho fica só a rota escolhida (as alternativas, agora com a linha, ocupariam espaço à toa) */
+  if(j.routes.length>1){ j.routes=[rt]; clearTimeout(MBC.ts); MBC.ts=setTimeout(mbcSave,800); }
+  return {km:Math.round(rt.distance/100)/10, min:Math.round((rt.duration||0)/60), geo:typeof rt.geometry==="string"?rt.geometry:null};
 }
 const GEO_CACHE=new Map();
 /* ---- cache das buscas do Mapbox (endereços, rotas, matriz): guardado neste aparelho, vence sozinho.
