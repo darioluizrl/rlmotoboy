@@ -56,6 +56,18 @@
     if(this.op==="update"){ if(this.t==="convites"&&!isAdmin(db)) return {data:null,error:null}; alvo.forEach(r=>Object.assign(r,this.v)); save(db); return {data:null,error:null}; }
     if(this.op==="delete"){ db[this.t]=tab.filter(r=>!alvo.includes(r)); save(db); return {data:null,error:null}; }
   };
+  /* parâmetros do Painel do dono (cfg_parametros da migração 94): valor inicial = comportamento de hoje */
+  const CFG_PARAMS=[["operacao.pausar_fretes","operacao","simples","bool",false,null,null,null,true,"Pausar novos fretes"],
+    ["operacao.mensagem_pausa","operacao","simples","texto","Novos fretes estão pausados no momento. Tente de novo mais tarde.",0,200,null,true,"Mensagem da pausa"],
+    ["aviso.faixa_ligada","aviso","simples","bool",false,null,null,null,true,"Faixa de aviso ligada"],["aviso.faixa_texto","aviso","simples","texto","",0,200,null,true,"Texto da faixa de aviso"],
+    ["cancelamento.taxa_deslocamento","cancelamento","simples","num",15,0,200,"R$",true,"Taxa de deslocamento"],["pagamento.horas_baixa_motoboy","pagamento","simples","int",48,12,168,"h",false,"Horas para o motoboy dar baixa no pagamento"],
+    ["bloqueio.dias_permitidos","bloqueio","avancado","lista_int",[1,3,7],1,90,"dias",true,"Prazos de bloqueio"],["convite.dias_validade","convite","simples","int",30,1,365,"dias",false,"Validade do convite pessoal"],
+    ["frete.extra_maximo","frete","simples","num",100,0,100,"R$",true,"Máximo acima da tabela"],["frete.max_paradas","frete","avancado","int",20,1,30,"entregas",true,"Máximo de entregas por serviço"],
+    ["agenda.dias_maximo","agenda","simples","int",60,1,180,"dias",true,"Agendar com até"],["viagem.km_minimo","viagem","avancado","num",90,20,500,"km",true,"Viagem longa a partir de"],
+    ["viagem.valor_km","viagem","simples","num",1,0.1,20,"R$/km",true,"Viagem com encaixe: valor por km"],["viagem.prazo_hora","viagem","avancado","int",18,8,23,"h",true,"Viagem com encaixe: entregar até"],
+    ["alertas.sem_candidato_min","alertas","avancado","int",10,2,120,"min",false,"Alerta de frete sem interessado"],["comunicados.dono_publica_direto","comunicados","simples","bool",false,null,null,null,false,"Comunicado do dono sem aprovação"]];
+  function cfgParams(db){ if(!db.cfg_parametros){ db.cfg_parametros=CFG_PARAMS.map(([chave,grupo,nivel,tipo,v,minimo,maximo,unidade,publico,rotulo])=>({chave,grupo,nivel,tipo,valor:v,padrao:v,minimo,maximo,unidade,publico,rotulo,ajuda:null,atualizado_em:null})); } return db.cfg_parametros; }
+  function cfgHist(db,origem,chave,antes,depois,acao,motivo){ db.cfg_historico=db.cfg_historico||[]; const u=me(db); db.cfg_historico.push({id:db.cfg_historico.length+1,origem,chave,antes:antes===undefined?null:antes,depois,por:u?u.id:null,por_email:u?u.email:null,acao,motivo,em:new Date().toISOString()}); }
   const rpcs={
     primeiro_admin(db){ return null; },
     verificar_convite(db,a){ const c=db.convites.find(c=>c.codigo===String(a.p_codigo||"").trim().toUpperCase()); return c&&c.ativo&&c.usos<c.usos_max&&(!c.expira_em||new Date(c.expira_em)>new Date())?c.tipo:null; },
@@ -96,9 +108,28 @@
       let m=db.membros.find(x=>x.user_id===a.p_user); const u=db.users.find(x=>x.id===a.p_user); const p=db.perfis.find(x=>x.user_id===a.p_user);
       if(a.p_remover){ if(!m){ m={user_id:u.id,email:u.email,papel:p?p.tipo:"funcionario"}; db.membros.push(m); } m.ativo=false; m.removido_em=new Date().toISOString(); if(p) p.status="bloqueado"; }
       else { m.ativo=true; m.removido_em=null; if(p&&p.status==="bloqueado") p.status="aprovado"; } return "ok"; },
-    cfg_salvar(db,a){ if(!isDono(db)) throw "Apenas a RL (dono do sistema) pode fazer isso"; const r=db.config_sistema.find(x=>x.chave===a.p_chave);
+    cfg_salvar(db,a){ if(!isDono(db)) throw "Apenas a RL (dono do sistema) pode fazer isso"; db.config_sistema=db.config_sistema||[]; let r=db.config_sistema.find(x=>x.chave===a.p_chave);
       if(a.p_chave==="distribuicao" && a.p_valor.raio_maximo_km<a.p_valor.raio_inicial_km) throw "Valores de distribuição inválidos";
+      if(a.p_chave==="mapa" && a.p_valor.token && !/^pk\./.test(a.p_valor.token)) throw "Use a chave pública do Mapbox (pk.)";
+      if(!r){ r={chave:a.p_chave,valor:null}; db.config_sistema.push(r); } cfgHist(db,"config_sistema",a.p_chave,r.valor,a.p_valor,db.__acao||"salvar",null); delete db.__acao;
       r.valor=a.p_valor; r.atualizado_em=new Date().toISOString(); return "ok"; },
+    /* Painel do dono (migração 94): mínimo para o demo do dono mostrar o painel. Mesmas chaves de saída do contrato. */
+    cfg_painel(db){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const P=cfgParams(db);
+      return {parametros:P.map(x=>({...x})),regras:Object.fromEntries((db.config_sistema||[]).map(c=>[c.chave,{valor:c.valor,em:c.atualizado_em||null}])),historico_n:(db.cfg_historico||[]).length}; },
+    cfg_publico(db){ return Object.fromEntries(cfgParams(db).filter(x=>x.publico).map(x=>[x.chave,x.valor])); },
+    cfg_param_salvar(db,a){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const p=cfgParams(db).find(x=>x.chave===a.p_chave); if(!p) throw "Configuração desconhecida"; let v=a.p_valor;
+      if(v===null||v===undefined) throw `Preencha o valor de "${p.rotulo}"`;
+      if(p.tipo==="int"||p.tipo==="num"){ v=Number(v); if(!isFinite(v)) throw `"${p.rotulo}" precisa ser um número`; if(p.tipo==="int"&&v!==Math.round(v)) throw `"${p.rotulo}" precisa ser um número inteiro`;
+        if((p.minimo!=null&&v<p.minimo)||(p.maximo!=null&&v>p.maximo)) throw `"${p.rotulo}" precisa ficar entre ${p.minimo} e ${p.maximo}`; }
+      if(p.tipo==="bool"&&typeof v!=="boolean") throw `"${p.rotulo}" é sim ou não`;
+      if(p.tipo==="texto"&&(typeof v!=="string"||v.length>(p.maximo||500))) throw `"${p.rotulo}": texto longo demais`;
+      if(p.tipo==="lista_int"&&(!Array.isArray(v)||!v.length||v.length>5||v.some(n=>!(n>=1&&n<=90)))) throw `"${p.rotulo}": use de 1 a 5 prazos, de 1 a 90 dias`;
+      cfgHist(db,"cfg_parametros",p.chave,p.valor,v,db.__acao||"salvar",a.p_motivo||null); delete db.__acao; p.valor=v; p.atualizado_em=new Date().toISOString(); return v; },
+    cfg_param_padrao(db,a){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const p=cfgParams(db).find(x=>x.chave===a.p_chave); if(!p) throw "Configuração desconhecida";
+      cfgHist(db,"cfg_parametros",p.chave,p.valor,p.padrao,"padrao",null); p.valor=p.padrao; return p.valor; },
+    cfg_historico_listar(db,a){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const L=(db.cfg_historico||[]).filter(h=>!a.p_chave||h.chave===a.p_chave).sort((x,y)=>y.id-x.id); const o=a.p_offset||0; return L.slice(o,o+(a.p_limite||50)); },
+    cfg_voltar(db,a){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const h=(db.cfg_historico||[]).find(x=>x.id===a.p_hist); if(!h||h.antes==null) throw "Não há valor anterior para voltar";
+      db.__acao="voltar"; if(h.origem==="cfg_parametros") rpcs.cfg_param_salvar(db,{p_chave:h.chave,p_valor:h.antes,p_motivo:"voltar #"+h.id}); else rpcs.cfg_salvar(db,{p_chave:h.chave,p_valor:h.antes}); return "ok"; },
     servico_soltar(db,a){ const u=me(db); const p=db.perfis.find(x=>x.user_id===u.id); if(!p||p.status!=="aprovado") throw "Seu cadastro precisa estar aprovado"; if(!p.envia) throw "Seu cadastro não está marcado para enviar serviços";
       const d=a.p; db.servicos=db.servicos||[]; const num=Math.max(0,...db.servicos.map(x=>x.numero||0))+1, id="s-"+num; db.servicos.push({id,numero:num,criado_por:u.id,retirada:d.retirada,paradas:d.paradas,km:d.km,minutos:d.minutos,veiculo:d.veiculo,valor:d.valor,agendado_para:d.agendado_para,obs:d.obs||null,forma_pag:d.forma_pag==="dinheiro"?"dinheiro":"pix",status:"aberto",criado_em:new Date().toISOString()}); return id; },
     servico_cancelar(db,a){ const s=(db.servicos||[]).find(x=>x.id===a.p_id&&x.criado_por===me(db).id&&x.status==="aberto"); if(!s) throw "Só dá para cancelar um serviço seu que ainda está aberto"; s.status="cancelado"; return "ok"; },
