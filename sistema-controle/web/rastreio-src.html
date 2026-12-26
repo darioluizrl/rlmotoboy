@@ -52,13 +52,19 @@ const $=s=>document.querySelector(s), app=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const q=new URLSearchParams(location.search), M=q.get("m"), V=q.get("v");
 /* repete fn a cada ms só com a página visível (aba/celular em segundo plano não fica consultando o banco),
-   confere na hora quando a pessoa volta para a página, e para de vez quando parar() responder true */
-function repetir(fn,ms,parar){ const t=setInterval(()=>{ if(parar&&parar()){ clearInterval(t); return; } if(document.visibilityState!=="hidden") fn(); },ms);
-  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!(parar&&parar())) fn(); }); return t; }
+   confere na hora quando a pessoa volta para a página, e para de vez quando parar() responder true.
+   Se fn devolver false (erro de rede/servidor), espera mais antes da próxima: 2×, 4×, 8× ms, no máximo 2 min. */
+function repetir(fn,ms,parar){ let falhas=0, t=null, rodando=false;
+  const vez=async()=>{ if(rodando) return; rodando=true; try{ const ok=await fn(); falhas=ok===false?Math.min(3,falhas+1):0; }catch(e){ falhas=Math.min(3,falhas+1); } rodando=false; };
+  const agenda=()=>{ clearTimeout(t); if(parar&&parar()) return; t=setTimeout(async()=>{ if(parar&&parar()) return; if(document.visibilityState!=="hidden") await vez(); agenda(); },Math.min(120000,ms*2**falhas)); };
+  document.addEventListener("visibilitychange",async()=>{ if(document.visibilityState==="visible"&&!(parar&&parar())){ await vez(); agenda(); } });
+  agenda(); return t; }
 const TIPO={entrega:"Entrega",retirada:"Retirada",ambos:"Retirada e entrega"};
-/* Tempo real: o celular do motoboy transmite a posição no canal da corrida (nome = token secreto de acompanhamento).
-   Quem tem o link de acompanhamento escuta o canal e vê a moto andar na hora. O banco continua recebendo a posição
-   a cada 5 s — se o tempo real falhar, a tela segue atualizando pelo banco. */
+/* Posição do motoboy: vai só para o banco (rastreio_posicao: app a cada 9 s, esta página a cada 9 s andando /
+   30 s parado). Quem acompanha lê do banco a cada 10 s e a moto desliza até o ponto novo.
+   Até a 90 o celular também transmitia num canal de tempo real (broadcast "rast-<token>") a cada 4–6 s, com ou sem
+   alguém olhando: 1 conexão por frete + 1 por pessoa olhando, e dezenas de milhões de mensagens por mês com
+   centenas de fretes (G5/G6). canal()/soltarCanal() ficam só para o painel de operação (admin), que ainda escuta. */
 const canais={};
 function canal(v,onPos){
   if(canais[v]) return canais[v];
@@ -72,9 +78,9 @@ function canal(v,onPos){
 }
 function soltarCanal(v){ const ch=canais[v]; if(ch){ try{ sb.removeChannel(ch); }catch(e){} delete canais[v]; } }
 /* move o marcador suavemente até a nova posição */
-function deslizar(m,lat,lon){
+function deslizar(m,lat,lon,ms){
   if(!m) return; const a=m.getLatLng?m.getLatLng():null; if(!a||!window.requestAnimationFrame){ m.setLatLng([lat,lon]); return; }
-  const t0=performance.now(), d=3500;   /* anda devagar entre um ponto e outro */ cancelAnimationFrame(m._anim);
+  const t0=performance.now(), d=ms||3500;   /* anda devagar entre um ponto e outro */ cancelAnimationFrame(m._anim);
   const passo=t=>{ const k=Math.min(1,(t-t0)/d), e=k;
     m.setLatLng([a.lat+(lat-a.lat)*e, a.lng+(lon-a.lng)*e]); if(k<1) m._anim=requestAnimationFrame(passo); };
   m._anim=requestAnimationFrame(passo);
@@ -93,7 +99,7 @@ function navLink(r){
 }
 
 /* ================= MOTOBOY ================= */
-let R=null, watch=null, lock=null, ultimoEnvio=0, ultimaPos=null, enviando=false, ultimoAoVivo=0;
+let R=null, watch=null, lock=null, ultimoEnvio=0, ultimaPos=null, enviando=false, ultimoPt=null;
 async function motoboy(){
   $("#sub").textContent="Liberar rastreio (motoboy)";
   const {data,error}=await sb.rpc("rastreio_abrir",{p_moto:M,p_ver:V,p_dados:dados()});
@@ -120,11 +126,11 @@ async function iniciar(){
   telaMoto();
 }
 async function enviar(p){
-  const agora=Date.now();
-  if(V && agora-ultimoAoVivo>=4000){   /* ao vivo: 1 posição a cada 4 s (o motoboy pode mandar rápido, o servidor é que limita) */ ultimoAoVivo=agora;
-    try{ canal(V).send({type:"broadcast",event:"pos",payload:{lat:p.coords.latitude,lon:p.coords.longitude,prec:Math.round(p.coords.accuracy||0),t:agora}}); }catch(e){} }
-  if(enviando || agora-ultimoEnvio<5000) return;   /* banco: a cada 5 s (o servidor não aceita mais rápido que 4 s) */
-  enviando=true; ultimoEnvio=agora;
+  const agora=Date.now(), c=p.coords;
+  /* banco: andando (mais de 15 m) a cada 9 s, parado a cada 30 s (quem acompanha lê a cada 10 s) */
+  const andou=ultimoPt?Math.hypot((c.latitude-ultimoPt[0])*111000,(c.longitude-ultimoPt[1])*102000):1e9;
+  if(enviando || !((andou>15&&agora-ultimoEnvio>=9000)||agora-ultimoEnvio>=30000)) return;
+  enviando=true; ultimoEnvio=agora; ultimoPt=[c.latitude,c.longitude];
   try{
     const {data,error}=await sb.rpc("rastreio_posicao",{p_moto:M,p_lat:p.coords.latitude,p_lon:p.coords.longitude,p_prec:Math.round(p.coords.accuracy||0)});
     if(!error){ ultimaPos=new Date().toISOString(); if(data==="finalizado"||data==="expirado"){ parar(); R.status="finalizado"; } }
@@ -135,7 +141,6 @@ function parar(){ if(watch!==null) navigator.geolocation.clearWatch(watch); watc
 async function finalizar(){
   if(!confirmar) { confirmar=true; const b=document.querySelector(".btn.ok"); if(b){ b.textContent="Toque de novo para confirmar"; } setTimeout(()=>{confirmar=false; if(watch!==null) telaMoto();},4000); return; }
   parar(); const {error}=await sb.rpc("rastreio_finalizar",{p_moto:M});
-  try{ if(V) canal(V).send({type:"broadcast",event:"pos",payload:{fim:true,t:Date.now()}}); }catch(e){}
   if(!error){ R.status="finalizado"; R.finalizado_em=new Date().toISOString(); } telaMoto(error?error.message:"");
 }
 let confirmar=false;
@@ -149,34 +154,40 @@ async function acompanhar(){
   app.innerHTML=`<div id="stBox"></div><div id="map"></div><div class="card" id="info" style="margin-top:12px"></div>`;
   map=L.map("map",{zoomControl:true}).setView([-23.6,-46.57],11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
-  await atualizar(); repetir(atualizar,5000,()=>ULT&&ULT.status==="finalizado");
-  canal(V,p=>{ if(p.fim){ atualizar(); return; } if(p.lat==null) return;
-    VIVO.t=Date.now(); try{ trilhaLive(p.lat,p.lon); }catch(e){}
-    if(!mk) mk=L.marker([p.lat,p.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(map).bindPopup("Motoboy"); else deslizar(mk,p.lat,p.lon);
-    if(seguir) map.panTo([p.lat,p.lon],{animate:true});
-    vivoTxt(); });
+  /* 10 s (era 5 s + canal ao vivo); para com a aba escondida e de vez quando a corrida termina */
+  await atualizar(); repetir(atualizar,10000,()=>ULT&&ULT.status==="finalizado");
   setInterval(vivoTxt,1000);
   map.on("dragstart",()=>{ seguir=false; });
 }
-let VIVO={t:0}, seguir=false, ULT=null, TRL=[], cam2=null, camT=null, rotaC={};
-/* rota do serviço pelas ruas (só para mostrar), caminho já percorrido e linha do motoboy até o próximo ponto */
-async function rotaLinha(pts){
-  try{ const u="https://router.project-osrm.org/route/v1/driving/"+pts.map(p=>p[1]+","+p[0]).join(";")+"?overview=full&geometries=geojson";
-    const j=await (await fetch(u)).json(); const g=j.routes&&j.routes[0]&&j.routes[0].geometry; if(g&&g.coordinates&&g.coordinates.length) return g.coordinates.map(c=>[c[1],c[0]]); }catch(e){}
-  return null;
+let VIVO={t:0}, seguir=false, ULT=null, TRL=[], cam2=null, camT=null, ROTA;
+/* rota do serviço pelas ruas (só para mostrar), caminho já percorrido e linha do motoboy até o próximo ponto.
+   A linha vem do Mapbox na hora em que o frete foi solto e fica guardada no banco (rastreio_rota, lida uma vez).
+   Antes vinha do servidor de demonstração do OSRM, que bloqueia uso de verdade. Sem rota guardada: linha reta. */
+function rotaDec(s){   /* "polyline" (precisão 5) -> [[lat,lon],...]; null se vier estragada ou fora do Brasil */
+  if(typeof s!=="string"||!/^[?-~]{4,6000}$/.test(s)) return null;
+  const P=[]; let i=0,la=0,lo=0;
+  const num=()=>{ let r=0,sh=0,b; do{ if(i>=s.length) throw 0; b=s.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32&&sh<30); return (r&1)?~(r>>1):(r>>1); };
+  try{ while(i<s.length){ la+=num(); lo+=num(); const a=la/1e5,o=lo/1e5; if(a<-34||a>6||o<-75||o>-28||P.length>1500) return null; P.push([a,o]); } }catch(e){ return null; }
+  return P.length>1?P:null;
 }
+const d2=(p,q)=>{ const c=Math.cos(p[0]*Math.PI/180), x=(p[1]-q[1])*c, y=p[0]-q[0]; return x*x+y*y; };
+/* onde cada ponto cai na linha (vértice mais perto, sempre andando para frente) */
+function rotaMarcas(R,stops){ let de=0; return stops.map((s,k)=>{ if(k===0) return 0; let m=de,md=Infinity; for(let i=de;i<R.length;i++){ const d=d2(s,R[i]); if(d<md){ md=d; m=i; } } de=m; return m; }); }
+/* do motoboy até o ponto k pela rota guardada; null (linha reta) se ele está a mais de ~300 m da rota */
+function rotaTrecho(k,moto,alvo){ if(!ROTA||!(k>0)||!ROTA.M[k]) return null; const R=ROTA.R, a=ROTA.M[k-1], b=ROTA.M[k]; let j=-1,md=Infinity;
+  for(let i=a;i<=b;i++){ const d=d2(moto,R[i]); if(d<md){ md=d; j=i; } }
+  return j<0||md>0.0027*0.0027?null:[moto,...R.slice(j+1,b+1),alvo]; }
 function desenharTrilha(){ if(!camT) camT=L.layerGroup().addTo(map); camT.clearLayers(); if(TRL.length>1) L.polyline(TRL,{color:"#e8590c",weight:4,opacity:.9}).addTo(camT); }
-function trilhaLive(la,lo){ const u=TRL[TRL.length-1]; if(u){ const dx=(la-u[0])*111000, dy=(lo-u[1])*102000; if(Math.hypot(dx,dy)<20) return; } TRL.push([la,lo]); desenharTrilha(); }
 async function desenharRota(r){
   const P=[r.origem,...(r.destinos||[])].filter(p=>p&&p.la!=null); if(P.length<2) return;
-  const ch=P.map(p=>p.la+","+p.lo).join(";"); if(rotaC[ch]===undefined) rotaC[ch]=(await rotaLinha(P.map(p=>[p.la,p.lo])))||false;
+  if(ROTA===undefined){ ROTA=false; try{ const {data,error}=await sb.rpc("rastreio_rota",{p_ver:V}); const R=!error&&rotaDec(data); if(R) ROTA={R,M:rotaMarcas(R,P.map(p=>[p.la,p.lo]))}; }catch(e){} }
   if(!cam2) cam2=L.layerGroup().addTo(map); cam2.clearLayers();
-  const plan=rotaC[ch]; L.polyline(plan||P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:plan?null:"8 8"}).addTo(cam2);
+  L.polyline(ROTA?ROTA.R:P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:ROTA?null:"8 8"}).addTo(cam2);
   if(r.lat!=null&&r.status==="em_rota"){
     let prox=r.origem; if(PREV&&PREV.retirada&&PREV.retirada.real){ const E=PREV.entregas||[], i=E.findIndex(e=>!e.real); prox=i>=0?(r.destinos||[])[i]:null; }
-    if(prox&&prox.la!=null){ const k=Math.round(r.lat*1000)+","+Math.round(r.lon*1000)+">"+prox.la+","+prox.lo;
-      if(rotaC[k]===undefined) rotaC[k]=(await rotaLinha([[r.lat,r.lon],[prox.la,prox.lo]]))||false;
-      L.polyline(rotaC[k]||[[r.lat,r.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(cam2); }
+    if(prox&&prox.la!=null){
+      const tre=rotaTrecho(P.indexOf(prox),[r.lat,r.lon],[prox.la,prox.lo]);
+      L.polyline(tre||[[r.lat,r.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(cam2); }
   }
 }
 function vivoTxt(){
@@ -186,10 +197,12 @@ function vivoTxt(){
 }
 async function atualizar(){
   const {data:r,error}=await sb.rpc("rastreio_ver",{p_ver:V});
-  if(error){ $("#stBox").innerHTML=`<div class="st err">Não foi possível carregar.<small>${esc(error.message)}</small></div>`; return; }
+  if(error){ if(!ULT) $("#stBox").innerHTML=`<div class="st err">Não foi possível carregar.<small>Tentando de novo…</small></div>`; return false; }   /* com o mapa na tela, mantém o que já mostra */
   if(!r){ $("#stBox").innerHTML=`<div class="st ag">Aguardando o motoboy abrir o link de rastreio<small>Esta página atualiza sozinha.</small></div>`; return; }
   ULT=r;
   const seg=r.atualizado_em?Math.round((new Date(r.agora)-new Date(r.atualizado_em))/1000):null;
+  /* "ao vivo" = posição com menos de 30 s (o app grava a cada 9 s e esta página lê a cada 10 s) */
+  VIVO.t=(r.status==="em_rota"&&seg!=null&&seg<30)?Date.now()-seg*1000:0;
   const antigo=seg!=null&&seg>120;
   $("#stBox").innerHTML = r.status==="finalizado" ? `<div class="st fim">✓ Corrida finalizada${r.finalizado_em?" às "+hora(r.finalizado_em):""}</div>`
     : r.status==="aguardando" ? `<div class="st ag">Aguardando o motoboy liberar o rastreio<small>Esta página atualiza sozinha.</small></div>`
@@ -209,19 +222,21 @@ async function atualizar(){
   if(r.origem&&r.origem.la!=null) b.push([r.origem.la,r.origem.lo]);
   (r.destinos||[]).forEach(d=>{ if(d.la!=null) b.push([d.la,d.lo]); });
   if(r.lat!=null && r.status!=="aguardando"){
-    if(!mk) mk=L.marker([r.lat,r.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(map).bindPopup("Motoboy"); else if(!(VIVO.t&&Date.now()-VIVO.t<15000)) mk.setLatLng([r.lat,r.lon]);
+    /* a moto desliza até o ponto novo durante quase todo o intervalo até a próxima leitura: parece andar sem parar */
+    if(!mk) mk=L.marker([r.lat,r.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(map).bindPopup("Motoboy"); else deslizar(mk,r.lat,r.lon,8000);
+    if(seguir) map.panTo([r.lat,r.lon],{animate:true});
     b.push([r.lat,r.lon]);
   }
   if(b.length && !atualizar._fit){ atualizar._fit=1; map.fitBounds(b,{padding:[30,30],maxZoom:16}); }
   try{ TRL=(r.trilha||[]).map(x=>[x[0],x[1]]); desenharTrilha(); desenharRota(r).catch(()=>{}); }catch(e){}
-  if(r.status==="finalizado") soltarCanal(V); else vivoTxt();
+  if(r.status!=="finalizado") vivoTxt();
 }
 
 /* previsão de retirada e entrega (serviços MegaEntregas) */
 let PREV=null, prevT=0;
 async function previsao(){
   const el=$("#prev"); if(!el) return;
-  if(Date.now()-prevT>10000||!PREV){ prevT=Date.now(); try{ const {data,error}=await sb.rpc("servico_previsao_publica",{p_ver:V}); PREV=error?null:data; }catch(e){ PREV=null; } }
+  if(Date.now()-prevT>25000||!PREV){ prevT=Date.now();   /* a previsão muda devagar: a cada 3 leituras (~30 s) */ try{ const {data,error}=await sb.rpc("servico_previsao_publica",{p_ver:V}); PREV=error?null:data; }catch(e){ PREV=null; } }
   if(!PREV){ el.innerHTML=""; return; }
   const h=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   const em=t=>{ const m=Math.round((new Date(t)-Date.now())/60000); return m<=1?"chegando":"em ~"+m+" min"; };
@@ -327,15 +342,15 @@ async function cliente(){
   app.innerHTML=`<div id="stBox"></div><div id="map"></div><div class="card" id="info" style="margin-top:12px"></div>`;
   cmap=L.map("map",{zoomControl:true}).setView([-23.6,-46.57],12);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(cmap);
-  await clAtualizar(); repetir(clAtualizar,8000,()=>CL_FIM);
+  await clAtualizar(); repetir(clAtualizar,10000,()=>CL_FIM);
 }
 let CL_FIM=false, CL_POS=0;   /* entregue, cancelada ou link inválido: não precisa mais consultar */
 async function clAtualizar(){
   const {data:r,error}=await sb.rpc("rastreio_cliente",{p_ver:V,p_tok:E});
-  if(error){ $("#stBox").innerHTML=`<div class="st err">Não foi possível carregar.<small>Tentando de novo…</small></div>`; return; }
+  if(error){ $("#stBox").innerHTML=`<div class="st err">Não foi possível carregar.<small>Tentando de novo…</small></div>`; return false; }
   if(!r){ CL_FIM=true; $("#stBox").innerHTML=`<div class="st err">Link inválido ou expirado<small>Peça um novo link a quem enviou a sua entrega.</small></div>`; $("#info").innerHTML=""; return; }
   if(r.servico_status==="cancelado") CL_FIM=true;
-  if(r.feito_em){ CL_POS=(CL_POS||0)+1; if(CL_POS>15) CL_FIM=true; }   /* depois de entregue ainda confere ~2 min (a foto pode chegar depois) */
+  if(r.feito_em){ CL_POS=(CL_POS||0)+1; if(CL_POS>12) CL_FIM=true; }   /* depois de entregue ainda confere ~2 min (a foto pode chegar depois) */
   if(r.marca){ $("#sub").textContent="Entrega de "+r.marca; document.title="Entrega de "+r.marca; }
   const prev=r.prev?new Date(r.prev):null, min=prev?Math.round((prev-new Date(r.agora))/60000):null;
   const seg=r.atualizado_em?Math.round((new Date(r.agora)-new Date(r.atualizado_em))/1000):null, semSinal=seg!=null&&seg>180;
@@ -351,7 +366,7 @@ async function clAtualizar(){
   if(r.feito_em&&r.tem_foto&&!cfoto){ cfoto=true; clFoto(); }
   if(r.la!=null && !cdest){ cdest=true; L.marker([r.la,r.lo],{icon:pin("#0f9d58","📦")}).addTo(cmap).bindPopup("Sua entrega"); cmap.setView([r.la,r.lo],15); }
   if(r.lat!=null){
-    if(!cmk) cmk=L.marker([r.lat,r.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(cmap).bindPopup("Entregador"); else cmk.setLatLng([r.lat,r.lon]);
+    if(!cmk) cmk=L.marker([r.lat,r.lon],{icon:pin("#e8590c","🏍"),zIndexOffset:1000}).addTo(cmap).bindPopup("Entregador"); else deslizar(cmk,r.lat,r.lon,8000);
     if(r.la!=null && !clAtualizar._fit){ clAtualizar._fit=1; cmap.fitBounds([[r.la,r.lo],[r.lat,r.lon]],{padding:[40,40],maxZoom:16}); }
   } else if(cmk){ cmap.removeLayer(cmk); cmk=null; }
 }
