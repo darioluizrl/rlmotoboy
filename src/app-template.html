@@ -1599,12 +1599,14 @@ function telaCarregando(erro){
           :`<p class="muted">Carregando…</p>`}</div>`;
   $("#login").classList.add("show");
 }
-/* fetch usado pelo supabase: põe prazo (25 s no banco/login, 60 s nas funções; upload de arquivo sem prazo) e troca a
+/* fetch usado pelo supabase: põe prazo (12 s no banco, 25 s no login, 60 s nas funções; upload de arquivo sem prazo) e troca a
    falha de rede por uma resposta 503 com mensagem em português. Antes, sem internet a tela mostrava
    "TypeError: Failed to fetch" (ou ficava em "Carregando…" sem fim se o servidor não respondesse).
    503 continua sendo "erro temporário" para o login, que tenta renovar a sessão de novo sozinho. */
 function sbFetch(url,opt){
-  const u=String((url&&url.url)||url), ms=/\/storage\/v1\//.test(u)?0:/\/functions\/v1\//.test(u)?60000:25000;
+  /* banco (/rest/v1): 12 s. Lá o banco corta a consulta em 8 s (statement_timeout); esperar 25 s só deixava 2–3 pedidos
+     do mesmo laço parados no ar quando o servidor ficava lento (escala 10 mil, G1). Login (/auth/v1) continua 25 s. */
+  const u=String((url&&url.url)||url), ms=/\/storage\/v1\//.test(u)?0:/\/functions\/v1\//.test(u)?60000:/\/rest\/v1\//.test(u)?12000:25000;
   const ac=new AbortController(), sinal=opt&&opt.signal; let prazo=false;
   if(sinal){ if(sinal.aborted) ac.abort(); else sinal.addEventListener("abort",()=>ac.abort(),{once:true}); }
   const t=ms?setTimeout(()=>{ prazo=true; ac.abort(); },ms):null;
@@ -1615,6 +1617,46 @@ function sbFetch(url,opt){
     return new Response(JSON.stringify({message:m,msg:m,error_description:m,code:"rede"}),{status:503,headers:{"Content-Type":"application/json"}});
   }).finally(()=>{ if(t) clearTimeout(t); });
 }
+/* ---------- Agendador dos laços de consulta automática (escala 10 mil, G1) ----------
+   Antes cada laço era um setInterval fixo: com o banco lento o mesmo laço ficava com 2–3 pedidos no ar ao mesmo tempo,
+   todos os celulares batiam juntos e o app "travava" sem se recuperar sozinho. Agora cada laço:
+   - só agenda o próximo depois que o pedido atual voltou (1 por vez; quem pedir no meio espera esse e roda mais 1);
+   - erro ou tempo esgotado: a espera dobra a cada falha, até 5 min; volta ao normal no 1º sucesso;
+   - todo intervalo tem ±20% aleatório (ninguém fica sincronizado com ninguém);
+   - sem internet para tudo e volta quando a rede volta (0–3 s aleatório); com a aba/app escondido para (a não ser que
+     o laço tenha intervalo "oculto"); ao voltar roda 1 vez com 0–3 s aleatório — ou espera o resto do intervalo, se o
+     último pedido foi há pouco (quem fica trocando de app não dispara tudo de novo a cada troca).
+   laco(nome, fn, {ms, oculto, ini, quando, recheca, depois, on}): fn(auto) devolve false (ou lança erro) quando o
+   pedido falhou; qualquer outra coisa conta como sucesso. lcRodar(nome) roda agora, respeitando "1 por vez". */
+const LC={}, LC_TETO=300000;
+function lcJit(ms){ return Math.round(ms*(0.8+Math.random()*0.4)); }
+function lcVal(v){ return typeof v==="function"?v():v; }
+function laco(nome,fn,o){ o=o||{}; const L=LC[nome]={nome,fn,o,t:null,rod:null,fila:null,falhas:0,on:o.on!==false};
+  if(L.on) lcAgendar(L,lcVal(o.ini)||lcJit(lcVal(o.ms))); return L; }
+function lcAgendar(L,ms){ clearTimeout(L.t); L.t=null; if(ms==null) return; L.t=setTimeout(()=>{ L.t=null; lcTick(L); },Math.max(0,ms)); }
+function lcBase(L){ return document.visibilityState==="visible"?lcVal(L.o.ms):lcVal(L.o.oculto); }
+function lcProximo(L){ if(!L.on) return; const b=lcBase(L); if(!b){ lcAgendar(L,null); return; }
+  lcAgendar(L,lcJit(L.falhas?Math.min(b*Math.pow(2,L.falhas),Math.max(LC_TETO,b)):b)); }
+function lcTick(L){ if(!L.on||L.rod||navigator.onLine===false||!lcBase(L)) return;   /* sem rede/escondido: os eventos abaixo religam */
+  if(L.o.quando&&!L.o.quando()){ lcAgendar(L,lcJit(lcVal(L.o.recheca)||lcBase(L))); return; }   /* tela fechada: confere de novo sem pedir nada */
+  lcRodar(L,true); }
+function lcRodar(L,auto){ if(typeof L==="string") L=LC[L]; if(!L) return Promise.resolve();
+  if(L.rod) return L.fila||(L.fila=L.rod.then(()=>{ L.fila=null; return lcRodar(L,false); }));
+  lcAgendar(L,null);
+  L.ult=Date.now();
+  L.rod=(async()=>{ try{ return (await L.fn(!!auto))!==false; }catch(e){ return false; } })().then(ok=>{
+    L.rod=null; L.falhas=ok?0:Math.min(L.falhas+1,12);
+    if(L.o.depois){ try{ L.o.depois(L,ok); }catch(e){} }
+    if(!L.fila) lcProximo(L); });
+  return L.rod; }
+function lcLigar(nome,on){ const L=LC[nome]; if(!L) return; L.on=!!on; if(!on){ lcAgendar(L,null); return; } if(!L.t&&!L.rod) lcProximo(L); }
+function lcAcordar(rede){ Object.values(LC).forEach(L=>{ if(!L.on||L.rod) return; if(rede) L.falhas=0;
+  if(L.falhas){ lcProximo(L); return; }
+  const r=Math.random()*3000; lcAgendar(L,rede?r:Math.max(r,(lcVal(L.o.ms)||0)-(Date.now()-(L.ult||0)))); }); }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") lcAcordar(false);
+  else Object.values(LC).forEach(L=>{ if(!lcVal(L.o.oculto)) lcAgendar(L,null); }); });
+window.addEventListener("online",()=>lcAcordar(true));
+window.addEventListener("offline",()=>Object.values(LC).forEach(L=>lcAgendar(L,null)));
 function loadScriptT(src,ms){ return Promise.race([loadScript(src), new Promise((_,f)=>setTimeout(()=>f(new Error("tempo")),ms))]); }
 /* evita ficar preso no "Carregando..." pra sempre: se o pedido ao servidor não voltar em ms,
    desiste (rejeita) em vez de deixar o await pendurado indefinidamente numa conexão ruim */
@@ -1992,8 +2034,12 @@ async function portal(session){
   PT.uid=session.user.id; PT.email=session.user.email; document.body.classList.add("so-portal"); $("#login").classList.remove("sp-fundo");
   $("#login").classList.add("show"); const box=$("#loginBox"); box.style.maxWidth="680px";
   box.innerHTML=`<div style="padding:40px;text-align:center" class="muted">Carregando seu cadastro…</div>`;
+  /* G16: o que não depende do resto sai junto. A configuração (usada no ptApp) já vai pedindo agora; os documentos
+     vão junto com o cadastro. O cadastro continua DEPOIS de expirar_bloqueios (que pode mudar o status dele). */
+  PTA.cfgP=sbc.from("config_sistema").select("chave,valor").then(r=>r,()=>({data:null}));
   try{ await pz(sbc.rpc("expirar_bloqueios"),12000); }catch(e){}
   let p, error;
+  const docsP=sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em").then(r=>r,()=>({data:null}));
   /* numa conexão ruim/lenta isso não pode ficar pendurado pra sempre em "Carregando seu
      cadastro…" sem nunca oferecer um jeito de tentar de novo (mesmo motivo do pz() na tela de login) */
   try{ const r=await pz(sbc.from("perfis").select("*").eq("user_id",PT.uid).maybeSingle(),15000); p=r.data; error=r.error; }
@@ -2001,7 +2047,7 @@ async function portal(session){
   if(error){ box.innerHTML=`<div style="padding:30px">${esc(error.message)}</div>`; return null; }
   PT.p=p;
   if(!p){ await portalForm(null); return null; }
-  const {data:docs}=await sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em");
+  const {data:docs}=await docsP;
   PT.docs=docs||[];
   if(p.status==="aprovado"){ await ptApp(); return null; }
   portalTela(); return null;
@@ -2306,10 +2352,10 @@ async function supConversa(uid){ SUP.uid=uid; SUP.ult=0; const box=$("#supMsgs")
   await supCarregar(uid,box,true); supLista();
   /* celular: lista e conversa ficam uma embaixo da outra — leva a pessoa até a conversa aberta */
   if(window.innerWidth<900){ const pn=box.closest(".panel"); if(pn) pn.scrollIntoView({behavior:"smooth",block:"start"}); } }
-async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{ const r=await sbc.rpc("suporte_nao_lidas"); const n=+r.data||0;
-  [["supBadge"],["supBadgeU"]].forEach(([id])=>{ const b=document.getElementById(id); if(b){ b.textContent=n; b.style.display=n>0?"":"none"; } }); }catch(e){} }
-setInterval(()=>{ if(document.visibilityState==="visible"&&(document.getElementById("supBadge")||document.getElementById("supBadgeU"))) supBadge(); },45000);
-window.addEventListener("load",()=>setTimeout(supBadge,3500));
+async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{ const r=await sbc.rpc("suporte_nao_lidas"); if(r.error) return false; const n=+r.data||0;
+  [["supBadge"],["supBadgeU"]].forEach(([id])=>{ const b=document.getElementById(id); if(b){ b.textContent=n; b.style.display=n>0?"":"none"; } }); }catch(e){ return false; } }
+/* contador do suporte: 45 s → 120 s (a conversa aberta e a lista do suporte têm laço próprio); sem o botão na tela, não pede nada */
+laco("suporte",supBadge,{ms:120000,ini:()=>3000+Math.random()*7000,recheca:10000,quando:()=>!!(document.getElementById("supBadge")||document.getElementById("supBadgeU"))});
 /* ---------- Avisos (notificações): mensagens do chat, suporte, interessado novo, escolhido, pagamento… ---------- */
 const AV={ult:null,uid:null,fila:[],tit:document.title,n:0};
 function avCSS(){ if(document.getElementById("avCss")) return; const st=document.createElement("style"); st.id="avCss";
@@ -2333,10 +2379,12 @@ function avMostrar(a){
 function avTitulo(){ document.title=(AV.n>0?"("+AV.n+") ":"")+AV.tit; }
 async function avBuscar(){
   const uid=(typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid); if(!uid||typeof sbc==="undefined"||!sbc) return;
-  if(AV.uid!==uid){ AV.uid=uid; AV.ult=null; }
+  if(AV.uid!==uid){ AV.uid=uid; AV.ult=null; CM.carimbo=undefined; }
   try{
-    const r=await sbc.rpc("avisos_novos",{p_depois:AV.ult===null?-1:AV.ult}); if(r.error||!r.data) return;
-    const first=AV.ult===null; AV.ult=Math.max(AV.ult||0,Number(r.data.ult)||0); if(first) return;
+    const r=await sbc.rpc("avisos_novos",{p_depois:AV.ult===null?-1:AV.ult}); if(r.error) return false; if(!r.data) return;
+    const first=AV.ult===null; AV.ult=Math.max(AV.ult||0,Number(r.data.ult)||0);
+    if(r.data.cm!==undefined) cmCarimbo(r.data.cm);   /* 88: carimbo do último comunicado aprovado para mim */
+    if(first) return;
     const L=r.data.itens||[]; if(!L.length) return;
     const chatAberto=a=>a.tipo==="chat"&&document.querySelector("#chatMsgs")&&document.visibilityState==="visible";
     const supAberto=a=>a.tipo==="suporte"&&document.visibilityState==="visible"&&(document.querySelector("#supMsgsU")||document.querySelector("#v-suporte.on"));
@@ -2344,13 +2392,14 @@ async function avBuscar(){
     if(document.visibilityState!=="visible"){ AV.n+=novos.length; avTitulo(); }
     if(novos.length) avMostrar(novos[novos.length-1]);
     if(typeof PT!=="undefined"&&PT.uid&&document.querySelector("#peMeus,#peAgora")&&L.some(a=>a.tipo!=="chat"&&a.tipo!=="suporte")) ptMeus();
-  }catch(e){}
+  }catch(e){ return false; }
 }
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ AV.n=0; avTitulo(); avBuscar(); } });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ AV.n=0; avTitulo(); } });   /* a busca ao voltar vem do agendador (0–3 s) */
 document.addEventListener("click",()=>{ try{ if("Notification" in window && Notification.permission==="default" && !AV.pediu){ AV.pediu=true; Notification.requestPermission(); } }catch(e){} },{once:true});
-setInterval(()=>{ if(document.visibilityState==="visible") avBuscar(); },8000);
-setInterval(()=>{ if(document.visibilityState!=="visible") avBuscar(); },30000);
-window.addEventListener("load",()=>setTimeout(avBuscar,3000));
+/* avisos: 8 s → 20 s com a tela à vista. Escondido: no app Android para (o serviço nativo avisa quem está Disponível e
+   a WebView não mostra notificação); no navegador segue a cada 60 s (era 30 s) para a notificação do computador. */
+laco("avisos",avBuscar,{ms:20000,oculto:()=>window.SPNativo?0:60000,ini:()=>2000+Math.random()*3000,
+  depois:(L,ok)=>{ if(ok) faixaAviso("rlLento",""); else if(L.falhas>=2&&navigator.onLine!==false&&AV.uid) faixaAviso("rlLento","⏳ O servidor está demorando para responder. O app tenta de novo sozinho."); }});
 
 /* ---------- Ocorrências: histórico e score de cada usuário (só administradores) ----------
    O score nasce em 100 e conta o que pesou nos últimos 12 meses. O histórico inteiro fica
@@ -2484,16 +2533,25 @@ function cmMostrar(){
   $("#cmLi").onclick=async()=>{ const b=$("#cmLi"); b.disabled=true; b.textContent="Confirmando…";
     const r=await sbc.rpc("comunicado_li",{p_id:c.id});
     if(r.error){ b.disabled=false; b.textContent="✔ Li e entendi"; toast("Sem conexão. Tente de novo."); return; }
-    CM.fila=CM.fila.filter(x=>x.id!==c.id); CM.aberto=null; d.remove(); cmMostrar(); };
+    CM.fila=CM.fila.filter(x=>x.id!==c.id); CM.aberto=null; d.remove(); if(!CM.fila.length) cmTudoLido(); cmMostrar(); };
 }
 async function cmBuscar(){
   const uid=(typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid); if(!uid||typeof sbc==="undefined"||!sbc) return;
-  try{ const r=await sbc.rpc("comunicados_abertos"); if(r.error||!Array.isArray(r.data)) return;
-    r.data.forEach(c=>{ if(!CM.fila.some(x=>x.id===c.id)) CM.fila.push(c); }); cmMostrar(); }catch(e){}
+  CM.ultT=Date.now(); const car=CM.carimbo;
+  try{ const r=await sbc.rpc("comunicados_abertos"); if(r.error) return false; if(!Array.isArray(r.data)) return;
+    r.data.forEach(c=>{ if(!CM.fila.some(x=>x.id===c.id)) CM.fila.push(c); }); if(!CM.fila.length&&car===CM.carimbo) cmTudoLido(); cmMostrar(); }catch(e){ return false; }
 }
-setInterval(()=>{ if(document.visibilityState==="visible") cmBuscar(); },20000);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") cmBuscar(); });
-window.addEventListener("load",()=>setTimeout(cmBuscar,2500));
+/* G12: antes comunicados_abertos rodava a cada 20 s em cada tela (a chamada que mais gastava tempo no banco).
+   Agora avisos_novos devolve "cm" (carimbo do último comunicado aprovado para mim) e só buscamos quando ele muda.
+   Guardamos neste aparelho o carimbo até onde já está tudo lido: ao abrir o app de novo sem comunicado novo, nem pergunta.
+   Segurança: 1 busca a cada 5 min mesmo assim. Banco sem a 88 (sem "cm"): busca a cada 60 s. */
+function cmUid(){ return (typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid)||""; }
+function cmTudoLido(){ if(CM.carimbo!==undefined&&cmUid()) lsSet("rl_cm_"+cmUid(),CM.carimbo); }
+function cmCarimbo(c){ const k=String(c), ant=CM.carimbo; if(ant===k) return; CM.carimbo=k;
+  if(ant===undefined){ CM.ultT=Date.now(); if(k==="0"||k===lsGet("rl_cm_"+cmUid())) return; }   /* nada aprovado para mim / já li tudo até aqui */
+  lcRodar("cm"); }
+laco("cm",auto=>{ if(auto&&CM.carimbo!==undefined&&Date.now()-(CM.ultT||0)<270000) return; return cmBuscar(); },
+  {ms:()=>CM.carimbo===undefined?60000:300000,ini:()=>9000+Math.random()*4000});
 /* painel do administrador — estilo conversa */
 const CMA={dest:"todos",user:null,tm:null};
 function cmCSS2(){ if(document.getElementById("cmCss2")) return; const st=document.createElement("style"); st.id="cmCss2";
@@ -2541,10 +2599,10 @@ async function ocPresenca(){ try{
   if(document.visibilityState!=="visible") return;
   if(typeof sbc==="undefined"||!sbc) return;
   const u=(typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid); if(!u) return;
-  await sbc.rpc("estou_aqui");
-}catch(e){} }
-setTimeout(ocPresenca,4000); setInterval(ocPresenca,60000);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") ocPresenca(); });
+  const r=await sbc.rpc("estou_aqui"); if(r.error) return false;
+}catch(e){ return false; } }
+/* presença: continua 60 s, só com a tela à vista; ao voltar para o app o agendador manda 1 em 0–3 s */
+laco("presenca",ocPresenca,{ms:60000,ini:()=>2000+Math.random()*8000});
 /* enquanto o admin está olhando o painel, atualiza quem entrou e quem saiu */
 setInterval(()=>{ if(document.querySelector("#v-ocorrencias.on")&&OC.aba==="oc"&&document.visibilityState==="visible"&&!document.querySelector("#ov.show")) ocCarregar(); },30000);
 /* escala-10mil: comunicados do admin a cada 30 s (era 10 s); o selo a cada 60 s (era 30 s) só com a contagem */
@@ -2560,7 +2618,7 @@ const PT_ICO={enviar:PT_SVG('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l
   receber:PT_SVG('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),cadastro:PT_SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')};
 async function ptApp(){
   const box=$("#loginBox"); box.style.maxWidth="980px";
-  try{ const r=await sbc.from("config_sistema").select("chave,valor"); (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial") PTA.tab=x.valor; if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
+  try{ const r=await (PTA.cfgP||sbc.from("config_sistema").select("chave,valor")); PTA.cfgP=null; (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial") PTA.tab=x.valor; if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
   const p=PT.p, abas=[]; if(ptEnvia(p)) abas.push(["enviar","Enviar serviço","Enviar"]); if(ptEnvia(p)&&p.gestao) abas.push(["gestao","Gestão","Gestão"]); if(ptRecebe(p)) abas.push(["receber","Serviços perto de mim","Serviços"]); abas.push(["cadastro","Meu cadastro","Cadastro"]);
   if(!PTA.aba || !abas.some(a=>a[0]===PTA.aba)) PTA.aba=abas[0][0];
   box.innerHTML=`<div class="pt-fixo">`+portalTopo()+`<div class="pt-abas">${abas.map(([k,l,c])=>`<button class="pt-aba${PTA.aba===k?" on":""}" data-a="${k}" onclick="ptAba('${k}')"><span class="pt-ic">${PT_ICO[k]}</span><span class="lb-l">${l}</span><span class="lb-s">${c}</span></button>`).join("")}</div></div><div id="ptConteudo"></div>`;
@@ -2973,7 +3031,6 @@ async function ptSoltar(){
   PTA.rota=null; PTA.extra=0; b.disabled=false; b.textContent="Soltar serviço"; ptBar(); ptDet(true); ptMeus();
 }
 const PT_ST={aberto:["Aberto — aguardando","s-Pendente"],aceito:["Aceito","s-Concluída"],em_andamento:["Em andamento","s-Em-rota"],concluido:["Concluído","s-Concluída"],cancelado:["Cancelado","s-Cancelada"]};
-function ptMeusEsp(){ clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus,#peAgora")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },5000); }
 async function ptExcluir(id){
   if(!confirm("Excluir este serviço cancelado da sua lista?")) return;
   const r=await sbc.rpc("servico_excluir",{p_id:id}); if(r.error){ toast(r.error.message); return; }
@@ -3004,15 +3061,27 @@ async function ptBloqCarregar(){
     ${A.map(linha).join("")}</div>`;
   box.innerHTML=h;
 }
-async function ptMeus(){
+/* "Meus serviços" de quem solta (G10): era a cada 5 s com frete aberto e trazia as 41 colunas (select *).
+   Agora 15 s com frete aberto (20 s sem), pelo agendador (1 por vez, espera crescente em erro, parado com a tela escondida),
+   e só as colunas que as telas usam (Meus serviços, Agora, acompanhar, aberto, recibo, comprovante, fotos, pagamento).
+   Ficaram de fora (nenhuma tela lê): pego_por, recebido_por_admin, cancelado_por, cancelado_motivo, cancelado_em,
+   taxa_desloc, aceita_encaixe, excluido_em, pag_liberado_em, pag_liberado_por. Um aviso novo (candidato, pagamento…)
+   continua atualizando na hora (avBuscar). O bloqueio de pagamento é relido a cada 60 s ou quando algo mudou. */
+const PT_MEUS_COLS="id,numero,criado_por,retirada,paradas,km,minutos,veiculo,valor,agendado_para,obs,status,criado_em,atualizado_em,rastreio_ver,iniciado_em,concluido_em,espera_min,espera_valor,valor_inicial,aumentado_em,aumentos,pago_em,pag_comprovante,recebido_em,nao_recebi_em,nao_recebi_obs,forma_pag,extra_frete,viagem,prazo_ate";
+function ptMeus(){ return lcRodar("meus"); }
+laco("meus",ptMeus0,{ms:()=>(PTA.meus||[]).some(s=>s.status==="aberto")?15000:20000,on:false,recheca:5000,quando:()=>PTA.aba==="enviar"&&!!$("#peMeus,#peAgora")});
+async function ptMeus0(auto){
   if(!$("#peMeus")&&!$("#peAgora")) return;
-  ptBloqCarregar();
-  const r=await sbc.from("servicos").select("*").eq("criado_por",PT.uid).is("excluido_em",null).order("criado_em",{ascending:false}).range(0,19);
-  if(r.error){ const b=$("#peMeus"); if(b) b.textContent=r.error.message; return; }
+  lcLigar("meus",true);
+  const bq=!auto||Date.now()-(PTA.bloqT||0)>=60000; if(bq){ PTA.bloqT=Date.now(); ptBloqCarregar(); }
+  const r=await sbc.from("servicos").select(PT_MEUS_COLS).eq("criado_por",PT.uid).is("excluido_em",null).order("criado_em",{ascending:false}).range(0,19);
+  if(r.error){ const b=$("#peMeus"); if(b) b.textContent=r.error.message; return false; }
   PTA.meus=r.data||[];
+  const ass=PTA.meus.map(s=>s.id+s.status+(s.pago_em||"")+(s.recebido_em||"")+(s.nao_recebi_em||"")).join();
+  if(!bq&&PTA.meusAss!==undefined&&ass!==PTA.meusAss){ PTA.bloqT=Date.now(); ptBloqCarregar(); } PTA.meusAss=ass;
   const ab=PTA.meus.filter(s=>s.status==="aberto").map(s=>s.id), nc={};
   if(ab.length){ const c=await sbc.from("candidaturas").select("servico_id,status").in("servico_id",ab); (c.data||[]).forEach(x=>{ if(x.status==="ativa") nc[x.servico_id]=(nc[x.servico_id]||0)+1; }); }
-  PTA.nc=nc; clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus,#peAgora")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },(PTA.meus||[]).some(s=>s.status==="aberto")?5000:20000);
+  PTA.nc=nc;
   ptAgoraDesenhar(); ptMeusDesenhar();
   prvCarregar(PTA.meus.filter(s=>["aceito","em_andamento"].includes(s.status)).map(s=>s.id));
 }
@@ -3447,8 +3516,10 @@ async function ptAjustesSalvar(){
   const r=await sbc.rpc("meus_ajustes",{p_quer:l}); if(r.error){ toast(r.error.message); return; }
   PT.p.quer_veiculos=l; closeModal(); toast("Ajustes salvos"); ptDispTela(); if(PT.p.disponivel) ptBuscar();
 }
-async function ptGuardaCarregar(){ try{ if(typeof PT==="undefined"||!PT.uid||typeof sbc==="undefined"||!sbc||document.visibilityState!=="visible") return; const r=await sbc.rpc("meus_trabalhos"); if(r.error||!r.data) return; PTA.trab=r.data; ptGuarda(); }catch(e){} }
-setInterval(ptGuardaCarregar,60000); window.addEventListener("load",()=>setTimeout(ptGuardaCarregar,4000));
+async function ptGuardaCarregar(auto){ try{ if(typeof PT==="undefined"||!PT.uid||typeof sbc==="undefined"||!sbc||document.visibilityState!=="visible") return;
+  if(auto&&Date.now()-(PTA.trabT||0)<50000) return;   /* a tela "Serviços" (ptTrabalhos) já leu meus_trabalhos há pouco */
+  const r=await sbc.rpc("meus_trabalhos"); if(r.error) return false; if(!r.data) return; PTA.trabT=Date.now(); PTA.trab=r.data; ptGuarda(); }catch(e){ return false; } }
+laco("guarda",ptGuardaCarregar,{ms:60000,ini:()=>2500+Math.random()*5500});
 /* Quem está com serviço aceito/em andamento não pode sair do app, ficar indisponível nem fechar: a empresa acompanha pelo mapa */
 function ptEmServico(){ return (PTA.trab||[]).some(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)); }
 function ptGuarda(){
@@ -3486,7 +3557,7 @@ function ptGpsLigar(){
   PTA.watch=navigator.geolocation.watchPosition(pos=>{
     const n={lat:pos.coords.latitude, lon:pos.coords.longitude, prec:pos.coords.accuracy, t:Date.now()};
     const mudou=!PTA.pos || Math.abs(n.lat-PTA.pos.lat)+Math.abs(n.lon-PTA.pos.lon)>0.003;
-    PTA.pos=n; PTA.gpsFalha=0; ptGpsTxt(); if(mudou || Date.now()-PTA.ultBusca>30000) ptBuscar();
+    PTA.pos=n; PTA.gpsFalha=0; ptGpsTxt(); if((mudou || Date.now()-PTA.ultBusca>30000) && !(LC.busca&&LC.busca.falhas)) ptBuscar();   /* servidor com erro: espera o agendador */
     else { const passo=PTA.posEnv?Math.abs(n.lat-PTA.posEnv.lat)+Math.abs(n.lon-PTA.posEnv.lon):1;
       if(passo>0.00012 && Date.now()-(PTA.ultPos||0)>6000){ PTA.ultPos=Date.now(); PTA.posEnv=n; sbc.rpc("minha_posicao",{p_lat:n.lat,p_lon:n.lon}).then(()=>{},()=>{}); } }
   }, e=>{
@@ -3494,11 +3565,11 @@ function ptGpsLigar(){
     /* falha passageira (túnel, prédio, sinal fraco): o GPS continua ligado e volta sozinho */
     PTA.gpsFalha=Date.now(); const g=$("#prGps"); if(g && !g.querySelector(".pt-gps-fraco")) g.insertAdjacentHTML("beforeend",'<div class="small pt-gps-fraco" style="color:#b45309;margin-top:6px">📡 Sinal de GPS fraco agora. Continua tentando sozinho.</div>');
   }, {enableHighAccuracy:true, maximumAge:5000, timeout:30000});
-  clearInterval(PTA.timer); PTA.timer=setInterval(()=>{ if(PTA.pos) ptBuscar(); },30000);
+  lcLigar("busca",true);
   ptTelaAcesa(true);
   ptGpsTxt();
 }
-function ptPararGps(){ if(PTA.watch!==null){ try{ navigator.geolocation.clearWatch(PTA.watch); }catch(e){} } PTA.watch=null; clearInterval(PTA.timer); ptTelaAcesa(false); }
+function ptPararGps(){ if(PTA.watch!==null){ try{ navigator.geolocation.clearWatch(PTA.watch); }catch(e){} } PTA.watch=null; lcLigar("busca",false); ptTelaAcesa(false); }
 /* mantém a tela acesa enquanto o motoboy está Disponível: com a tela apagada o celular para de mandar o GPS */
 async function ptTelaAcesa(on){ try{ if(on){ if(!PTA.wake && navigator.wakeLock && document.visibilityState==="visible") PTA.wake=await navigator.wakeLock.request("screen"); } else if(PTA.wake){ await PTA.wake.release(); PTA.wake=null; } }catch(e){ PTA.wake=null; } }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && PTA.watch!==null){ PTA.wake=null; ptTelaAcesa(true); } });
@@ -3506,10 +3577,16 @@ function ptGpsTxt(){ if(!$("#prGps")) return; ptDispTela();
   const sp=document.querySelector(".pt-disp.on span"), atr=(PTA.trab||[]).some(t=>t.minha==="escolhida"&&t.status==="concluido"&&!t.recebido_em&&!t.nao_recebi_em&&Date.now()-new Date(t.concluido_em)>48*3600e3);
   if(sp&&atr){ sp.textContent="Ligado, mas sem serviços novos até você dar a baixa do pagamento (veja acima)."; return; }
   if(sp) sp.textContent=PTA.pos?`Você está recebendo serviços${PTA.ultBusca?" · lista atualizada às "+new Date(PTA.ultBusca).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}. Sua localização está sendo usada.${window.SPNativo?" Pode minimizar o app ou apagar a tela: avisamos quando aparecer serviço.":""}`:"Buscando sua localização…"; }
-async function ptBuscar(){
+/* "Serviços perto de mim" (Disponível): laço de 30 s pelo agendador (1 pedido por vez, espera crescente em erro).
+   Escondido: com o serviço nativo do Android ligado, para (o nativo faz o disp_ping); no navegador segue a 30 s,
+   porque é ele que mantém a localização do motoboy atualizada. O GPS que andou chama ptBuscar() fora do laço. */
+function ptBuscar(){ return lcRodar("busca"); }
+laco("busca",auto=>{ if(auto&&Date.now()-(PTA.ultBusca||0)<20000) return; return ptBuscar0(); },
+  {ms:30000,oculto:()=>PTA.nativo?0:30000,on:false});
+async function ptBuscar0(){
   if(!PTA.pos) return; PTA.ultBusca=Date.now();
   const r=await sbc.rpc("servicos_proximos",{p_lat:PTA.pos.lat,p_lon:PTA.pos.lon});
-  if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return; }
+  if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return false; }
   const oc=ptOcultos(), nv=(r.data||[]).filter(x=>!x.eu_candidato&&!oc[x.id]&&!(PTA.vistos&&PTA.vistos.has(x.id)));
   if(PTA.vistos&&nv.length&&!ptOcupado()) ptSom();
   PTA.vistos=new Set([...(PTA.vistos||[]),...(r.data||[]).map(x=>x.id)]);
@@ -3600,7 +3677,7 @@ function ptGanhos(){
 }
 async function ptTrabalhos(){
   const box=$("#prTrab"); if(!box) return;
-  const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; }
+  const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; } PTA.trabT=Date.now();
   const L=(r.data||[]).filter(t=>t.minha==="escolhida"&&(["aceito","em_andamento"].includes(t.status)||t.status==="concluido"&&(!t.recebido_em||Date.now()-new Date(t.concluido_em)<24*3600e3)) || t.minha==="recusada"&&Date.now()-new Date(t.criado_em)<6*3600e3);
   PTA.trab=r.data||[]; ptGuarda(); ptGanhos();
   { const o=ptOcupado(); if(o!==PTA.ocupAnt){ PTA.ocupAnt=o; ptDesenharLista(); } }
