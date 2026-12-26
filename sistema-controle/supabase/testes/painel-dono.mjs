@@ -4,11 +4,12 @@
    As RPCs da migração 97 (cfg_painel, cfg_publico, cfg_param_salvar, cfg_param_padrao, cfg_historico_listar, cfg_voltar) estão
    simuladas em demo/sbmock.js (mesmas chaves de saída do contrato; nada vai a banco nenhum). "Banco antigo" = o teste troca essas
    simulações por um erro de função inexistente, como o banco sem a 97 responde.
-   --prints DIR  só tira os prints (computador 1366×768 e celular 390×844) em DIR e não confere nada. */
+   --prints DIR  só tira os prints (computador 1366×768 e celular 390×844) em DIR e não confere nada.
+   --prints2 DIR só tira os prints de veículos e regras por veículo (Preços, Espera e taxas, Veículos; celular com Preços aberto). */
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import chromium from '/home/user/render/node_modules/@sparticuz/chromium/build/index.js';
 import { chromium as pw } from '/opt/node-tools/node_modules/playwright/index.mjs';
-const args=process.argv.slice(2); const iP=args.indexOf('--prints'); const PRINTS=iP>=0?args.splice(iP,2)[1]:null;
+const args=process.argv.slice(2); const iP2=args.indexOf('--prints2'); const PRINTS2=iP2>=0?args.splice(iP2,2)[1]:null; const iP=args.indexOf('--prints'); const PRINTS=iP>=0?args.splice(iP,2)[1]:null;
 const RAIZ=path.resolve(args[0]||'.');
 const srv=http.createServer((q,r)=>{ const f=path.join(RAIZ,decodeURIComponent(q.url.split('?')[0])); fs.readFile(f,(e,d)=>{ if(e){ r.writeHead(404); r.end(); return; } r.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':f.endsWith('.html')?'text/html':'application/octet-stream'}); r.end(d); }); }).listen(0);
 const BASE=`http://127.0.0.1:${srv.address().port}/megaentregas/index.html`;
@@ -71,6 +72,32 @@ async function prints(dir){
     await p.waitForTimeout(800); await p.screenshot({path:P('celular-faixa-de-aviso-motoboy.png')}); await ctx.close(); }
   console.log('prints em '+dir);
 }
+async function prints2(dir){
+  fs.mkdirSync(dir,{recursive:true}); const P=f=>path.join(dir,f);
+  { const {p,ctx}=await abrir('dono',1366,768);
+    await p.evaluate(()=>show('dono')); await p.waitForTimeout(900);
+    await p.evaluate(()=>dnIrSec('precos')); await p.waitForTimeout(400);
+    await p.evaluate(()=>dnSimEx(45,1,false,{v:'utilitario_medio',ret:true,aj:true})); await p.waitForTimeout(200); await digitar(p,'vt_utilitario_medio_valor','240'); await p.waitForTimeout(200);
+    await p.evaluate(()=>window.scrollTo(0,0)); await p.screenshot({path:P('computador-precos-veiculo-e-simulador.png')});
+    await p.evaluate(()=>{ [...document.querySelectorAll('.dn-vb-p .dn-g')].pop().scrollIntoView({block:'start'}); window.scrollBy(0,-90); }); await p.waitForTimeout(200); await p.screenshot({path:P('computador-precos-retorno-ajudante-e-barra.png')});
+    await p.evaluate(()=>dnDescartar()); await p.evaluate(()=>dnIrSec('espera')); await p.waitForTimeout(300);
+    await p.evaluate(()=>dnVbIr('espera','caminhao')); await p.waitForTimeout(200);
+    await p.evaluate(()=>window.scrollTo(0,0)); await p.screenshot({path:P('computador-espera-e-taxas.png')});
+    await p.evaluate(()=>{ document.querySelector('.dn-vb-p').scrollIntoView({block:'start'}); window.scrollBy(0,-170); }); await p.waitForTimeout(200); await p.screenshot({path:P('computador-espera-por-veiculo.png')});
+    await p.evaluate(()=>dnIrSec('veic')); await p.waitForTimeout(300); await p.evaluate(()=>window.scrollTo(0,0)); await p.screenshot({path:P('computador-veiculos.png')});
+    await p.evaluate(()=>{ show('orcamentos'); }); await p.waitForTimeout(900); await p.evaluate(()=>{ document.querySelector('#spTabCard').scrollIntoView({block:'start'}); window.scrollBy(0,-20); }); await p.waitForTimeout(200); await p.screenshot({path:P('computador-orcamentos-aviso.png')});
+    await p.evaluate(()=>{ CFGU.aba='regras'; show('config'); }); await p.waitForTimeout(900); await p.evaluate(()=>window.scrollTo(0,0)); await p.screenshot({path:P('computador-configuracoes-aviso.png')});
+    await p.evaluate(()=>{ const c=[...document.querySelectorAll('#cfgRegBox .cfg-card')].find(x=>/Créditos/.test(x.querySelector('h3').textContent)); c.scrollIntoView({block:'center'}); }); await p.waitForTimeout(200); await p.screenshot({path:P('computador-configuracoes-creditos-valor-salvo.png')});
+    await ctx.close(); }
+  { const {p,ctx}=await abrir('dono',390,844);
+    await p.evaluate(()=>show('dono')); await p.waitForTimeout(900); await p.evaluate(()=>dnIrSec('precos')); await p.waitForTimeout(400);
+    await p.evaluate(()=>dnVbIr('precos','utilitario_medio')); await digitar(p,'vt_utilitario_medio_valor','240'); await p.waitForTimeout(200);
+    await p.evaluate(()=>window.scrollTo(0,0)); await p.screenshot({path:P('celular-precos-aberto.png')});
+    await p.evaluate(()=>{ document.querySelector('#dnSimR').scrollIntoView({block:'center'}); }); await p.waitForTimeout(200); await p.screenshot({path:P('celular-precos-simulador.png')});
+    await ctx.close(); }
+  console.log('prints em '+dir);
+}
+if(PRINTS2){ await prints2(PRINTS2); srv.close(); process.exit(0); }
 if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
 
 /* ---------------- 1. dono no computador ---------------- */
@@ -202,6 +229,113 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   await p.evaluate(()=>{ closeModal(); dnDescartar(); });
   ok(erros.length===0, `dono computador: sem erro no console (${erros.slice(0,3).join(' | ')})`);
   await ctx.close(); }
+
+/* ---------------- 1b. veículos e regras por veículo (tabela_oficial.veic_tab, migrações 95/96) ---------------- */
+{ /* já existe uma tabela salva com valores próprios (furgão R$ 350, carro R$ 80): salvar outra coisa não pode perder nada */
+  const PREP_TAB=`db.config_sistema.push({chave:"tabela_oficial",valor:{faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{carro:1.8,utilitario:2.5,caminhao:4},carro_tab:{ate_km:23,valor:80,por_km:3,ponto_extra:5},veic_tab:{furgao:{nome:"Iveco, Master baú",ate_km:30,valor:350,por_km:5,ponto_extra:25,retorno_pct:60,ajudante:90}}}});`;
+  const {p,ctx,erros}=await abrir('dono',1366,768,{prep:PREP_TAB});
+  await p.evaluate(()=>show('dono')); await p.waitForTimeout(900); await p.evaluate(()=>dnIrSec('precos')); await p.waitForTimeout(300);
+  const ch=await p.evaluate(()=>[...document.querySelectorAll('.dn-vchips button')].map(b=>b.id.slice(5)+':'+b.querySelector('.dn-vn').textContent));
+  ok(ch.length===6&&['utilitario_medio','furgao','caminhao','utilitario','carro','moto'].every(k=>ch.some(x=>x.startsWith(k+':'))), `preços: filtro com os 6 veículos, inclusive os novos (${ch.join(' | ')})`);
+  await p.evaluate(()=>dnVbIr('precos','utilitario_medio')); await p.waitForTimeout(150);
+  const blk=await p.evaluate(()=>({ids:[...document.querySelectorAll('.dn-vb-p .dn-campo')].map(c=>c.dataset.id),h:document.querySelector('.dn-vb-h').textContent,d:(document.querySelector('.dn-vb-d')||{}).textContent,sim:document.querySelector('#dnSimV').value}));
+  ok(['ate_km','valor','por_km','ponto_extra','retorno_pct','ajudante'].every(c=>blk.ids.includes('vt_utilitario_medio_'+c))&&/Utilitário médio/.test(blk.h)&&/HR, Bongo/.test(blk.d||'')&&blk.sim==='utilitario_medio', `preços: bloco do utilitário médio com até X km, valor, por km, parada extra, retorno e ajudante; o simulador acompanha (${blk.ids.length} campos)`);
+  await p.evaluate(()=>dnVbIr('precos','caminhao')); await p.waitForTimeout(100);
+  ok(/a combinar/.test(await p.evaluate(()=>document.querySelector('.dn-vb-p').textContent)), 'preços: caminhão aparece como "a combinar"');
+  await p.evaluate(()=>dnVbIr('precos','furgao')); await p.waitForTimeout(100);
+  ok(await p.evaluate(()=>document.querySelector('#dni_vt_furgao_valor').value==='350'&&document.querySelector('#dni_vt_furgao_ajudante').value==='90'), 'preços: Iveco mostra o valor salvo (R$ 350, ajudante R$ 90), não o padrão');
+  /* edita valores em edição de 3 veículos e confere o simulador contra a função de preço do app, com e sem retorno e ajudante */
+  await p.evaluate(()=>dnVbIr('precos','utilitario_medio')); await digitar(p,'vt_utilitario_medio_valor','240'); await digitar(p,'vt_utilitario_medio_retorno_pct','40'); await digitar(p,'vt_utilitario_medio_ajudante','80');
+  await p.evaluate(()=>dnVbIr('precos','carro')); await digitar(p,'vt_carro_ajudante','75');
+  await p.evaluate(()=>dnVbIr('precos','moto')); await digitar(p,'t_ponto','3');
+  ok(/5 alterações não salvas/.test(await barra(p)), `preços: alterações em 3 veículos somam na mesma barra (${await barra(p)})`);
+  ok(await p.evaluate(()=>['utilitario_medio','carro','moto'].every(v=>document.querySelector('#dnVp_'+v).classList.contains('on'))&&!document.querySelector('#dnVp_furgao').classList.contains('on')), 'preços: o filtro marca com um ponto os veículos com alteração');
+  let bate=0, tot=0, ex='';
+  for(const v of ['moto','carro','utilitario','utilitario_medio','furgao','caminhao']) for(const [km,n,ret,aj,volta] of [[12,1,false,false,null],[45,2,true,false,null],[45,1,true,true,30],[8,3,false,true,null]]){
+    const r=await p.evaluate(([v,km,n,ret,aj,volta])=>{ dnSimEx(km,n,false,{v,ret,aj,volta}); const t=JSON.parse(JSON.stringify((DONO.R.tabela_oficial||{}).valor||{}));
+      const novo=JSON.parse(JSON.stringify(t)); novo.veic_tab=novo.veic_tab||{}; novo.veic_tab.utilitario_medio={...(novo.veic_tab.utilitario_medio||{}),valor:240,retorno_pct:40,ajudante:80}; novo.veic_tab.carro={...(novo.veic_tab.carro||{}),ajudante:75}; novo.ponto_extra=3;
+      const temAj=aj&&spAjud(v,spTab(novo))!=null, kmT=ret?km+(volta??km):km, nT=ret?n+1:n, x=ret?{ret:true,kmIda:km,aj:temAj}:{aj:temAj};
+      return {tela:Number(document.querySelector('#dnSimNovo').dataset.v),app:spPreco(kmT,nT,v,novo,false,x),hoje:Number(document.querySelector('#dnSimHoje').dataset.v),appHoje:spPreco(kmT,nT,v,t,false,{...x,aj:aj&&spAjud(v,spTab(t))!=null}),
+        linhas:document.querySelectorAll('.dn-sim-det>div').length,det:spDetalhe(kmT,nT,v,false,{...x,t:novo}).length}; },[v,km,n,ret,aj,volta]);
+    tot++; if(r.tela===r.app&&r.hoje===r.appHoje&&r.linhas===r.det) bate++; else ex+=` ${v} ${km}km ${n}e ${ret?'ret':''}${aj?'aj':''}: tela ${r.tela}/${r.hoje} app ${r.app}/${r.appHoje} linhas ${r.linhas}/${r.det};`; }
+  ok(bate===tot, `simulador = spPreco/spDetalhe do app em ${bate} de ${tot} casos (6 veículos × com/sem retorno e ajudante, tabela em edição)${ex}`);
+  const um=await p.evaluate(()=>{ dnSimEx(45,1,false,{v:'utilitario_medio',ret:true,aj:true}); return {f:document.querySelector('.dn-sim-frase').textContent.replace(/\s+/g,' '),d:document.querySelector('.dn-sim-det').textContent}; });
+  ok(/com retorno e com ajudante fica R\$\s?620,00/.test(um.f)&&/Retorno à retirada \(40% do frete/.test(um.d)&&/Ajudante/.test(um.d), `simulador: utilitário médio 45 km com retorno e ajudante = 300 + 240 + 80 = R$ 620,00 (${um.f.slice(0,120)})`);
+  ok(await p.evaluate(()=>{ dnSimEx(10,1,false,{v:'moto'}); return document.querySelector('#dnSimAj').disabled&&/não tem/.test(document.querySelector('#dnSimAjT').textContent); }), 'simulador: ajudante fica desligado para a moto ("este veículo não tem")');
+  /* validação fora do veículo visível: Revisar leva ao veículo com erro */
+  await p.evaluate(()=>dnVbIr('precos','furgao')); await digitar(p,'vt_furgao_valor','0'); await p.evaluate(()=>dnVbIr('precos','moto')); await p.click('#dnRev'); await p.waitForTimeout(250);
+  ok(await p.evaluate(()=>dnVbSel('precos')==='furgao'&&/entre 1 e 5\.000/.test(document.querySelector('#dne_vt_furgao_valor').textContent)&&!document.querySelector('#ov').classList.contains('show')&&document.querySelector('#dnVp_furgao').classList.contains('err')), 'validação: valor do Iveco fora da faixa abre o Iveco, mostra o erro e não abre a revisão');
+  await digitar(p,'vt_furgao_valor','350');
+  /* salvar Preços: tabela_oficial completa, sem perder veic_tab e carro_tab salvos */
+  await rpcs(p); await p.click('#dnRev'); await p.waitForTimeout(300);
+  const rv=await p.evaluate(()=>({l:document.querySelector('.dn-rev-lista').textContent.replace(/\s+/g,' '),ef:document.querySelector('.dn-efeito').textContent}));
+  ok(/Utilitário médio — valor até essa distância/.test(rv.l)&&/R\$\s?220,00 → passa para R\$\s?240,00/.test(rv.l)&&/Utilitário médio/.test(rv.ef), `revisão: antes → depois com o nome do veículo e o efeito por veículo`);
+  await p.check('#dnEntendi'); await p.click('#dnSalvarB'); await p.waitForTimeout(800);
+  const sv=(await rpcs(p)).filter(x=>x[0]==='cfg_salvar'); const T=sv[0]&&sv[0][1].p_valor||{};
+  ok(sv.length===1&&sv[0][1].p_chave==='tabela_oficial'&&T.faixa1_km===6&&T.ponto_extra===3&&T.fator&&T.fator.utilitario===2.5&&T.carro_tab&&T.carro_tab.valor===80&&T.carro_tab.ate_km===23, `salvar Preços: tabela_oficial completa (faixas, fator, carro_tab com o R$ 80 salvo)`);
+  const VT=T.veic_tab||{};
+  ok(['carro','utilitario','utilitario_medio','furgao','caminhao'].every(k=>VT[k])&&VT.utilitario_medio.valor===240&&VT.utilitario_medio.retorno_pct===40&&VT.utilitario_medio.ajudante===80&&VT.furgao.valor===350&&VT.furgao.ajudante===90&&VT.furgao.retorno_pct===60&&VT.utilitario.valor===150&&VT.carro.ajudante===75&&VT.carro.espera_min===20&&!VT.moto, `salvar Preços: veic_tab com os 5 veículos (médio 240/40%/80, Iveco salvo 350/60%/90 mantido, leve no padrão, carro ajudante 75)`);
+  ok(await p.evaluate(()=>{ const t=JSON.parse(localStorage.getItem('__demodb')).config_sistema.find(c=>c.chave==='tabela_oficial').valor; return t.veic_tab.utilitario_medio.valor===240&&t.veic_tab.furgao.valor===350&&t.carro_tab.valor===80; }), 'salvar Preços: gravado no "banco" do demo sem perder o Iveco nem o carro');
+  /* espera por veículo */
+  await p.evaluate(()=>dnIrSec('espera')); await p.waitForTimeout(300);
+  ok(await p.evaluate(()=>['moto','carro','utilitario','utilitario_medio','furgao','caminhao'].every(v=>!!document.querySelector('#dnVt_'+v))&&['espera_min','espera_valor','taxa_cancel','multa_atraso'].every(c=>!!document.querySelector('#dni_vt_carro_'+c))), 'espera: filtro com os 6 veículos; carro com espera, valor por minuto, cancelamento e multa');
+  await p.evaluate(()=>dnVbIr('espera','moto')); await p.waitForTimeout(100);
+  ok(/usa sempre a regra geral/.test(await p.evaluate(()=>document.querySelector('.dn-vb-p').textContent)), 'espera: moto explica que usa sempre a regra geral');
+  await p.evaluate(()=>dnVbIr('espera','caminhao')); await p.waitForTimeout(100);
+  const cm=await p.evaluate(()=>({v:document.querySelector('#dni_vt_caminhao_espera_min').value,pe:document.querySelector('#dnp_vt_caminhao_espera_min').textContent,tx:document.querySelector('#dnp_vt_caminhao_taxa_cancel').textContent,mu:document.querySelector('#dni_vt_caminhao_multa_atraso').value,aj:document.querySelector('#dnc_vt_caminhao_multa_atraso .dn-aj').textContent}));
+  ok(cm.v===''&&/Usa a regra geral \(15 min\)/.test(cm.pe)&&/Usa a regra geral \(R\$\s?15,00\)/.test(cm.tx)&&cm.mu==='50'&&/23:59/.test(cm.aj), `espera: caminhão vazio = "usa a regra geral" (${cm.pe.trim()} · ${cm.tx.trim()}), multa R$ 50 explicada`);
+  await digitar(p,'vt_caminhao_espera_min','25'); await p.evaluate(()=>dnVbIr('espera','utilitario')); await digitar(p,'vt_utilitario_taxa_cancel','45'); await digitar(p,'vt_utilitario_multa_atraso','35');
+  ok(/Utilitário leve esperou 40 min/.test(await p.evaluate(()=>document.querySelector('#dnEspExV').textContent))&&/cancelar R\$\s?45,00/.test(await p.evaluate(()=>document.querySelector('#dnEspQuem').textContent)), 'espera: exemplo e "quem usa qual regra" mostram o valor em edição');
+  await rpcs(p); await p.click('#dnRev'); await p.waitForTimeout(250); await p.check('#dnEntendi'); await p.click('#dnSalvarB'); await p.waitForTimeout(800);
+  const se=(await rpcs(p)).filter(x=>x[0]==='cfg_salvar'); const T2=(se.find(x=>x[1].p_chave==='tabela_oficial')||[,{}])[1].p_valor||{};
+  ok(T2.veic_tab&&T2.veic_tab.caminhao.espera_min===25&&!('espera_valor' in T2.veic_tab.caminhao)&&T2.veic_tab.utilitario.taxa_cancel===45&&T2.veic_tab.utilitario.multa_atraso===35&&T2.veic_tab.utilitario_medio.valor===240&&T2.carro_tab.valor===80, `espera por veículo salva em tabela_oficial (caminhão 25 min, sem valor/min = regra geral; leve taxa 45 e multa 35; preços mantidos)`);
+  await p.evaluate(()=>dnVbIr('espera','caminhao')); await p.evaluate(()=>dnGeralCampo('vt_caminhao_espera_min')); await p.waitForTimeout(100);
+  await rpcs(p); await p.click('#dnRev'); await p.waitForTimeout(250); await p.click('#dnSalvarB'); await p.waitForTimeout(800);
+  const se2=(await rpcs(p)).filter(x=>x[0]==='cfg_salvar'); const T3=(se2[0]||[,{}])[1].p_valor||{};
+  ok(se2.length===1&&T3.veic_tab&&!('espera_min' in T3.veic_tab.caminhao)&&T3.veic_tab.caminhao.multa_atraso===50, '"Usar a regra geral" tira o campo do caminhão (o servidor volta a usar a espera geral)');
+  for(const [s,v] of [['precos','utilitario_medio'],['espera','caminhao']]){ await p.evaluate(([s,v])=>{ dnIrSec(s); dnVbIr(s,v); },[s,v]); await p.waitForTimeout(150);
+    const a=await p.evaluate(AUDIT_DE('#v-dono')); ok(a.n===0, `computador ${s}/${v}: contraste AA (${a.n}${a.n?': '+a.ex.join(' | '):''})`);
+    const pq=await p.evaluate(PEQ('#v-dono')); ok(pq.length===0, `computador ${s}/${v}: alvos com 44 px ou mais (${pq.slice(0,5).join(' | ')})`); }
+  /* veículos: liga/desliga dos 6, nome no app */
+  await p.evaluate(()=>dnIrSec('veic')); await p.waitForTimeout(300);
+  const vs=await p.evaluate(()=>[...document.querySelectorAll('#dnCorpo [role=switch]')].map(b=>b.id.slice(6)));
+  ok(['moto','carro','utilitario','utilitario_medio','furgao','caminhao'].every(k=>vs.includes(k)), `veículos: liga/desliga dos 6 tipos (${vs.join(', ')})`);
+  await p.click('#dni_v_utilitario_medio'); await p.fill('#dni_vn_utilitario_medio',''); await p.type('#dni_vn_utilitario_medio','HR / van'); await p.waitForTimeout(150);
+  await rpcs(p); await p.click('#dnRev'); await p.waitForTimeout(250);
+  ok(/HR \/ van passa a aparecer/.test(await p.evaluate(()=>document.querySelector('.dn-efeito').textContent)), 'veículos: revisão já usa o nome novo ("HR / van passa a aparecer no cadastro")');
+  await p.check('#dnEntendi'); await p.click('#dnSalvarB'); await p.waitForTimeout(900);
+  const sv3=(await rpcs(p)).filter(x=>x[0]==='cfg_salvar'); const VV=(sv3.find(x=>x[1].p_chave==='veiculos')||[,{}])[1].p_valor||{}, T4=(sv3.find(x=>x[1].p_chave==='tabela_oficial')||[,{}])[1].p_valor||{};
+  ok(VV.utilitario_medio===true&&VV.moto===true&&VV.furgao===false&&T4.veic_tab&&T4.veic_tab.utilitario_medio.nome==='HR / van'&&T4.veic_tab.utilitario_medio.valor===240, `veículos: cfg_salvar('veiculos') com utilitario_medio=true e o nome "HR / van" em veic_tab (${JSON.stringify(VV)})`);
+  await p.evaluate(()=>dnIrSec('precos')); await p.waitForTimeout(300);
+  ok(await p.evaluate(()=>/HR \/ van/.test(document.querySelector('#dnVt_utilitario_medio').textContent)&&/liberado/.test(document.querySelector('#dnVt_utilitario_medio .dn-vst').textContent)), 'preços: o filtro mostra o nome novo e "liberado"');
+  /* distribuição: raios dos veículos novos */
+  await p.evaluate(()=>{ dnIrSec('dist'); dnAv('dist',true); }); await p.waitForTimeout(300);
+  ok(await p.evaluate(()=>['utilitario_medio','furgao','caminhao'].every(k=>!!document.querySelector('#dni_d_i_'+k)&&!!document.querySelector('#dni_d_m_'+k))), 'distribuição: raio inicial e máximo também para utilitário médio, Iveco e caminhão');
+  await digitar(p,'d_m_furgao','30'); await rpcs(p); await p.click('#dnRev'); await p.waitForTimeout(250); await p.check('#dnEntendi'); await p.click('#dnSalvarB'); await p.waitForTimeout(800);
+  const sd=(await rpcs(p)).filter(x=>x[0]==='cfg_salvar'&&x[1].p_chave==='distribuicao'); const PV=(sd[0]&&sd[0][1].p_valor.por_veiculo)||{};
+  ok(PV.furgao&&PV.furgao.raio_maximo_km===30&&PV.utilitario_medio&&PV.caminhao&&Object.keys(PV).length===6, `distribuição: salva por_veiculo dos 6 (Iveco máximo 30 km)`);
+  /* Créditos: texto da tela antiga e do painel com o valor salvo (demo: R$ 0,50, 2 de quem solta, 1 de quem pega) */
+  await p.evaluate(()=>{ dnIrSec('geral'); }); await p.waitForTimeout(200);
+  ok(/1 crédito = R\$\s?0,50/.test(await p.evaluate(()=>document.querySelector('#dnCorpo').textContent)), 'painel: cartão de cobrança com o valor salvo (1 crédito = R$ 0,50)');
+  await p.evaluate(()=>{ CFGU.aba='regras'; show('config'); }); await p.waitForTimeout(900);
+  const cr=await p.evaluate(()=>{ const c=[...document.querySelectorAll('#cfgRegBox .cfg-card')].find(x=>/Créditos/.test(x.querySelector('h3').textContent)); return c?c.querySelector('.muted').textContent:''; });
+  ok(/R\$\s?1,00 de quem solta \+ R\$\s?0,50 de quem pega/.test(cr)&&/1 crédito = R\$\s?0,50/.test(cr)&&!/0,75/.test(cr), `Configurações gerais: texto dos créditos usa o salvo (${cr})`);
+  const av=await p.evaluate(()=>{ const a=document.querySelector('#cfgDonoAviso'); return a&&a.getBoundingClientRect().height>0?a.textContent:''; });
+  ok(/Tudo isto agora está no Painel do dono, com histórico e desfazer/.test(av), 'Configurações gerais: aviso no topo leva ao Painel do dono');
+  await p.click('#cfgDonoAviso button'); await p.waitForTimeout(900);
+  ok(await p.evaluate(()=>!!document.querySelector('#v-dono.on')&&DONO.sec==='geral'), 'Configurações gerais: o botão abre o Painel do dono');
+  /* Orçamentos → Rotas e tabela de preços: aviso para o dono e a tabela antiga continua */
+  await p.evaluate(()=>show('orcamentos')); await p.waitForTimeout(900);
+  const oa=await p.evaluate(()=>{ const a=document.querySelector('#spTabAviso'); return {vis:!!a&&a.getBoundingClientRect().height>0,t:a&&a.textContent,ex:document.querySelectorAll('#stEx tbody tr').length,veic:!!document.querySelector('#stV_utilitario_medio_valor'),rl:!!document.querySelector('#rlTabGrid #tcAte')}; });
+  ok(oa.vis&&/Agora você edita a tabela no Painel do dono/.test(oa.t)&&oa.ex>=4&&oa.veic&&oa.rl, `Orçamentos: aviso "Agora você edita a tabela no Painel do dono"; a tabela antiga (exemplos, veículos e "Cobrar do cliente") continua (${JSON.stringify(oa)})`);
+  await p.click('#spTabAviso button'); await p.waitForTimeout(1000);
+  ok(await p.evaluate(()=>!!document.querySelector('#v-dono.on')&&DONO.sec==='precos'&&!!document.querySelector('.dn-vchips')), 'Orçamentos: o botão abre Preços no Painel do dono');
+  ok(erros.length===0, `veículos e regras: sem erro no console (${erros.slice(0,3).join(' | ')})`);
+  await ctx.close(); }
+{ const {p,ctx,erros}=await abrir('adm',1366,768);
+  await p.evaluate(()=>show('orcamentos')); await p.waitForTimeout(900);
+  ok(await p.evaluate(()=>{ const a=document.querySelector('#spTabAviso'); return !a||a.getBoundingClientRect().height===0; }), 'Orçamentos: admin não vê o aviso do Painel do dono');
+  ok(erros.length===0, 'admin Orçamentos: sem erro no console'); await ctx.close(); }
 
 /* ---------------- 2. admin: não vê o item, show('dono') e show('v-dono') não abrem ---------------- */
 { const {p,ctx,erros}=await abrir('adm',1366,768);

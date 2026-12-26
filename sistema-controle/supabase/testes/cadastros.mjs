@@ -62,7 +62,7 @@ function adm_cadastros(db,a){
   const contagens={sit:{todos:cnt("sit",()=>1),pendente:cnt("sit",b=>b.status==="pendente"),aprovado:cnt("sit",ap),recusado:cnt("sit",b=>b.status==="recusado"),bloqueado:cnt("sit",b=>b.status==="bloqueado"),
       faltando:cnt("sit",b=>b.falta.length),aprovado_ok:cnt("sit",b=>ap(b)&&!b.falta.length),aprovado_pend:cnt("sit",b=>ap(b)&&b.falta.length),sem_docs:cnt("sit",b=>ap(b)&&b.docs_falta.length)},
     falta:Object.fromEntries(Object.keys(G).map(g=>[g,cnt("falta",b=>tem(b,g))])),
-    veic:Object.fromEntries(["moto","carro","utilitario","caminhao"].map(v=>[v,cnt("veic",b=>b.veiculo===v)])),
+    veic:Object.fromEntries(["moto","carro","utilitario","utilitario_medio","furgao","caminhao"].map(v=>[v,cnt("veic",b=>b.veiculo===v)])),
     cid:Object.values(cidM).sort((x,y)=>y.n-x.n||x.c.localeCompare(y.c)).slice(0,40),
     tipos:Object.fromEntries(["","motoboy","motorista","empresa","pessoa","ambos","equipe"].map(t=>[t,cnt("tipo",b=>tipoTem(t,b))])),
     periodo:{"7":cnt("dias",b=>new Date(b.criado_em)>=new Date(h-7*864e5)),"30":cnt("dias",b=>new Date(b.criado_em)>=new Date(h-30*864e5)),tudo:cnt("dias",()=>1)}};

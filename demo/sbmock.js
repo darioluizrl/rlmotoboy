@@ -68,6 +68,29 @@
     ["alertas.sem_candidato_min","alertas","avancado","int",10,2,120,"min",false,"Alerta de frete sem interessado"],["comunicados.dono_publica_direto","comunicados","simples","bool",false,null,null,null,false,"Comunicado do dono sem aprovação"]];
   function cfgParams(db){ if(!db.cfg_parametros){ db.cfg_parametros=CFG_PARAMS.map(([chave,grupo,nivel,tipo,v,minimo,maximo,unidade,publico,rotulo])=>({chave,grupo,nivel,tipo,valor:v,padrao:v,minimo,maximo,unidade,publico,rotulo,ajuda:null,atualizado_em:null})); } return db.cfg_parametros; }
   function cfgHist(db,origem,chave,antes,depois,acao,motivo){ db.cfg_historico=db.cfg_historico||[]; const u=me(db); db.cfg_historico.push({id:db.cfg_historico.length+1,origem,chave,antes:antes===undefined?null:antes,depois,por:u?u.id:null,por_email:u?u.email:null,acao,motivo,em:new Date().toISOString()}); }
+  /* tabela por veículo (migrações 95/96): mesmo padrão do servidor (_veic_padrao = SP_VEIC_PADRAO do app) e a mesma regra de gravar
+     (_veic_tab): veículo que não veio fica como estava, campo ausente/null volta ao padrão, moto não tem veic_tab, nome até 40 e descrição até 120 letras */
+  const VEIC_LISTA=["moto","carro","utilitario","utilitario_medio","furgao","caminhao"];
+  const VEIC_PADRAO={
+    carro:{nome:"Carro de passeio",espera_min:20,espera_valor:0.4,taxa_cancel:30,multa_atraso:20,retorno_pct:50,ajudante:70},
+    utilitario:{nome:"Utilitário leve",descricao:"Fiorino, picapes e similares · até 550 kg",ate_km:30,valor:150,por_km:3,ponto_extra:10,espera_min:30,espera_valor:0.5,taxa_cancel:40,multa_atraso:30,retorno_pct:50,ajudante:70},
+    utilitario_medio:{nome:"Utilitário médio",descricao:"HR, Bongo, van e similares · até 1.500 kg",ate_km:30,valor:220,por_km:4,ponto_extra:25,espera_min:30,espera_valor:0.5,taxa_cancel:50,multa_atraso:50,retorno_pct:50,ajudante:70},
+    furgao:{nome:"Iveco, Master baú",descricao:"Específico · até 1.800/2.000 kg",ate_km:30,valor:320,por_km:5,ponto_extra:25,espera_min:30,espera_valor:0.5,taxa_cancel:50,multa_atraso:50,retorno_pct:50,ajudante:70},
+    caminhao:{nome:"Caminhão",descricao:"3/4, truck, carretas · valor a combinar entre as partes",multa_atraso:50}};
+  const VT_FAIXA={ate_km:[1,200],valor:[1,5000],por_km:[0,100],ponto_extra:[0,500],espera_min:[0,240],espera_valor:[0,50],taxa_cancel:[0,1000],multa_atraso:[0,1000],retorno_pct:[0,100],ajudante:[0,1000]};
+  function tabSalvar(db,p){ const r0=(db.config_sistema||[]).find(x=>x.chave==="tabela_oficial"), velho=(r0&&r0.valor&&r0.valor.veic_tab)||{};
+    if(!(p.faixa1_km>=1&&p.faixa2_km>p.faixa1_km&&p.faixa2_valor>=p.faixa1_valor)||!(p.fator&&p.fator.carro>=1&&p.fator.utilitario>=1&&p.fator.caminhao>=1)) throw "Valores da tabela inválidos. Confira as faixas e os multiplicadores.";
+    const v={...p}; delete v.veic_tab; v.fator={carro:p.fator.carro,utilitario:p.fator.utilitario,caminhao:p.fator.caminhao};
+    if(!p.veic_tab){ if(Object.keys(velho).length) v.veic_tab=velho; return v; }
+    const vt={...velho};
+    for(const [k,c] of Object.entries(p.veic_tab)){ if(!VEIC_PADRAO[k]) throw "Veículo sem tabela própria: "+k; const e={};
+      for(const [f,[a,b]] of Object.entries(VT_FAIXA)) if(c[f]!=null){ const x=Number(c[f]); if(!isFinite(x)||x<a||x>b||(f==="espera_min"&&x!==Math.round(x))) throw `Valor inválido na tabela de ${VEIC_PADRAO[k].nome} (${f}).`; e[f]=x; }
+      for(const [f,mx] of [["nome",40],["descricao",120]]) if(typeof c[f]==="string"&&c[f].trim()){ if(c[f].trim().length>mx) throw "Texto muito longo na tabela de "+k+"."; e[f]=c[f].trim(); }
+      const tem=["ate_km","valor","por_km","ponto_extra"].some(f=>f in e);
+      if(["carro","caminhao"].includes(k)&&tem) throw "O preço de "+k+" não é por esta tabela.";
+      if(!["carro","caminhao"].includes(k)&&!["ate_km","valor","por_km","ponto_extra"].every(f=>f in e)) throw "Preencha km, valor, valor por km e parada extra de "+VEIC_PADRAO[k].nome+".";
+      vt[k]=e; }
+    v.veic_tab=vt; return v; }
   const rpcs={
     primeiro_admin(db){ return null; },
     verificar_convite(db,a){ const c=db.convites.find(c=>c.codigo===String(a.p_codigo||"").trim().toUpperCase()); return c&&c.ativo&&c.usos<c.usos_max&&(!c.expira_em||new Date(c.expira_em)>new Date())?c.tipo:null; },
@@ -109,6 +132,8 @@
       if(a.p_remover){ if(!m){ m={user_id:u.id,email:u.email,papel:p?p.tipo:"funcionario"}; db.membros.push(m); } m.ativo=false; m.removido_em=new Date().toISOString(); if(p) p.status="bloqueado"; }
       else { m.ativo=true; m.removido_em=null; if(p&&p.status==="bloqueado") p.status="aprovado"; } return "ok"; },
     cfg_salvar(db,a){ if(!isDono(db)) throw "Apenas a RL (dono do sistema) pode fazer isso"; db.config_sistema=db.config_sistema||[]; let r=db.config_sistema.find(x=>x.chave===a.p_chave);
+      if(a.p_chave==="tabela_oficial") a={...a,p_valor:tabSalvar(db,a.p_valor)};
+      if(a.p_chave==="veiculos"){ const old=(r&&r.valor)||{}; const v={}; VEIC_LISTA.forEach(k=>v[k]=a.p_valor[k]!=null?!!a.p_valor[k]:(["moto","carro","utilitario","caminhao"].includes(k)?false:!!old[k])); if(!Object.values(v).some(Boolean)) throw "Libere pelo menos um tipo de veículo"; a={...a,p_valor:v}; }
       if(a.p_chave==="distribuicao" && a.p_valor.raio_maximo_km<a.p_valor.raio_inicial_km) throw "Valores de distribuição inválidos";
       if(a.p_chave==="mapa" && a.p_valor.token && !/^pk\./.test(a.p_valor.token)) throw "Use a chave pública do Mapbox (pk.)";
       if(!r){ r={chave:a.p_chave,valor:null}; db.config_sistema.push(r); } cfgHist(db,"config_sistema",a.p_chave,r.valor,a.p_valor,db.__acao||"salvar",null); delete db.__acao;
@@ -167,7 +192,7 @@
     servicos_previsoes(db,a){ const o={}; (a.p_ids||[]).forEach(id=>{ const s=(db.servicos||[]).find(x=>x.id===id); if(!s) return; const t=m=>new Date(Date.now()+m*60000).toISOString();
       o[id]={status:s.status,gps:true,minutos_rota:s.minutos||12,retirada:{e:s.retirada.e,prev:s.status==="aberto"?null:(s.retirada.feito_em?null:t(9)),real:s.retirada.feito_em||null},entregas:s.paradas.map((p,i)=>({e:p.e,prev:s.status==="aberto"?null:(p.feito_em?null:t(25+i*10)),real:p.feito_em||null}))}; }); return o; },
     meu_pix(db,a){ const p=db.perfis.find(x=>x.user_id===me(db).id); if(!p) throw "Complete seu cadastro primeiro"; Object.assign(p,{pix_tipo:a.p_dados.pix_tipo,pix_chave:a.p_dados.pix_chave,pix_nome:a.p_dados.pix_nome,pix_banco:a.p_dados.pix_banco}); return "ok"; },
-    veiculos_liberados(db){ const r=(db.config_sistema||[]).find(x=>x.chave==="veiculos"); return r?r.valor:{moto:true,carro:false,utilitario:false,caminhao:false}; },
+    veiculos_liberados(db){ const r=(db.config_sistema||[]).find(x=>x.chave==="veiculos"); const v=r?r.valor:{moto:true,carro:false,utilitario:false,caminhao:false}; return {...Object.fromEntries(VEIC_LISTA.map(k=>[k,false])),...v}; },
     minha_posicao(db,a){ return true; },
     meus_ajustes(db,a){ const p=db.perfis.find(x=>x.user_id===me(db).id); if(!p) throw "Seu cadastro precisa estar aprovado"; if(!(a.p_quer||[]).length) throw "Escolha pelo menos um tipo de serviço"; p.quer_veiculos=a.p_quer; return "ok"; },
     adm_uso(db,a){ if(!isAdmin(db)) throw "Apenas administradores"; if(!a.p_envia&&!a.p_recebe) throw "O cadastro precisa enviar, receber ou os dois"; const p=db.perfis.find(x=>x.user_id===a.p_user); if(!p) throw "Cadastro não encontrado"; if(a.p_recebe&&!p.veiculo) throw "Para receber serviços o cadastro precisa ter veículo"; p.envia=a.p_envia; p.recebe=a.p_recebe; return "ok"; },
