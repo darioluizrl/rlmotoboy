@@ -1,0 +1,50 @@
+# Monitor de disponibilidade: a cada 10 min abre o site e chama a função pública saude() do banco
+# (migração 92) com a chave PÚBLICA do app (a mesma que já está no site; não é segredo).
+# Se o site ou o banco não responderem (2 tentativas extras com 20 s de intervalo), a execução FALHA e o
+# GitHub manda e-mail para quem criou/religou este workflow (ou mudou o cron por último).
+# Começa DESLIGADO: só roda sozinho se a variável de repositório SAUDE_LIGADO for "sim"
+# (Settings → Secrets and variables → Actions → Variables). Ligue só DEPOIS de aplicar a 92 na produção
+# (antes dela a saude() não existe e o monitor falharia).
+# Opcionais (variáveis): SAUDE_SITE, SUPABASE_URL, SUPABASE_CHAVE_PUBLICA (padrões = os do app hoje).
+
+name: Saúde do site e do banco
+
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'   # a cada 10 min, fora da hora cheia
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: saude
+  cancel-in-progress: true
+
+jobs:
+  saude:
+    if: github.event_name == 'workflow_dispatch' || vars.SAUDE_LIGADO == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: ${{ vars.SAUDE_SITE || 'https://soltoupegou.com.br/' }}
+      SUPA: ${{ vars.SUPABASE_URL || 'https://glkltcsulanqsbzpwcdf.supabase.co' }}
+      CHAVE: ${{ vars.SUPABASE_CHAVE_PUBLICA || 'sb_publishable_8h9FIs5NBKLtTajVgs4FxA_MIMPOmJ1' }}
+    steps:
+      - name: Site responde
+        shell: bash
+        run: |
+          set -euo pipefail
+          r=$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' --max-time 20 --retry 2 --retry-delay 20 --retry-all-errors "$SITE") || { echo "::error::site não respondeu"; exit 1; }
+          echo "site: HTTP ${r% *} em ${r#* }s"
+          [ "${r% *}" = "200" ] || { echo "::error::site respondeu HTTP ${r% *}"; exit 1; }
+
+      - name: Banco responde (saude)
+        shell: bash
+        run: |
+          set -euo pipefail
+          r=$(curl -fsS --max-time 20 --retry 2 --retry-delay 20 --retry-all-errors -X POST "$SUPA/rest/v1/rpc/saude" \
+                -H "apikey: $CHAVE" -H "Content-Type: application/json" -d '{}') || { echo "::error::banco (saude) não respondeu"; exit 1; }
+          python3 -c 'import sys, json
+          d = json.loads(sys.argv[1])
+          if d.get("ok") is not True: sys.exit("saude() não disse ok")
+          print("banco: ok, hora do banco", d.get("agora"), "- migração", d.get("migracao"))' "$r"
