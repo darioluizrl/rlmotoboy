@@ -1,7 +1,7 @@
 /* Teste de tela da lista de CADASTROS do admin ("Motoboys e motoristas" › Cadastros) no modo demonstração (painel-cad, 26/12/2026).
    Roda: node sistema-controle/supabase/testes/cadastros.mjs [raiz] [--prints DIR]   (na raiz do repositório, depois de node build.js)
    Precisa de playwright (/opt/node-tools) e @sparticuz/chromium (/home/user/render). Termina com código 1 se algo falhar.
-   O modo demo não tem adm_cadastros: o teste simula aqui a função da migração 95 (mesmas chaves de saída; nada vai a banco nenhum).
+   O modo demo não tem adm_cadastros: o teste simula aqui a função da migração 98 (mesmas chaves de saída; nada vai a banco nenhum).
    --prints DIR  só tira os prints (dono, celular 390×844 e computador 1366×768) em DIR e não confere nada.
    2ª rodada (filtros): o que falta, veículo, cidade, período e ordem vão ao "banco" em p_filtro JSON; folha de filtros no celular. */
 import http from 'http'; import fs from 'fs'; import path from 'path';
@@ -47,7 +47,7 @@ function adm_cadastros(db,a){
       ndocs:new Set(docs).size,ndocs_nec:req.length,ndocs_ok:req.filter(t=>docs.includes(t)).length,falta,docs_falta}; });
   const tipoTem=(t,b)=>!t||(t==="motoboy"?b.recebe&&(!b.veiculo||b.veiculo==="moto"):t==="motorista"?b.recebe&&b.veiculo&&b.veiculo!=="moto":t==="empresa"?b.envia&&b.pessoa==="pj":t==="pessoa"?b.envia&&b.pessoa!=="pj":t==="ambos"?b.envia&&b.recebe:t==="equipe"?b.equipe:true);
   const ap=b=>b.status==="aprovado";
-  /* p_filtro: texto simples (como antes) ou JSON (2ª rodada) — mesma regra da 95 */
+  /* p_filtro: texto simples (como antes) ou JSON (2ª rodada) — mesma regra da 98 */
   let fl=a.p_filtro||"", J=null; if(!db.__sem95&&String(fl).trim().startsWith("{")){ J=JSON.parse(fl); fl=J.s||""; }
   const ff=J&&J.f&&J.f.length?J.f:null, fv=J&&J.v&&J.v.length?J.v:null, fc=J&&J.c&&J.c.length?J.c.map(x=>x.trim().toLowerCase()):null, fd=J&&J.d>0?J.d:null, ord=J&&["novos","antigos","nome","pend"].includes(J.o)?J.o:"novos";
   const G={selfie:["Selfie"],cnh:["CNH","Documento com foto do responsável"],veiculo:["Documento do veículo","Registro ANTT"],validade:["Validade da CNH","CNH vencida"],pix:["Chave PIX","Titular do PIX","Banco do PIX"],dados:["Nome","CPF","CNPJ","WhatsApp","Cidade","Veículo","Placa","Modelo do veículo"],cnpj:["Cartão CNPJ ou contrato social"]};
@@ -291,22 +291,22 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   ok(erros.length===0, `admin: sem erro no console (${erros.slice(0,3).join(' | ')})`);
   await ctx.close(); }
 
-/* ---------------- site novo com o banco ainda sem a 95 (publicar antes de rodar a migração não pode quebrar) ---------------- */
+/* ---------------- site novo com o banco ainda sem a 98 (publicar antes de rodar a migração não pode quebrar) ---------------- */
 { const {p,ctx,erros}=await abrir('dono',1366,768,false,true);
   const k=await p.evaluate(()=>[...document.querySelectorAll('.cad-kpis [data-k]')].map(x=>({k:x.dataset.k,n:+x.dataset.n,soma:x.dataset.soma==='1'})));
   const todos=k.find(x=>x.k===''), soma=k.filter(x=>x.soma).reduce((s,x)=>s+x.n,0);
-  ok(!!todos&&soma===todos.n, `sem a 95: contadores continuam somando o total (${soma} / ${todos&&todos.n})`);
+  ok(!!todos&&soma===todos.n, `sem a 98: contadores continuam somando o total (${soma} / ${todos&&todos.n})`);
   const docs=await p.evaluate(()=>[...document.querySelectorAll('.cad-tab [data-docs]')].map(x=>x.dataset.docs.split('/').map(Number)));
-  ok(docs.length>0&&docs.every(([a,n])=>a<=n), 'sem a 95: docs nunca passam do necessário (calculado de "falta")');
-  ok(await p.evaluate(()=>[...document.querySelectorAll('.cad-tab tr[data-uid]')].some(r=>/Aprovado sem documentos/.test(r.textContent))), 'sem a 95: alerta "Aprovado sem documentos" continua aparecendo');
-  ok(await p.evaluate(()=>CAD.v95===false&&!document.querySelector('.cad-dd[data-dd="falta"]')&&!!document.querySelector('.cad-dd[data-dd="tipo"]')), 'sem a 95: só aparece o filtro de tipo (o que falta, veículo, cidade… ficam escondidos)');
-  ok(erros.length===0, `sem a 95: sem erro no console (${erros.slice(0,3).join(' | ')})`);
+  ok(docs.length>0&&docs.every(([a,n])=>a<=n), 'sem a 98: docs nunca passam do necessário (calculado de "falta")');
+  ok(await p.evaluate(()=>[...document.querySelectorAll('.cad-tab tr[data-uid]')].some(r=>/Aprovado sem documentos/.test(r.textContent))), 'sem a 98: alerta "Aprovado sem documentos" continua aparecendo');
+  ok(await p.evaluate(()=>CAD.v95===false&&!document.querySelector('.cad-dd[data-dd="falta"]')&&!!document.querySelector('.cad-dd[data-dd="tipo"]')), 'sem a 98: só aparece o filtro de tipo (o que falta, veículo, cidade… ficam escondidos)');
+  ok(erros.length===0, `sem a 98: sem erro no console (${erros.slice(0,3).join(' | ')})`);
   await ctx.close(); }
 
-/* sem a 95 e com filtros novos guardados na aba: não pode ficar com a lista vazia */
+/* sem a 98 e com filtros novos guardados na aba: não pode ficar com a lista vazia */
 { const {p,ctx,erros}=await abrir('dono',1366,768,false,true,{falta:['cnh'],veic:['moto'],ord:'nome',filtro:'pendente'});
-  ok(await p.evaluate(()=>+document.querySelector('.cad-nres').dataset.n===2&&!CAD.falta.length&&!CAD.veic.length&&CAD.filtro==='pendente'), `sem a 95 com filtros novos guardados: descarta os novos e mostra a lista (${await p.evaluate(()=>document.querySelector('.cad-nres').dataset.n)} em análise)`);
-  ok(erros.length===0, `sem a 95 com filtros guardados: sem erro no console (${erros.slice(0,3).join(' | ')})`);
+  ok(await p.evaluate(()=>+document.querySelector('.cad-nres').dataset.n===2&&!CAD.falta.length&&!CAD.veic.length&&CAD.filtro==='pendente'), `sem a 98 com filtros novos guardados: descarta os novos e mostra a lista (${await p.evaluate(()=>document.querySelector('.cad-nres').dataset.n)} em análise)`);
+  ok(erros.length===0, `sem a 98 com filtros guardados: sem erro no console (${erros.slice(0,3).join(' | ')})`);
   await ctx.close(); }
 
 srv.close();

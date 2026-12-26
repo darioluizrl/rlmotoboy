@@ -1,9 +1,9 @@
 /* Teste de tela do PAINEL DO DONO (v-dono) no modo demonstração (painel-front, 26/12/2026).
    Roda: node sistema-controle/supabase/testes/painel-dono.mjs [raiz] [--prints DIR]   (na raiz do repositório, depois de node build.js)
    Precisa de playwright (/opt/node-tools) e @sparticuz/chromium (/home/user/render). Termina com código 1 se algo falhar.
-   As RPCs da migração 94 (cfg_painel, cfg_publico, cfg_param_salvar, cfg_param_padrao, cfg_historico_listar, cfg_voltar) estão
+   As RPCs da migração 97 (cfg_painel, cfg_publico, cfg_param_salvar, cfg_param_padrao, cfg_historico_listar, cfg_voltar) estão
    simuladas em demo/sbmock.js (mesmas chaves de saída do contrato; nada vai a banco nenhum). "Banco antigo" = o teste troca essas
-   simulações por um erro de função inexistente, como o banco sem a 94 responde.
+   simulações por um erro de função inexistente, como o banco sem a 97 responde.
    --prints DIR  só tira os prints (computador 1366×768 e celular 390×844) em DIR e não confere nada. */
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import chromium from '/home/user/render/node_modules/@sparticuz/chromium/build/index.js';
@@ -262,7 +262,7 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   ok(/Voltamos às 15h\./.test(await p.evaluate(()=>(document.querySelector('.sp-faixa-pausa')||{}).textContent||'')), 'empresa: com fretes pausados vê a mensagem da pausa no topo');
   ok(erros.length===0, `empresa: sem erro no console (${erros.slice(0,3).join(' | ')})`); await ctx.close(); }
 
-/* ---------------- 6. banco antigo (sem a 94): nada quebra ---------------- */
+/* ---------------- 6. banco antigo (sem a 97): nada quebra ---------------- */
 { const {p,ctx,erros}=await abrir('dono',1366,768,{velho:true});
   await p.evaluate(()=>show('dono')); await p.waitForTimeout(900);
   const r=await p.evaluate(()=>({aviso:!!document.querySelector('.dn-aviso-banco'),cards:document.querySelectorAll('.dn-vg-c').length,pausa:!!document.querySelector('.dn-pausa-b'),taxa:spTaxaDesloc(),dias:spBloqDias().join(',')}));

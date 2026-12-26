@@ -1,5 +1,5 @@
--- 94-painel-dono.sql — Painel do dono: parâmetros configuráveis, histórico, desfazer (26/12/2026).
--- Aplicar DEPOIS da 93 (escala-10mil). Não depende da 95 (cadastros) e a 95 não depende desta: as duas
+-- 97-painel-dono.sql — Painel do dono: parâmetros configuráveis, histórico, desfazer (26/12/2026).
+-- Aplicar DEPOIS da 93 (escala-10mil). Não depende da 98 (cadastros) e a 98 não depende desta: as duas
 -- podem entrar em qualquer ordem. Reaplicável (rodar 2x não muda nada nem sobrescreve o que o dono mudou).
 --
 -- O que faz (contrato: painel-dono/contrato.md):
@@ -12,18 +12,18 @@
 --   5. Regras ligadas aos parâmetros (com os valores padrão o resultado é IDÊNTICO ao de antes):
 --      _taxa_desloc_valor, _baixas_pendentes, bloquear_cadastro, cfg_liberar_perfil, servico_soltar,
 --      servico_aumentar, adm_painel, comunicado_criar + gatilho novo de pausa no insert de servicos.
---   Não mexe em saude() (continua 93), nem nas funções reescritas pela 88–93, nem em adm_cadastros/_cad_falta (95),
+--   Não mexe em saude() (continua 93), nem nas funções reescritas pela 88–93, nem em adm_cadastros/_cad_falta (98),
 --   nem no CHECK de chaves de config_sistema (a 91/92 já incluem fotos e limpeza).
--- Desfazer: volta-94.sql.
+-- Desfazer: volta-97.sql.
 begin;
 
 do $$ begin
   if not exists (select 1 from pg_proc where oid = 'public._cfg_distribuicao(jsonb)'::regprocedure and prosrc like '%raio_todos_km%') then
-    raise exception '94-painel-dono: aplique a 93-juntar antes desta migração'; end if;
+    raise exception '97-painel-dono: aplique a 93-juntar antes desta migração'; end if;
   if not exists (select 1 from pg_constraint where conrelid = 'public.config_sistema'::regclass
                   and conname = 'config_sistema_chave_check' and pg_get_constraintdef(oid) like '%limpeza%'
                   and pg_get_constraintdef(oid) like '%fotos%' and pg_get_constraintdef(oid) like '%mapa%') then
-    raise exception '94-painel-dono: o CHECK de config_sistema precisa ter mapa, fotos e limpeza (91/92)'; end if;
+    raise exception '97-painel-dono: o CHECK de config_sistema precisa ter mapa, fotos e limpeza (91/92)'; end if;
 end $$;
 
 -- ───────────────────────── 1. tabelas ─────────────────────────
@@ -637,7 +637,7 @@ begin
   if p_destino = 'usuario' and p_user is null then raise exception 'Escolha a pessoa'; end if;
   ti := left(coalesce(nullif(btrim(p_titulo),''), btrim(p_texto)), 80);
   -- mensagem para uma pessoa só vai direto; para grupos precisa da aprovação de outro administrador
-  -- (94: o dono pode publicar direto se ligar comunicados.dono_publica_direto)
+  -- (97: o dono pode publicar direto se ligar comunicados.dono_publica_direto)
   st := case when p_destino = 'usuario' then 'aprovado'
              when public.is_dono() and public._pb('comunicados.dono_publica_direto', false) then 'aprovado'
              else 'pendente' end;
@@ -675,7 +675,7 @@ begin
   if d like '%sem_candidato_min%' then return; end if;                 -- já aplicada
   n := replace(d, $a$where x.status = 'aberto' and coalesce(x.agendado_para, x.criado_em) < now() - interval '10 minutes'), '[]'::jsonb),$a$,
                   $a$where x.status = 'aberto' and coalesce(x.agendado_para, x.criado_em) < now() - (select make_interval(mins => public._p('alertas.sem_candidato_min', 10)::int))), '[]'::jsonb),$a$);
-  if n = d then raise exception '94-painel-dono: não achei o "10 minutes" do adm_painel (a função mudou?)'; end if;
+  if n = d then raise exception '97-painel-dono: não achei o "10 minutes" do adm_painel (a função mudou?)'; end if;
   execute n;
 end $$;
 

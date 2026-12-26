@@ -1,9 +1,9 @@
--- testes/cadastros.sql · lista de cadastros do admin (95-cadastros.sql)
+-- testes/cadastros.sql · lista de cadastros do admin (98-cadastros.sql)
 --
 --  Roda no banco ESPELHO (nunca na produção), depois de 84..93 (+ 95):
 --    psql -h /tmp -p 5434 -U postgres -d NOME -v ON_ERROR_STOP=1 -f sistema-controle/supabase/testes/cadastros.sql
 --  Tudo dentro de begin ... rollback, com dados inventados próprios (@teste.invalid). Com alguma FALHA termina com ERRO.
---  Sem a 95: falha (contadores não somam o total, docs passam do necessário, sem filtros novos, sem perm).
+--  Sem a 98: falha (contadores não somam o total, docs passam do necessário, sem filtros novos, sem perm).
 \set ON_ERROR_STOP on
 set client_min_messages = notice;
 begin;

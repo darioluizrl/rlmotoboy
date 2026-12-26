@@ -1,9 +1,9 @@
--- 95-cadastros.sql — tela "Motoboys e motoristas › Cadastros" do admin (painel-cad, 26/12/2026)
--- Aplicar DEPOIS da 93 (e da 94, se existir; não depende dela). Reaplicável (pode rodar 2×): só create or replace.
+-- 98-cadastros.sql — tela "Motoboys e motoristas › Cadastros" do admin (painel-cad, 26/12/2026)
+-- Aplicar DEPOIS da 93 (e da 97, se existir; não depende dela). Reaplicável (pode rodar 2×): só create or replace.
 -- Não muda regra de negócio (quem pode pegar frete continua igual). Só acrescenta ao jsonb de adm_cadastros —
 -- todas as chaves antigas continuam lá com o mesmo significado (o app antigo usa ndocs/ndocs_nec/falta/kpis).
 --
--- Custo medido no espelho (10 mil cadastros, dono, 1ª página): ~85 ms na 89 → ~110 ms na 1ª rodada da 95 → ~125–140 ms
+-- Custo medido no espelho (10 mil cadastros, dono, 1ª página): ~85 ms na 89 → ~110 ms na 1ª rodada da 98 → ~125–140 ms
 -- com os filtros e as contagens da 2ª rodada (testes/cadastros-medir.sql; com filtros que cortam a lista, ~120 ms).
 --
 -- O que muda:

@@ -1,4 +1,4 @@
--- volta-94.sql — desfaz a 94-painel-dono.sql (volta ao estado da 93; não mexe na 95).
+-- volta-97.sql — desfaz a 97-painel-dono.sql (volta ao estado da 93; não mexe na 98).
 -- ATENÇÃO: apaga cfg_parametros e cfg_historico (os valores do painel e o histórico se perdem). Se precisar guardar,
 -- exporte antes:  select * from public.cfg_parametros;  select * from public.cfg_historico;
 -- As regras voltam aos valores fixos de antes (taxa de deslocamento = creditos.taxa_desloc ou 15, 48 h, 1/3/7 dias, …).

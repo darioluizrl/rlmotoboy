@@ -2220,7 +2220,7 @@ const VEIC_COMPAT={moto:["moto"],carro:["carro"],utilitario:["carro","utilitario
 /* veículos liberados pelo dono (começa só com moto) */
 let VEICL=null;
 async function veicLib(forcar){ if(VEICL&&!forcar) return VEICL; try{ const r=await sbc.rpc("veiculos_liberados"); VEICL=r.data||{moto:true}; }catch(e){ VEICL=VEICL||{moto:true}; } return VEICL; }
-/* parâmetros públicos do Painel do dono (cfg_publico, migração 94): lidos uma vez ao abrir. Banco antigo não tem a função:
+/* parâmetros públicos do Painel do dono (cfg_publico, migração 97): lidos uma vez ao abrir. Banco antigo não tem a função:
    aí fica tudo como antes (valores fixos de sempre), sem aviso nenhum. */
 var CFGPUB={};
 function cfgPubN(k,pad){ const v=Number(CFGPUB[k]); return CFGPUB[k]!=null&&isFinite(v)?v:pad; }
@@ -2360,7 +2360,7 @@ async function portal(session){
   /* G16: o que não depende do resto sai junto. A configuração (usada no ptApp) já vai pedindo agora; os documentos
      vão junto com o cadastro. O cadastro continua DEPOIS de expirar_bloqueios (que pode mudar o status dele). */
   PTA.cfgP=sbc.from("config_sistema").select("chave,valor").then(r=>r,()=>({data:null}));
-  cfgPubCarregar();   /* faixa de aviso, taxa de deslocamento, viagem etc. (cfg_publico, migração 94) */
+  cfgPubCarregar();   /* faixa de aviso, taxa de deslocamento, viagem etc. (cfg_publico, migração 97) */
   try{ await pz(sbc.rpc("expirar_bloqueios"),12000); }catch(e){}
   let p, error;
   const docsP=sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em").then(r=>r,()=>({data:null}));
@@ -4685,7 +4685,7 @@ function ptDesenharLista(){
 }
 
 /* ---------- painel do administrador: convites e cadastros ---------- */
-/* lista paginada NO SERVIDOR (adm_cadastros, migração 89/95): busca, tipo, situação e (95, 2ª rodada) o que falta, veículo,
+/* lista paginada NO SERVIDOR (adm_cadastros, migração 89/98): busca, tipo, situação e (98, 2ª rodada) o que falta, veículo,
    cidade, período e ordem filtrados no banco, 50 por página. Com o banco ainda na 89 só vão tipo/busca/situação.
    Os filtros ficam guardados nesta aba (sessionStorage "rl_cad_f"). */
 const CAD={filtro:"",tipo:"",q:"",pag:0,lim:50,convN:{},falta:[],veic:[],cid:[],dias:0,ord:"novos",dd:"",nota:0,convAb:0};
@@ -4758,7 +4758,7 @@ function cadFolhaPintar(){ const el=$("#cadFolha"); if(!el) return; const corpo=
   el.innerHTML=`<div class="cad-folha" role="dialog" aria-modal="true" aria-labelledby="cadFolhaT"><div class="cad-folha-alca" aria-hidden="true"></div>
     <div class="cad-folha-h"><b id="cadFolhaT">Filtros${nf?` (${nf})`:""}</b><div class="spacer"></div><button type="button" class="cad-folha-x" aria-label="Fechar filtros" onclick="cadFolhaFechar()">×</button></div>
     <div class="cad-folha-c">${cadGrupos().map(([k,l,chips])=>`<section class="cad-grupo" data-g="${k}"><h4>${esc(l)}</h4><div class="cad-chips">${chips.join("")}</div></section>`).join("")}
-      ${CAD.v95===false?`<p class="muted small">O que falta, veículo, cidade, período e ordem aparecem depois de aplicar a migração 95 no banco.</p>`:""}</div>
+      ${CAD.v95===false?`<p class="muted small">O que falta, veículo, cidade, período e ordem aparecem depois de aplicar a migração 98 no banco.</p>`:""}</div>
     <div class="cad-folha-r"><button type="button" class="btn sec" onclick="cadLimpar()" ${cadNAtivos()?"":"disabled"}>Limpar</button><button type="button" class="btn cad-ver" onclick="cadFolhaFechar()">${CAD.carregando?"Atualizando…":`Ver ${n} ${n===1?"resultado":"resultados"}`}</button></div></div>`;
   const c2=el.querySelector(".cad-folha-c"); if(c2) c2.scrollTop=st; cadFocoDepois(el,fsel); }
 async function renderCadastros(){
@@ -4767,7 +4767,7 @@ async function renderCadastros(){
   cadRestaurar();
   if(!renderCadastros._exp||Date.now()-renderCadastros._exp>60000){ renderCadastros._exp=Date.now(); try{ await sbc.rpc("expirar_bloqueios"); }catch(e){} }
   const n0=(renderCadastros._n=(renderCadastros._n||0)+1);
-  /* JSON só quando há filtro novo e o banco já mostrou que tem a 95 (na 89 um JSON não casaria com nada) */
+  /* JSON só quando há filtro novo e o banco já mostrou que tem a 98 (na 89 um JSON não casaria com nada) */
   const json=cadExtra()&&CAD.v95!==false;
   const pfFiltro=json?JSON.stringify({s:CAD.filtro||"",f:CAD.falta,v:CAD.veic,c:CAD.cid,d:CAD.dias||null,o:CAD.ord}):(CAD.filtro||null);
   const [cv,pf]=await Promise.all([
@@ -4791,8 +4791,8 @@ async function renderCadastros(){
 }
 function cadPintar(){
   const K=CAD.K||{}, C=CAD.C, lista=CAD.perfis||[];
-  /* contadores que SOMAM O TOTAL (migração 95): cada cadastro conta em um grupo só. Com a 95 (2ª rodada) contam com os OUTROS
-     filtros ativos (tipo, busca, o que falta…): "Todos" = resultados sem a situação. Sem a 95 no banco: 4 grupos, base inteira. */
+  /* contadores que SOMAM O TOTAL (migração 98): cada cadastro conta em um grupo só. Com a 98 (2ª rodada) contam com os OUTROS
+     filtros ativos (tipo, busca, o que falta…): "Todos" = resultados sem a situação. Sem a 98 no banco: 4 grupos, base inteira. */
   const nova=K.aprovado_ok!=null, Sx=C&&C.sit?C.sit:K, semDocsG=Number(K.aprovado_sem_docs)||0, semDocs=C&&C.sit?Number(C.sit.sem_docs)||0:semDocsG;
   const kpis=[["Todos","",Sx.todos,"",0],["Em análise","pendente",Sx.pendente,"aguardando aprovação",1],
     ...(nova?[["Aprovados completos","aprovado_ok",Sx.aprovado_ok,"nada faltando",1],["Aprovados com pendência","aprovado_pend",Sx.aprovado_pend,semDocs?`${semDocs} sem documento`:"falta algum dado",1]]
@@ -4858,7 +4858,7 @@ window.addEventListener("resize",()=>cadFixar(),{passive:true});
 async function cadUm(uid){ let p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]; if(p) return p;
   const r=await sbc.rpc("adm_cadastros",{p_user:uid}); p=((r.data&&r.data.linhas)||[])[0]; if(p){ CAD.extra=CAD.extra||{}; CAD.extra[uid]=p; } return p; }
 /* ---- situação de cada cadastro na lista (painel-cad) ----
-   docs_falta / ndocs_ok vêm do banco (95); com o banco ainda na 89, saem de "falta" (mesmos nomes) */
+   docs_falta / ndocs_ok vêm do banco (98); com o banco ainda na 89, saem de "falta" (mesmos nomes) */
 const CAD_DOC_NOMES=["Selfie","CNH","Documento com foto do responsável","Documento do veículo","Registro ANTT","Cartão CNPJ ou contrato social"];
 function cadDocsFalta(p){ return Array.isArray(p.docs_falta)?p.docs_falta:cadFaltando(p).filter(x=>CAD_DOC_NOMES.includes(x)); }
 function cadDadosFalta(p){ const d=cadDocsFalta(p); return cadFaltando(p).filter(x=>!d.includes(x)); }
@@ -5705,7 +5705,7 @@ async function cfgSalvarRegra(k){
 }
 
 /* ================= PAINEL DO DONO (v-dono) — só o dono de verdade =================
-   Lê tudo de uma vez com cfg_painel() (migração 94). Campos de config_sistema salvam com cfg_salvar (objeto completo
+   Lê tudo de uma vez com cfg_painel() (migração 97). Campos de config_sistema salvam com cfg_salvar (objeto completo
    da chave, preservando o que a tela não mostra); parâmetros soltos com cfg_param_salvar. O banco confere de novo
    (_exige_dono) — a tela só esconde. Admin, funcionário e "Ver como adm" não veem o item nem a tela. */
 var DONO=null;
@@ -5849,7 +5849,7 @@ async function dnCarregar(){
   const [a,h]=await Promise.all([sbc.rpc("cfg_painel").then(r=>r,e=>({error:{message:String(e&&e.message||e)}})), sbc.rpc("cfg_historico_listar",{p_chave:null,p_limite:50,p_offset:0}).then(r=>r,()=>({data:null}))]);
   DONO.P={}; DONO.R={}; DONO.semPainel="";
   if(a.error||!a.data||!Array.isArray(a.data.parametros)){
-    /* banco sem a migração 94: lê as regras direto (como a tela antiga) e mostra só o que já existe */
+    /* banco sem a migração 97: lê as regras direto (como a tela antiga) e mostra só o que já existe */
     DONO.semPainel=(a.error&&a.error.message)||"sem resposta";
     try{ const r=await sbc.from("config_sistema").select("chave,valor,atualizado_em"); (r.data||[]).forEach(x=>DONO.R[x.chave]={valor:x.valor,em:x.atualizado_em}); }catch(e){} }
   else { a.data.parametros.forEach(p=>DONO.P[p.chave]=p); Object.entries(a.data.regras||{}).forEach(([k,x])=>DONO.R[k]=x&&Object.prototype.hasOwnProperty.call(x,"valor")?x:{valor:x}); DONO.histN=a.data.historico_n; }
@@ -5859,7 +5859,7 @@ async function dnCarregar(){
 function dnDesenhar(){ const box=$("#v-dono"); if(!box||!DONO) return;
   box.innerHTML=`<div class="dn-topo"><div class="dn-tit"><h2>⚙ Painel do dono</h2><span class="dn-selo">🔒 Só o dono vê esta área</span></div>
     <div class="dn-busca" role="search"><input type="search" id="dnBusca" placeholder="Buscar configuração (ex.: raio, taxa)" aria-label="Buscar configuração" aria-controls="dnBuscaRes" autocomplete="off" oninput="dnBuscar(this.value)" onkeydown="dnBuscaTecla(event)"><span class="dn-kbd" aria-hidden="true">/</span><div id="dnBuscaRes" class="dn-busca-res" hidden></div></div></div>
-    ${DONO.semPainel?`<div class="dn-aviso-banco" role="status">Parte das opções aparece depois da atualização do banco (migração 94). Por enquanto dá para mudar preços, espera, créditos, distribuição, veículos e permissões.</div>`:""}
+    ${DONO.semPainel?`<div class="dn-aviso-banco" role="status">Parte das opções aparece depois da atualização do banco (migração 97). Por enquanto dá para mudar preços, espera, créditos, distribuição, veículos e permissões.</div>`:""}
     <div class="dn-lista-m" aria-label="Seções do painel">${DN_SEC.map(([s,ic,t])=>`<button type="button" onclick="dnIrSec('${s}')"><span class="dn-li-ic" aria-hidden="true">${ic}</span><span class="dn-li-t"><b>${t}</b><span>${esc(dnResumo(s))}</span></span><span aria-hidden="true" class="dn-li-s">›</span></button>`).join("")}</div>
     <div class="dn-grade"><nav class="dn-menu" aria-label="Seções do painel" id="dnMenu"></nav><div class="dn-corpo" id="dnCorpo"></div><aside class="dn-apoio" id="dnApoio" aria-label="Apoio"></aside></div>`;
   dnSecDesenhar(); }
@@ -6123,7 +6123,7 @@ function dnHistDifs(h){ const ch=h.chave, fsP=DN_F.filter(f=>f.p===ch);
   const A=plano(h.antes||{},"",{}), D=plano(h.depois||{},"",{}), ks=[...new Set([...Object.keys(A),...Object.keys(D)])].filter(k=>JSON.stringify(A[k])!==JSON.stringify(D[k]));
   return ks.map(k=>{ const f=DN_F.find(x=>x.r===ch&&x.c===k); return {rot:f?f.rot:(DN_CH_NOME[ch]||ch)+" · "+k.replace(/_/g," "),a:f?dnFmt(f,A[k]):A[k]===undefined?"—":String(A[k]),d:f?dnFmt(f,D[k]):D[k]===undefined?"—":String(D[k])}; }); }
 function dnHistSec(ch){ const f=DN_F.find(x=>x.p===ch||x.r===ch); return f?dnSecT(f.sec):ch==="operacao.pausar_fretes"?"Visão geral":DN_CH_NOME[ch]||""; }
-function dnHistLinhas(L,curto){ if(!DONO.histOk&&!L.length) return `<p class="muted small">${DONO.semPainel?"O histórico começa a ser gravado depois da atualização do banco (migração 94).":"Não foi possível ler o histórico agora."}</p>`;
+function dnHistLinhas(L,curto){ if(!DONO.histOk&&!L.length) return `<p class="muted small">${DONO.semPainel?"O histórico começa a ser gravado depois da atualização do banco (migração 97).":"Não foi possível ler o histórico agora."}</p>`;
   if(!L.length) return `<p class="muted small">Nenhuma alteração ainda.</p>`;
   return `<div class="dn-hist">${L.map(h=>{ const ds=dnHistDifs(h), mais=ds.length>4?ds.length-4:0;
     return `<div class="dn-h"><div class="dn-h-c"><div class="dn-h-top"><b>${esc(ds.length===1?ds[0].rot:(DN_CH_NOME[h.chave]||ds.map(x=>x.rot).join(", ")))}</b><span class="dn-h-sec">${esc(dnHistSec(h.chave))}</span>${h.acao==="voltar"?`<span class="dn-tag">Desfeito</span>`:h.acao==="padrao"?`<span class="dn-tag">Voltou ao padrão</span>`:h.acao==="sql"?`<span class="dn-tag">Direto no banco</span>`:""}</div>
@@ -6136,7 +6136,7 @@ async function dnHistCarregar(){ const box=$("#dnHist"); if(!box) return; const 
   box.innerHTML=sel+`<p class="muted">Carregando…</p>`;
   let r; try{ r=await sbc.rpc("cfg_historico_listar",{p_chave:DONO.hf||null,p_limite:lim,p_offset:DONO.ho||0}); }catch(e){ r={error:{message:"sem conexão"}}; }
   if(!$("#dnHist")) return;
-  if(r.error||!Array.isArray(r.data)){ box.innerHTML=sel+`<p class="dn-rev-err">${DONO.semPainel?"O histórico começa a ser gravado depois da atualização do banco (migração 94).":"Não foi possível ler o histórico: "+esc((r.error&&r.error.message)||"sem resposta")}</p>`; return; }
+  if(r.error||!Array.isArray(r.data)){ box.innerHTML=sel+`<p class="dn-rev-err">${DONO.semPainel?"O histórico começa a ser gravado depois da atualização do banco (migração 97).":"Não foi possível ler o histórico: "+esc((r.error&&r.error.message)||"sem resposta")}</p>`; return; }
   DONO.histPag=r.data; const pg=Math.floor((DONO.ho||0)/lim)+1;
   box.innerHTML=sel+(DONO.histOk=true,dnHistLinhas(r.data,false))+`<div class="dn-hpag"><button type="button" class="btn sec" ${DONO.ho>0?"":"disabled"} onclick="DONO.ho=Math.max(0,DONO.ho-${lim});dnHistCarregar()">‹ Mais novas</button><span class="muted small">Página ${pg}</span><button type="button" class="btn sec" ${r.data.length<lim?"disabled":""} onclick="DONO.ho=(DONO.ho||0)+${lim};dnHistCarregar()">Mais antigas ›</button></div>`; }
 function dnDesfazer(id){ const h=[...(DONO.histPag||[]),...(DONO.hist0||[])].find(x=>Number(x.id)===Number(id)); if(!h) return;

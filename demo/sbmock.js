@@ -56,7 +56,7 @@
     if(this.op==="update"){ if(this.t==="convites"&&!isAdmin(db)) return {data:null,error:null}; alvo.forEach(r=>Object.assign(r,this.v)); save(db); return {data:null,error:null}; }
     if(this.op==="delete"){ db[this.t]=tab.filter(r=>!alvo.includes(r)); save(db); return {data:null,error:null}; }
   };
-  /* parâmetros do Painel do dono (cfg_parametros da migração 94): valor inicial = comportamento de hoje */
+  /* parâmetros do Painel do dono (cfg_parametros da migração 97): valor inicial = comportamento de hoje */
   const CFG_PARAMS=[["operacao.pausar_fretes","operacao","simples","bool",false,null,null,null,true,"Pausar novos fretes"],
     ["operacao.mensagem_pausa","operacao","simples","texto","Novos fretes estão pausados no momento. Tente de novo mais tarde.",0,200,null,true,"Mensagem da pausa"],
     ["aviso.faixa_ligada","aviso","simples","bool",false,null,null,null,true,"Faixa de aviso ligada"],["aviso.faixa_texto","aviso","simples","texto","",0,200,null,true,"Texto da faixa de aviso"],
@@ -113,7 +113,7 @@
       if(a.p_chave==="mapa" && a.p_valor.token && !/^pk\./.test(a.p_valor.token)) throw "Use a chave pública do Mapbox (pk.)";
       if(!r){ r={chave:a.p_chave,valor:null}; db.config_sistema.push(r); } cfgHist(db,"config_sistema",a.p_chave,r.valor,a.p_valor,db.__acao||"salvar",null); delete db.__acao;
       r.valor=a.p_valor; r.atualizado_em=new Date().toISOString(); return "ok"; },
-    /* Painel do dono (migração 94): mínimo para o demo do dono mostrar o painel. Mesmas chaves de saída do contrato. */
+    /* Painel do dono (migração 97): mínimo para o demo do dono mostrar o painel. Mesmas chaves de saída do contrato. */
     cfg_painel(db){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const P=cfgParams(db);
       return {parametros:P.map(x=>({...x})),regras:Object.fromEntries((db.config_sistema||[]).map(c=>[c.chave,{valor:c.valor,em:c.atualizado_em||null}])),historico_n:(db.cfg_historico||[]).length}; },
     cfg_publico(db){ return Object.fromEntries(cfgParams(db).filter(x=>x.publico).map(x=>[x.chave,x.valor])); },

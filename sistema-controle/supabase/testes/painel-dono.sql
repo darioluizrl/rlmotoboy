@@ -1,9 +1,9 @@
--- testes/painel-dono.sql · Painel do dono (94-painel-dono.sql)
+-- testes/painel-dono.sql · Painel do dono (97-painel-dono.sql)
 --
---  Roda no banco ESPELHO (nunca na produção), depois de 84 → 93 (+ 94; a 95 pode ou não estar):
+--  Roda no banco ESPELHO (nunca na produção), depois de 84 → 93 (+ 94; a 98 pode ou não estar):
 --    psql -h /tmp -p 5434 -U postgres -d NOME -v ON_ERROR_STOP=1 -f sistema-controle/supabase/testes/painel-dono.sql
 --  Tudo dentro de begin ... rollback. Cada linha "OK"/"FALHA" é um teste; com alguma FALHA termina com ERRO.
---  Sem a 94: falha logo (cfg_painel não existe). Com a 94: tudo OK.
+--  Sem a 97: falha logo (cfg_painel não existe). Com a 97: tudo OK.
 \set ON_ERROR_STOP on
 set client_min_messages = notice;
 begin;
