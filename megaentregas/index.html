@@ -1266,8 +1266,8 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
     <div id="ocPainel">
       <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
         <input id="ocBusca" placeholder="Buscar por nome, e-mail ou placa…" autocomplete="off" oninput="ocBuscar()" style="flex:1;min-width:220px">
-        <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ocSoOn" style="width:auto" onchange="ocCarregar()"> 🟢 Só quem está online</label>
-        <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ocSoCom" style="width:auto" onchange="ocCarregar()"> Só quem tem ocorrência</label>
+        <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ocSoOn" style="width:auto" onchange="OC.pag=0;ocCarregar()"> 🟢 Só quem está online</label>
+        <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ocSoCom" style="width:auto" onchange="OC.pag=0;ocCarregar()"> Só quem tem ocorrência</label>
         <button class="btn sec" onclick="ocCarregar()">Atualizar</button>
       </div>
       <div class="panel"><div class="tbl-wrap" id="ocTab"><p class="muted small" style="padding:14px 16px">Carregando…</p></div></div>
@@ -1603,12 +1603,14 @@ function telaCarregando(erro){
           :`<p class="muted">Carregando…</p>`}</div>`;
   $("#login").classList.add("show");
 }
-/* fetch usado pelo supabase: põe prazo (25 s no banco/login, 60 s nas funções; upload de arquivo sem prazo) e troca a
+/* fetch usado pelo supabase: põe prazo (12 s no banco, 25 s no login, 60 s nas funções; upload de arquivo sem prazo) e troca a
    falha de rede por uma resposta 503 com mensagem em português. Antes, sem internet a tela mostrava
    "TypeError: Failed to fetch" (ou ficava em "Carregando…" sem fim se o servidor não respondesse).
    503 continua sendo "erro temporário" para o login, que tenta renovar a sessão de novo sozinho. */
 function sbFetch(url,opt){
-  const u=String((url&&url.url)||url), ms=/\/storage\/v1\//.test(u)?0:/\/functions\/v1\//.test(u)?60000:25000;
+  /* banco (/rest/v1): 12 s. Lá o banco corta a consulta em 8 s (statement_timeout); esperar 25 s só deixava 2–3 pedidos
+     do mesmo laço parados no ar quando o servidor ficava lento (escala 10 mil, G1). Login (/auth/v1) continua 25 s. */
+  const u=String((url&&url.url)||url), ms=/\/storage\/v1\//.test(u)?0:/\/functions\/v1\//.test(u)?60000:/\/rest\/v1\//.test(u)?12000:25000;
   const ac=new AbortController(), sinal=opt&&opt.signal; let prazo=false;
   if(sinal){ if(sinal.aborted) ac.abort(); else sinal.addEventListener("abort",()=>ac.abort(),{once:true}); }
   const t=ms?setTimeout(()=>{ prazo=true; ac.abort(); },ms):null;
@@ -1619,6 +1621,46 @@ function sbFetch(url,opt){
     return new Response(JSON.stringify({message:m,msg:m,error_description:m,code:"rede"}),{status:503,headers:{"Content-Type":"application/json"}});
   }).finally(()=>{ if(t) clearTimeout(t); });
 }
+/* ---------- Agendador dos laços de consulta automática (escala 10 mil, G1) ----------
+   Antes cada laço era um setInterval fixo: com o banco lento o mesmo laço ficava com 2–3 pedidos no ar ao mesmo tempo,
+   todos os celulares batiam juntos e o app "travava" sem se recuperar sozinho. Agora cada laço:
+   - só agenda o próximo depois que o pedido atual voltou (1 por vez; quem pedir no meio espera esse e roda mais 1);
+   - erro ou tempo esgotado: a espera dobra a cada falha, até 5 min; volta ao normal no 1º sucesso;
+   - todo intervalo tem ±20% aleatório (ninguém fica sincronizado com ninguém);
+   - sem internet para tudo e volta quando a rede volta (0–3 s aleatório); com a aba/app escondido para (a não ser que
+     o laço tenha intervalo "oculto"); ao voltar roda 1 vez com 0–3 s aleatório — ou espera o resto do intervalo, se o
+     último pedido foi há pouco (quem fica trocando de app não dispara tudo de novo a cada troca).
+   laco(nome, fn, {ms, oculto, ini, quando, recheca, depois, on}): fn(auto) devolve false (ou lança erro) quando o
+   pedido falhou; qualquer outra coisa conta como sucesso. lcRodar(nome) roda agora, respeitando "1 por vez". */
+const LC={}, LC_TETO=300000;
+function lcJit(ms){ return Math.round(ms*(0.8+Math.random()*0.4)); }
+function lcVal(v){ return typeof v==="function"?v():v; }
+function laco(nome,fn,o){ o=o||{}; const L=LC[nome]={nome,fn,o,t:null,rod:null,fila:null,falhas:0,on:o.on!==false};
+  if(L.on) lcAgendar(L,lcVal(o.ini)||lcJit(lcVal(o.ms))); return L; }
+function lcAgendar(L,ms){ clearTimeout(L.t); L.t=null; if(ms==null) return; L.t=setTimeout(()=>{ L.t=null; lcTick(L); },Math.max(0,ms)); }
+function lcBase(L){ return document.visibilityState==="visible"?lcVal(L.o.ms):lcVal(L.o.oculto); }
+function lcProximo(L){ if(!L.on) return; const b=lcBase(L); if(!b){ lcAgendar(L,null); return; }
+  lcAgendar(L,lcJit(L.falhas?Math.min(b*Math.pow(2,L.falhas),Math.max(LC_TETO,b)):b)); }
+function lcTick(L){ if(!L.on||L.rod||navigator.onLine===false||!lcBase(L)) return;   /* sem rede/escondido: os eventos abaixo religam */
+  if(L.o.quando&&!L.o.quando()){ lcAgendar(L,lcJit(lcVal(L.o.recheca)||lcBase(L))); return; }   /* tela fechada: confere de novo sem pedir nada */
+  lcRodar(L,true); }
+function lcRodar(L,auto){ if(typeof L==="string") L=LC[L]; if(!L) return Promise.resolve();
+  if(L.rod) return L.fila||(L.fila=L.rod.then(()=>{ L.fila=null; return lcRodar(L,false); }));
+  lcAgendar(L,null);
+  L.ult=Date.now();
+  L.rod=(async()=>{ try{ return (await L.fn(!!auto))!==false; }catch(e){ return false; } })().then(ok=>{
+    L.rod=null; L.falhas=ok?0:Math.min(L.falhas+1,12);
+    if(L.o.depois){ try{ L.o.depois(L,ok); }catch(e){} }
+    if(!L.fila) lcProximo(L); });
+  return L.rod; }
+function lcLigar(nome,on){ const L=LC[nome]; if(!L) return; L.on=!!on; if(!on){ lcAgendar(L,null); return; } if(!L.t&&!L.rod) lcProximo(L); }
+function lcAcordar(rede){ Object.values(LC).forEach(L=>{ if(!L.on||L.rod) return; if(rede) L.falhas=0;
+  if(L.falhas){ lcProximo(L); return; }
+  const r=Math.random()*3000; lcAgendar(L,rede?r:Math.max(r,(lcVal(L.o.ms)||0)-(Date.now()-(L.ult||0)))); }); }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") lcAcordar(false);
+  else Object.values(LC).forEach(L=>{ if(!lcVal(L.o.oculto)) lcAgendar(L,null); }); });
+window.addEventListener("online",()=>lcAcordar(true));
+window.addEventListener("offline",()=>Object.values(LC).forEach(L=>lcAgendar(L,null)));
 function loadScriptT(src,ms){ return Promise.race([loadScript(src), new Promise((_,f)=>setTimeout(()=>f(new Error("tempo")),ms))]); }
 /* evita ficar preso no "Carregando..." pra sempre: se o pedido ao servidor não voltar em ms,
    desiste (rejeita) em vez de deixar o await pendurado indefinidamente numa conexão ruim */
@@ -1699,7 +1741,7 @@ async function sbIniciarSessao(session){
   else { const np=$("#navPerm"); if(np) np.remove(); }   /* admins (e o dono no "ver como adm") não veem a aba de permissões */
   navMobileBuild();
   try{ await sbCarregar(); }catch(e){ notice("Não foi possível carregar os dados: "+e.message); return null; }
-  if(window.RL_CENTRAL && !mbToken()){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor&&r.data.valor.token) window.RL_MAPBOX_TOKEN=r.data.valor.token; }catch(e){} }
+  if(window.RL_CENTRAL){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor){ if(r.data.valor.token&&!mbToken()) window.RL_MAPBOX_TOKEN=r.data.valor.token; mapaCfgGuardar(r.data.valor); } }catch(e){} }
   sbc.channel("docs-rt").on("postgres_changes",{event:"*",schema:"public",table:"docs"},pl=>{
     const r=(pl.new&&pl.new.colecao)?pl.new:pl.old; if(!r||!r.colecao) return;
     const m=(SBC.cache[r.colecao]=SBC.cache[r.colecao]||new Map());
@@ -1821,7 +1863,9 @@ async function renderUsuarios(){
   const box=$("#usuBox"); if(!box) return;
   if(!SB || !["admin","dono"].includes(S.papel) || window.RL_CENTRAL){ $("#usuPanel").style.display="none"; return; }
   $("#usuPanel").style.display="";
-  const {data,error}=await sbc.rpc("listar_usuarios");
+  /* paginado no servidor (listar_usuarios_pag, migração 89): o PostgREST cortava a lista em 1.000 */
+  const lim=(renderUsuarios._lim=renderUsuarios._lim||200);
+  const r=await sbc.rpc("listar_usuarios_pag",{p_limite:lim,p_offset:0}); const error=r.error, R=r.data||{}, data=R.linhas||[];
   if(error){ box.innerHTML=`<p class="small" style="color:var(--bad)">${esc(error.message)}</p>`; return; }
   const sel=(u)=>`<select style="width:auto;padding:5px 8px" onchange="usuAcao('liberar','${escJ(u.email)}',this.value)">${Object.entries(PERFIS).map(([k,l])=>`<option value="${k}" ${u.papel===k?"selected":""}>${l}</option>`).join("")}</select>`;
   box.innerHTML = `<table><tr><th>E-mail</th><th>Situação</th><th>Perfil</th><th></th></tr>`+data.map(u=>{
@@ -1830,7 +1874,8 @@ async function renderUsuarios(){
       <td>${eu?PERFIS[u.papel]:sel(u)}</td><td>${eu?"":`<button class="btn ghost sm" onclick="usuAcao('bloquear','${esc(u.user_id)}')">Bloquear</button>`}</td></tr>`;
     return `<tr><td>${esc(u.email)}</td><td>${u.liberado?'<span class="tag s-Cancelada">Bloqueado</span>':'<span class="tag s-Pendente">Aguardando liberação</span>'}</td>
       <td colspan="2"><button class="btn sm in" onclick="usuAcao('liberar','${escJ(u.email)}','orcamento')">Liberar só orçamentos</button>
-      <button class="btn sm sec" onclick="usuAcao('liberar','${escJ(u.email)}','funcionario')">Liberar acesso completo</button></td></tr>`; }).join("")+`</table>`;
+      <button class="btn sm sec" onclick="usuAcao('liberar','${escJ(u.email)}','funcionario')">Liberar acesso completo</button></td></tr>`; }).join("")+`</table>`
+    +(Number(R.total)>data.length?`<div class="row" style="padding:8px 0;gap:8px"><span class="muted small">Mostrando ${data.length} de ${R.total}</span><button class="btn sec sm" onclick="renderUsuarios._lim+=200;renderUsuarios()">Mostrar mais</button></div>`:"");
 }
 async function usuAcao(a, x, papel){
   const r = a==="liberar" ? await sbc.rpc("liberar_usuario",{p_email:x,p_papel:papel}) : await sbc.rpc("bloquear_usuario",{p_user:x});
@@ -1993,8 +2038,12 @@ async function portal(session){
   PT.uid=session.user.id; PT.email=session.user.email; document.body.classList.add("so-portal"); $("#login").classList.remove("sp-fundo");
   $("#login").classList.add("show"); const box=$("#loginBox"); box.style.maxWidth="680px";
   box.innerHTML=`<div style="padding:40px;text-align:center" class="muted">Carregando seu cadastro…</div>`;
+  /* G16: o que não depende do resto sai junto. A configuração (usada no ptApp) já vai pedindo agora; os documentos
+     vão junto com o cadastro. O cadastro continua DEPOIS de expirar_bloqueios (que pode mudar o status dele). */
+  PTA.cfgP=sbc.from("config_sistema").select("chave,valor").then(r=>r,()=>({data:null}));
   try{ await pz(sbc.rpc("expirar_bloqueios"),12000); }catch(e){}
   let p, error;
+  const docsP=sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em").then(r=>r,()=>({data:null}));
   /* numa conexão ruim/lenta isso não pode ficar pendurado pra sempre em "Carregando seu
      cadastro…" sem nunca oferecer um jeito de tentar de novo (mesmo motivo do pz() na tela de login) */
   try{ const r=await pz(sbc.from("perfis").select("*").eq("user_id",PT.uid).maybeSingle(),15000); p=r.data; error=r.error; }
@@ -2002,8 +2051,8 @@ async function portal(session){
   if(error){ box.innerHTML=`<div style="padding:30px">${esc(error.message)}</div>`; return null; }
   PT.p=p;
   if(!p){ await portalForm(null); return null; }
-  const {data:docs}=await sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em");
-  PT.docs=docs||[];
+  const {data:docs}=await docsP;
+  PT.docs=docs||[]; setTimeout(ptMiniSelfie,8000);
   if(p.status==="aprovado"){ await ptApp(); return null; }
   portalTela(); return null;
 }
@@ -2086,28 +2135,82 @@ async function ptMarcaSalvar(logo){
   PT.logoNovo=null; PT.p.marca_nome=nome||null; if(lg!==null) PT.p.marca_logo=lg||null;
   toast("Marca salva — ela já aparece nos seus comprovantes"); portalTela();
 }
-async function comprimirImg(file){
-  if(!file.type.startsWith("image/")) return file;
+/* ---------- fotos e documentos: menores antes de enviar (cota de arquivos e 4G do motoboy) ----------
+   foto comum (selfie, entrega, suporte): até 1280 px no lado maior, JPEG 0,72 (~70–150 KB)
+   documento que precisa ser lido (CNH, CRLV, ANTT, CNPJ, comprovante): até 1600 px, JPEG 0,78
+   PDF não é mexido. Se a imagem já era JPEG pequena e menor que a reduzida, vai a original. */
+const FOTO_TAM={foto:[1280,0.72], doc:[1600,0.78]};
+async function comprimirImg(file, tipo){
+  if(!file||!file.type||!file.type.startsWith("image/")) return file;
+  const [m,q]=FOTO_TAM[tipo]||FOTO_TAM.doc;
   try{
-    const img=await createImageBitmap(file); const s=Math.min(1,1600/Math.max(img.width,img.height));
-    const c=document.createElement("canvas"); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
+    const img=await createImageBitmap(file); const s=Math.min(1,m/Math.max(img.width,img.height));
+    const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s));
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    return await new Promise(r=>c.toBlob(b=>r(b||file),"image/jpeg",0.82));
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",q)); try{ img.close&&img.close(); }catch(e){}
+    if(!b) return file;
+    return (s===1&&file.type==="image/jpeg"&&file.size<=b.size)?file:b;
   }catch(e){ return file; }
 }
+/* miniatura quadrada (recorte do centro) para o círculo pequeno da lista de interessados: 96 px, ~3–5 KB */
+async function fotoMiniatura(blob){
+  const img=await createImageBitmap(blob); const l=Math.min(img.width,img.height), t=96;
+  const c=document.createElement("canvas"); c.width=t; c.height=t;
+  c.getContext("2d").drawImage(img,(img.width-l)/2,(img.height-l)/2,l,l,0,0,t,t); try{ img.close&&img.close(); }catch(e){}
+  return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),"image/jpeg",0.7));
+}
+const miniDe = caminho => caminho+".mini.jpg";   /* a miniatura mora ao lado da selfie (mesma pasta, mesmas regras) */
+/* selfie enviada antes da miniatura existir: o próprio motoboy gera a dele uma vez (lê a própria selfie, que ele pode ver) */
+async function ptMiniSelfie(){
+  try{
+    if(!PT.p||!ptRecebe(PT.p)) return;   /* só quem recebe serviço aparece em lista de interessados */
+    const d=(PT.docs||[]).filter(x=>x.tipo==="selfie"&&!/\.pdf$/i.test(x.caminho)).pop(); if(!d) return;
+    const k="rl_mini_ok"; if(localStorage.getItem(k)===d.caminho) return;
+    const r=await sbc.storage.from("documentos").download(d.caminho); if(r.error||!r.data) return;
+    const up=await sbc.storage.from("documentos").upload(miniDe(d.caminho), await fotoMiniatura(r.data), {contentType:"image/jpeg",upsert:false});
+    if(!up.error||/exist|duplicate/i.test(up.error.message||"")) localStorage.setItem(k,d.caminho);
+  }catch(e){}
+}
+/* ---------- URLs assinadas: validade de 1 h e guardadas por caminho (memória + sessionStorage desta aba) ----------
+   Pedir a URL de novo gera outro endereço e o navegador baixa a foto de novo; guardando, ele reaproveita o que já tem.
+   Nunca em localStorage (é endereço de documento pessoal); a chave leva o usuário, então outra conta na mesma aba não usa. */
+const URLA={mem:new Map(), sem:new Map(), prazo:3600, chave:"rl_urla_v1"};
+const urlaUid = () => (typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid)||"";
+function urlaLer(k){
+  let x=URLA.mem.get(k);
+  if(!x){ try{ const t=JSON.parse(sessionStorage.getItem(URLA.chave)||"{}"); x=t[k]; if(x) URLA.mem.set(k,x); }catch(e){} }
+  return x&&x.exp-Date.now()>5*60e3?x.u:null; }   /* sobra menos de 5 min: pede outra */
+function urlaGuardar(k,u){ const x={u,exp:Date.now()+URLA.prazo*1000}; URLA.mem.set(k,x);
+  try{ const t=JSON.parse(sessionStorage.getItem(URLA.chave)||"{}"), ag=Date.now(); for(const kk in t) if(!t[kk]||t[kk].exp<ag) delete t[kk];
+    t[k]=x; const ks=Object.keys(t); if(ks.length>300) ks.sort((a,b)=>t[a].exp-t[b].exp).slice(0,ks.length-300).forEach(z=>delete t[z]);
+    sessionStorage.setItem(URLA.chave,JSON.stringify(t)); }catch(e){} }
+/* {caminho: url} para os que deu certo; caminho que não existe/sem acesso fica de fora (e não é pedido de novo por 10 min) */
+async function urlsAssinadas(bucket, caminhos){
+  const out={}, falta=[], uid=urlaUid(), ag=Date.now();
+  [...new Set((caminhos||[]).filter(Boolean))].forEach(c=>{ const k=uid+"|"+bucket+"|"+c, u=urlaLer(k);
+    if(u) out[c]=u; else if(!(URLA.sem.get(k)>ag)) falta.push(c); });
+  if(falta.length){ try{ const r=await sbc.storage.from(bucket).createSignedUrls(falta,URLA.prazo);
+    (r.data||[]).forEach((x,i)=>{ const c=(x&&x.path)||falta[i], k=uid+"|"+bucket+"|"+c;
+      if(x&&x.signedUrl&&!x.error){ out[c]=x.signedUrl; urlaGuardar(k,x.signedUrl); } else URLA.sem.set(k,ag+10*60e3); }); }catch(e){} }
+  return out; }
+async function urlAssinada(bucket,c){ return (await urlsAssinadas(bucket,[c]))[c]||null; }
+/* foto de quem se candidatou (círculo de 28 px): só a miniatura; sem miniatura (ou sem acesso), a inicial do nome */
+async function fotosMini(caminhos){ const fotos={}, cs=(caminhos||[]).filter(c=>c&&!/\.pdf$/i.test(c));
+  const u=await urlsAssinadas("documentos",cs.map(miniDe)); cs.forEach(c=>{ if(u[miniDe(c)]) fotos[c]=u[miniDe(c)]; }); return fotos; }
 async function portalUpload(tipo, inp){
   const f=inp.files&&inp.files[0]; if(!f) return; const msg=$("#ptMsg");
   if(!/^image\/|application\/pdf/.test(f.type)){ msg.style.color="var(--bad)"; msg.textContent="Envie uma foto ou um PDF."; return; }
   msg.style.color="var(--muted)"; msg.textContent="Enviando…";
-  const blob=await comprimirImg(f); const pdf=f.type==="application/pdf";
+  const blob=await comprimirImg(f, tipo==="selfie"?"foto":"doc"); const pdf=f.type==="application/pdf";
   if(blob.size>8*1024*1024){ msg.style.color="var(--bad)"; msg.textContent="Arquivo maior que 8 MB."; return; }
   const caminho=`${PT.uid}/${tipo}-${Date.now()}.${pdf?"pdf":"jpg"}`;
   const up=await sbc.storage.from("documentos").upload(caminho, blob, {contentType:pdf?"application/pdf":"image/jpeg", upsert:false});
   if(up.error){ msg.style.color="var(--bad)"; msg.textContent="Não foi possível enviar: "+up.error.message; return; }
   const ins=await sbc.from("documentos").insert({tipo, caminho});
   if(ins.error){ await sbc.storage.from("documentos").remove([caminho]); msg.style.color="var(--bad)"; msg.textContent="Não foi possível registrar: "+ins.error.message; return; }
+  if(tipo==="selfie"&&!pdf){ try{ await sbc.storage.from("documentos").upload(miniDe(caminho), await fotoMiniatura(blob), {contentType:"image/jpeg",upsert:false}); localStorage.setItem("rl_mini_ok",caminho); }catch(e){} }
   const antigos=PT.docs.filter(d=>d.tipo===tipo);
-  if(antigos.length){ await sbc.storage.from("documentos").remove(antigos.map(d=>d.caminho)); await sbc.from("documentos").delete().in("id",antigos.map(d=>d.id)); }
+  if(antigos.length){ await sbc.storage.from("documentos").remove(antigos.map(d=>d.caminho).concat(tipo==="selfie"?antigos.map(d=>miniDe(d.caminho)):[])); await sbc.from("documentos").delete().in("id",antigos.map(d=>d.id)); }
   const {data:docs}=await sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em"); PT.docs=docs||[];
   portalTela(); toast("Documento enviado");
 }
@@ -2249,7 +2352,7 @@ function supMsgHtml(m,meuAdmin){ const meu=!!m.de_admin===meuAdmin; const h=new 
     :esc(m.texto).replace(/\n/g,"<br>");
   return `<div class="chat-b ${meu?"eu":""}${m.de_admin?" rl":""}"><div class="chat-n">${nome}</div>${corpo}<div class="chat-h">${h}</div></div>`; }
 const SUPM={c:{},rec:null};
-async function supUrl(p){ if(SUPM.c[p]) return SUPM.c[p]; const r=await sbc.storage.from("suporte").createSignedUrl(p,3600); if(r.error||!r.data) return null; return (SUPM.c[p]=r.data.signedUrl); }
+async function supUrl(p){ return urlAssinada("suporte",p); }
 async function supMidia(box){ if(!box) return; for(const el of box.querySelectorAll("[data-mp]:not([data-ok])")){ el.dataset.ok="1"; const u=await supUrl(el.dataset.mp); if(u){ el.src=u; } else if(el.tagName==="IMG"){ el.alt="Não foi possível abrir a imagem"; } } }
 function supCtx(c){ return c==="a"?{box:$("#supMsgs"),user:SUP.uid,adm:true}:{box:$("#supMsgsU"),user:null,adm:false}; }
 async function supEnviarArq(c,blob,tipo,ext){ const x=supCtx(c); if(c==="a"&&!SUP.uid){ toast("Escolha uma conversa"); return; }
@@ -2259,7 +2362,7 @@ async function supEnviarArq(c,blob,tipo,ext){ const x=supCtx(c); if(c==="a"&&!SU
   const up=await sbc.storage.from("suporte").upload(path,blob,{contentType:blob.type||undefined}); if(up.error){ toast("Não consegui enviar: "+up.error.message); return; }
   const r=await sbc.rpc("suporte_enviar",{p_texto:"",p_user:x.user,p_tipo:tipo,p_midia:path}); if(r.error){ toast(r.error.message); return; }
   supCarregar(x.user,x.box,x.adm); }
-function supReduz(file){ return new Promise(res=>{ const im=new Image(), u=URL.createObjectURL(file); im.onload=()=>{ const m=1600, k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>res(b||file),"image/jpeg",.82); }; im.onerror=()=>{ URL.revokeObjectURL(u); res(file); }; im.src=u; }); }
+function supReduz(file){ return new Promise(res=>{ const im=new Image(), u=URL.createObjectURL(file); im.onload=()=>{ const m=FOTO_TAM.foto[0], k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>res(b||file),"image/jpeg",FOTO_TAM.foto[1]); }; im.onerror=()=>{ URL.revokeObjectURL(u); res(file); }; im.src=u; }); }
 function supAnexar(c){ const inp=document.createElement("input"); inp.type="file"; inp.accept="image/*"; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(!f) return; if(!/^image\//.test(f.type)){ toast("Escolha uma imagem"); return; } const b=await supReduz(f); await supEnviarArq(c,b,"imagem","jpg"); }; inp.click(); }
 async function supGravar(c){
   const btn=document.getElementById(c==="a"?"supMicA":"supMicU");
@@ -2295,7 +2398,8 @@ async function supLista(){ const box=$("#supLista"); if(!box) return; const r=aw
   if(r.error){ box.innerHTML=`<p style="color:var(--bad);padding:12px">${esc(r.error.message)}</p>`; return; }
   const L=r.data||[]; supBadge();
   box.innerHTML=L.length?L.map(c=>`<div class="sup-item ${SUP.uid===c.user_id?"on":""}" onclick="supConversa('${c.user_id}')"><b>${esc(c.nome||"Sem nome")}${c.nao_lidas>0?`<span class="sup-badge">${c.nao_lidas}</span>`:""}</b><small>${esc((c.tipo==="prestador"?"🏍 ":"📦 "))}${esc(c.ultima_admin?"Você: ":"")}${esc(c.ultima||"")}</small><small>${new Date(c.ultima_em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</small></div>`).join(""):`<p class="muted small" style="padding:14px 16px">Nenhuma conversa ainda.</p>`;
-  if(!SUP.cb){ SUP.cb=setInterval(()=>{ if(document.querySelector("#v-suporte.on")){ supLista(); if(SUP.uid) supCarregar(SUP.uid,$("#supMsgs"),true); } },8000); } }
+  /* escala-10mil: a lista do suporte do admin a cada 20 s (era 8 s), só com a aba visível */
+  if(!SUP.cb){ SUP.cb=setInterval(()=>{ if(document.querySelector("#v-suporte.on")&&document.visibilityState==="visible"){ supLista(); if(SUP.uid) supCarregar(SUP.uid,$("#supMsgs"),true); } },20000); } }
 async function supConversa(uid){ SUP.uid=uid; SUP.ult=0; const box=$("#supMsgs"); box.innerHTML=""; $("#supF").style.display="flex";
   const el=[...document.querySelectorAll(".sup-item")].find(x=>(x.getAttribute("onclick")||"").includes(uid)); $("#supTit").textContent=el?el.querySelector("b").childNodes[0].textContent:"Conversa";
   $("#supF").onsubmit=async e=>{ e.preventDefault(); const t=$("#supT").value.trim(); if(!t||!SUP.uid) return; $("#supT").value="";
@@ -2306,10 +2410,10 @@ async function supConversa(uid){ SUP.uid=uid; SUP.ult=0; const box=$("#supMsgs")
   await supCarregar(uid,box,true); supLista();
   /* celular: lista e conversa ficam uma embaixo da outra — leva a pessoa até a conversa aberta */
   if(window.innerWidth<900){ const pn=box.closest(".panel"); if(pn) pn.scrollIntoView({behavior:"smooth",block:"start"}); } }
-async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{ const r=await sbc.rpc("suporte_nao_lidas"); const n=+r.data||0;
-  [["supBadge"],["supBadgeU"]].forEach(([id])=>{ const b=document.getElementById(id); if(b){ b.textContent=n; b.style.display=n>0?"":"none"; } }); }catch(e){} }
-setInterval(()=>{ if(document.visibilityState==="visible"&&(document.getElementById("supBadge")||document.getElementById("supBadgeU"))) supBadge(); },45000);
-window.addEventListener("load",()=>setTimeout(supBadge,3500));
+async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{ const r=await sbc.rpc("suporte_nao_lidas"); if(r.error) return false; const n=+r.data||0;
+  [["supBadge"],["supBadgeU"]].forEach(([id])=>{ const b=document.getElementById(id); if(b){ b.textContent=n; b.style.display=n>0?"":"none"; } }); }catch(e){ return false; } }
+/* contador do suporte: 45 s → 120 s (a conversa aberta e a lista do suporte têm laço próprio); sem o botão na tela, não pede nada */
+laco("suporte",supBadge,{ms:120000,ini:()=>3000+Math.random()*7000,recheca:10000,quando:()=>!!(document.getElementById("supBadge")||document.getElementById("supBadgeU"))});
 /* ---------- Avisos (notificações): mensagens do chat, suporte, interessado novo, escolhido, pagamento… ---------- */
 const AV={ult:null,uid:null,fila:[],tit:document.title,n:0};
 function avCSS(){ if(document.getElementById("avCss")) return; const st=document.createElement("style"); st.id="avCss";
@@ -2333,10 +2437,12 @@ function avMostrar(a){
 function avTitulo(){ document.title=(AV.n>0?"("+AV.n+") ":"")+AV.tit; }
 async function avBuscar(){
   const uid=(typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid); if(!uid||typeof sbc==="undefined"||!sbc) return;
-  if(AV.uid!==uid){ AV.uid=uid; AV.ult=null; }
+  if(AV.uid!==uid){ AV.uid=uid; AV.ult=null; CM.carimbo=undefined; }
   try{
-    const r=await sbc.rpc("avisos_novos",{p_depois:AV.ult===null?-1:AV.ult}); if(r.error||!r.data) return;
-    const first=AV.ult===null; AV.ult=Math.max(AV.ult||0,Number(r.data.ult)||0); if(first) return;
+    const r=await sbc.rpc("avisos_novos",{p_depois:AV.ult===null?-1:AV.ult}); if(r.error) return false; if(!r.data) return;
+    const first=AV.ult===null; AV.ult=Math.max(AV.ult||0,Number(r.data.ult)||0); spNativoAvisos(AV.ult);
+    if(r.data.cm!==undefined) cmCarimbo(r.data.cm);   /* 88: carimbo do último comunicado aprovado para mim */
+    if(first) return;
     const L=r.data.itens||[]; if(!L.length) return;
     const chatAberto=a=>a.tipo==="chat"&&document.querySelector("#chatMsgs")&&document.visibilityState==="visible";
     const supAberto=a=>a.tipo==="suporte"&&document.visibilityState==="visible"&&(document.querySelector("#supMsgsU")||document.querySelector("#v-suporte.on"));
@@ -2344,13 +2450,14 @@ async function avBuscar(){
     if(document.visibilityState!=="visible"){ AV.n+=novos.length; avTitulo(); }
     if(novos.length) avMostrar(novos[novos.length-1]);
     if(typeof PT!=="undefined"&&PT.uid&&document.querySelector("#peMeus,#peAgora")&&L.some(a=>a.tipo!=="chat"&&a.tipo!=="suporte")) ptMeus();
-  }catch(e){}
+  }catch(e){ return false; }
 }
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ AV.n=0; avTitulo(); avBuscar(); } });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ AV.n=0; avTitulo(); } });   /* a busca ao voltar vem do agendador (0–3 s) */
 document.addEventListener("click",()=>{ try{ if("Notification" in window && Notification.permission==="default" && !AV.pediu){ AV.pediu=true; Notification.requestPermission(); } }catch(e){} },{once:true});
-setInterval(()=>{ if(document.visibilityState==="visible") avBuscar(); },8000);
-setInterval(()=>{ if(document.visibilityState!=="visible") avBuscar(); },30000);
-window.addEventListener("load",()=>setTimeout(avBuscar,3000));
+/* avisos: 8 s → 20 s com a tela à vista. Escondido: no app Android para (o serviço nativo avisa quem está Disponível e
+   a WebView não mostra notificação); no navegador segue a cada 60 s (era 30 s) para a notificação do computador. */
+laco("avisos",avBuscar,{ms:20000,oculto:()=>window.SPNativo?0:60000,ini:()=>2000+Math.random()*3000,
+  depois:(L,ok)=>{ if(ok) faixaAviso("rlLento",""); else if(L.falhas>=2&&navigator.onLine!==false&&AV.uid) faixaAviso("rlLento","⏳ O servidor está demorando para responder. O app tenta de novo sozinho."); }});
 
 /* ---------- Ocorrências: histórico e score de cada usuário (só administradores) ----------
    O score nasce em 100 e conta o que pesou nos últimos 12 meses. O histórico inteiro fica
@@ -2364,7 +2471,8 @@ function ocAba(a){ OC.aba=a;
   if(bo){ bo.className="btn "+(a==="oc"?"in":"sec"); } if(bc){ bc.className="btn "+(a==="cm"?"in":"sec"); }
   if(a==="cm") cmAdmLista(); else ocCarregar();
 }
-function ocBuscar(){ clearTimeout(OC.tm); OC.tm=setTimeout(ocCarregar,350); }
+function ocBuscar(){ OC.pag=0; clearTimeout(OC.tm); OC.tm=setTimeout(ocCarregar,400); }
+function ocIr(d){ OC.pag=Math.max(0,(OC.pag||0)+d); ocCarregar(); }
 async function ocTipos(){ if(OC.tipos) return OC.tipos;
   const r=await sbc.rpc("ocorrencia_tipos"); OC.tipos=(!r.error&&r.data)||[]; return OC.tipos; }
 const ocRot = t => ((OC.tipos||[]).find(x=>x.t===t)||{}).r||t||"";
@@ -2374,9 +2482,12 @@ function ocScoreTag(n){ n=Number(n);
 async function ocCarregar(){
   const box=$("#ocTab"); if(!box) return;
   await ocTipos();
-  const r=await sbc.rpc("ocorrencias_painel",{p_q:val("ocBusca")||null,p_so_com:!!($("#ocSoCom")||{}).checked,p_so_online:!!($("#ocSoOn")||{}).checked});
+  /* paginado no servidor (ocorrencias_painel_pag, migração 89); o banco sincroniza as ocorrências automáticas no máximo 1×/min */
+  const n0=(OC._n=(OC._n||0)+1), lim=50, pg=OC.pag||0;
+  const r=await sbc.rpc("ocorrencias_painel_pag",{p_q:val("ocBusca")||null,p_so_com:!!($("#ocSoCom")||{}).checked,p_so_online:!!($("#ocSoOn")||{}).checked,p_limite:lim,p_offset:pg*lim});
+  if(n0!==OC._n) return;
   if(r.error){ box.innerHTML=`<p class="small" style="color:var(--bad);padding:14px 16px">${esc(r.error.message)}</p>`; return; }
-  OC.lista=r.data||[]; ocDesenhar();
+  const R=r.data||{}; OC.lista=R.linhas||[]; OC.total=Number(R.total)||0; OC.online=Number(R.online)||0; OC.lim=lim; ocDesenhar();
 }
 const OC_PAPEL={prestador:"🏍 motoboy",contratante:"📦 empresa",equipe:"🛡 equipe",acesso:"· só criou o acesso"};
 function ocQuem(u){
@@ -2386,8 +2497,9 @@ function ocQuem(u){
 function ocDesenhar(){
   const box=$("#ocTab"); if(!box) return; const L=OC.lista;
   if(!L.length){ box.innerHTML=`<p class="muted small" style="padding:14px 16px">Ninguém encontrado.</p>`; return; }
-  const on=L.filter(u=>u.online).length;
-  box.innerHTML=`<div class="small muted" style="padding:10px 16px 0">${L.length} usuário${L.length>1?"s":""} · <b style="color:#0c8048">🟢 ${on} online agora</b></div>
+  const on=OC.online!=null?OC.online:L.filter(u=>u.online).length, tot=OC.total!=null?OC.total:L.length, pg=OC.pag||0, lim=OC.lim||50, de=pg*lim+1, ate=pg*lim+L.length;
+  const pag=tot>lim?` · mostrando ${de}–${ate} <button class="btn sec sm" ${pg>0?"":"disabled"} onclick="ocIr(-1)">‹</button> <button class="btn sec sm" ${ate<tot?"":"disabled"} onclick="ocIr(1)">›</button>`:"";
+  box.innerHTML=`<div class="small muted" style="padding:10px 16px 0">${tot} usuário${tot>1?"s":""} · <b style="color:#0c8048">🟢 ${on} online agora</b>${pag}</div>
     <table class="tbl"><thead><tr><th></th><th>Pessoa</th><th>É</th><th>Score</th><th>Ocorrências</th><th>Visto</th><th></th></tr></thead><tbody>
     ${L.map(u=>{ const tel=String(u.telefone||"").replace(/\D/g,"");
       return `<tr><td style="width:14px" title="${u.online?"online agora":u.visto_em?"visto "+ptHa(u.visto_em):"nunca entrou"}">${u.online?`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0f9d58"></span>`:`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#cfd6de"></span>`}</td>
@@ -2479,16 +2591,25 @@ function cmMostrar(){
   $("#cmLi").onclick=async()=>{ const b=$("#cmLi"); b.disabled=true; b.textContent="Confirmando…";
     const r=await sbc.rpc("comunicado_li",{p_id:c.id});
     if(r.error){ b.disabled=false; b.textContent="✔ Li e entendi"; toast("Sem conexão. Tente de novo."); return; }
-    CM.fila=CM.fila.filter(x=>x.id!==c.id); CM.aberto=null; d.remove(); cmMostrar(); };
+    CM.fila=CM.fila.filter(x=>x.id!==c.id); CM.aberto=null; d.remove(); if(!CM.fila.length) cmTudoLido(); cmMostrar(); };
 }
 async function cmBuscar(){
   const uid=(typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid); if(!uid||typeof sbc==="undefined"||!sbc) return;
-  try{ const r=await sbc.rpc("comunicados_abertos"); if(r.error||!Array.isArray(r.data)) return;
-    r.data.forEach(c=>{ if(!CM.fila.some(x=>x.id===c.id)) CM.fila.push(c); }); cmMostrar(); }catch(e){}
+  CM.ultT=Date.now(); const car=CM.carimbo;
+  try{ const r=await sbc.rpc("comunicados_abertos"); if(r.error) return false; if(!Array.isArray(r.data)) return;
+    r.data.forEach(c=>{ if(!CM.fila.some(x=>x.id===c.id)) CM.fila.push(c); }); if(!CM.fila.length&&car===CM.carimbo) cmTudoLido(); cmMostrar(); }catch(e){ return false; }
 }
-setInterval(()=>{ if(document.visibilityState==="visible") cmBuscar(); },20000);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") cmBuscar(); });
-window.addEventListener("load",()=>setTimeout(cmBuscar,2500));
+/* G12: antes comunicados_abertos rodava a cada 20 s em cada tela (a chamada que mais gastava tempo no banco).
+   Agora avisos_novos devolve "cm" (carimbo do último comunicado aprovado para mim) e só buscamos quando ele muda.
+   Guardamos neste aparelho o carimbo até onde já está tudo lido: ao abrir o app de novo sem comunicado novo, nem pergunta.
+   Segurança: 1 busca a cada 5 min mesmo assim. Banco sem a 88 (sem "cm"): busca a cada 60 s. */
+function cmUid(){ return (typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid)||""; }
+function cmTudoLido(){ if(CM.carimbo!==undefined&&cmUid()) lsSet("rl_cm_"+cmUid(),CM.carimbo); }
+function cmCarimbo(c){ const k=String(c), ant=CM.carimbo; if(ant===k) return; CM.carimbo=k;
+  if(ant===undefined){ CM.ultT=Date.now(); if(k==="0"||k===lsGet("rl_cm_"+cmUid())) return; }   /* nada aprovado para mim / já li tudo até aqui */
+  lcRodar("cm"); }
+laco("cm",auto=>{ if(auto&&CM.carimbo!==undefined&&Date.now()-(CM.ultT||0)<270000) return; return cmBuscar(); },
+  {ms:()=>CM.carimbo===undefined?60000:300000,ini:()=>9000+Math.random()*4000});
 /* painel do administrador — estilo conversa */
 const CMA={dest:"todos",user:null,tm:null};
 function cmCSS2(){ if(document.getElementById("cmCss2")) return; const st=document.createElement("style"); st.id="cmCss2";
@@ -2536,14 +2657,15 @@ async function ocPresenca(){ try{
   if(document.visibilityState!=="visible") return;
   if(typeof sbc==="undefined"||!sbc) return;
   const u=(typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid); if(!u) return;
-  await sbc.rpc("estou_aqui");
-}catch(e){} }
-setTimeout(ocPresenca,4000); setInterval(ocPresenca,60000);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") ocPresenca(); });
+  const r=await sbc.rpc("estou_aqui"); if(r.error) return false;
+}catch(e){ return false; } }
+/* presença: continua 60 s, só com a tela à vista; ao voltar para o app o agendador manda 1 em 0–3 s */
+laco("presenca",ocPresenca,{ms:60000,ini:()=>2000+Math.random()*8000});
 /* enquanto o admin está olhando o painel, atualiza quem entrou e quem saiu */
 setInterval(()=>{ if(document.querySelector("#v-ocorrencias.on")&&OC.aba==="oc"&&document.visibilityState==="visible"&&!document.querySelector("#ov.show")) ocCarregar(); },30000);
-setInterval(()=>{ if(document.querySelector("#v-ocorrencias.on")&&OC.aba==="cm"&&document.visibilityState==="visible") cmAdmLista(); },10000);
-setInterval(async()=>{ try{ if(typeof S!=="undefined"&&S.uid&&["dono","admin"].includes(S.papel)&&document.visibilityState==="visible"&&document.getElementById("cmBadge")){ const r=await sbc.rpc("comunicados_adm"); if(!r.error&&Array.isArray(r.data)){ const p=r.data.filter(x=>x.status==="pendente"&&!x.meu).length; const bd=$("#cmBadge"); bd.textContent=p; bd.style.display=p?"":"none"; } } }catch(e){} },30000);
+/* escala-10mil: comunicados do admin a cada 30 s (era 10 s); o selo a cada 60 s (era 30 s) só com a contagem */
+setInterval(()=>{ if(document.querySelector("#v-ocorrencias.on")&&OC.aba==="cm"&&document.visibilityState==="visible") cmAdmLista(); },30000);
+setInterval(async()=>{ try{ if(typeof S!=="undefined"&&S.uid&&["dono","admin"].includes(S.papel)&&document.visibilityState==="visible"&&document.getElementById("cmBadge")){ const r=await sbc.rpc("comunicados_pendentes_adm"); if(!r.error&&r.data!=null){ const p=Number(r.data)||0; const bd=$("#cmBadge"); bd.textContent=p; bd.style.display=p?"":"none"; } } }catch(e){} },60000);
 
 
 /* ================= APP DA CENTRAL (cadastro aprovado) ================= */
@@ -2554,7 +2676,7 @@ const PT_ICO={enviar:PT_SVG('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l
   receber:PT_SVG('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),cadastro:PT_SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')};
 async function ptApp(){
   const box=$("#loginBox"); box.style.maxWidth="980px";
-  try{ const r=await sbc.from("config_sistema").select("chave,valor"); (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial") PTA.tab=x.valor; if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
+  try{ const r=await (PTA.cfgP||sbc.from("config_sistema").select("chave,valor")); PTA.cfgP=null; (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="mapa") mapaCfgGuardar(x.valor); if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial") PTA.tab=x.valor; if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
   const p=PT.p, abas=[]; if(ptEnvia(p)) abas.push(["enviar","Enviar serviço","Enviar"]); if(ptEnvia(p)&&p.gestao) abas.push(["gestao","Gestão","Gestão"]); if(ptRecebe(p)) abas.push(["receber","Serviços perto de mim","Serviços"]); abas.push(["cadastro","Meu cadastro","Cadastro"]);
   if(!PTA.aba || !abas.some(a=>a[0]===PTA.aba)) PTA.aba=abas[0][0];
   box.innerHTML=`<div class="pt-fixo">`+portalTopo()+`<div class="pt-abas">${abas.map(([k,l,c])=>`<button class="pt-aba${PTA.aba===k?" on":""}" data-a="${k}" onclick="ptAba('${k}')"><span class="pt-ic">${PT_ICO[k]}</span><span class="lb-l">${l}</span><span class="lb-s">${c}</span></button>`).join("")}</div></div><div id="ptConteudo"></div>`;
@@ -2891,10 +3013,12 @@ async function ptCalcular(abrir){
        a ordem das entregas nem se foi invertido — por isso é adicionado só aqui no final */
     const tipos=TD.slice();
     if(PTA.retorno){ pts=[...pts, pts[0]]; nomes=[...nomes, nomes[0]+" (retorno à retirada)"]; tipos.push("entrega"); }
-    let km=0,min=0; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; }
+    let km=0,min=0; const geos=[]; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; geos.push(r.geo||null); }
     km=Math.round(km*10)/10;
+    /* linha da rota para os mapas (guardada no frete depois de solto; não muda km nem preço) */
+    let geo=null; try{ geo=rotaJuntar(geos,pts); }catch(e){}
     const url=`https://www.google.com/maps/dir/?api=1&origin=${pts[0].lat},${pts[0].lon}&destination=${pts[pts.length-1].lat},${pts[pts.length-1].lon}${pts.length>2?"&waypoints="+pts.slice(1,-1).map(p=>p.lat+","+p.lon).join("|"):""}&travelmode=${PTA.veic==="moto"?"two-wheeler":"driving"}`;
-    PTA.extra=0; PTA.rota={pts, nomes, tipos, km, min, url, valor:null, otim, retorno:!!PTA.retorno, manual:TD.includes("retirada")&&dests.length>=2};
+    PTA.extra=0; PTA.rota={pts, nomes, tipos, km, min, url, valor:null, otim, retorno:!!PTA.retorno, manual:TD.includes("retirada")&&dests.length>=2, geo};
     ptMostrarRes(); if(abrir) ptDet(true);
     if(vagos.length) err.innerHTML=`<span style="color:var(--warn)">⚠ Não achei o número exato em: <b>${esc(vagos.join(", "))}</b>. O ponto ficou no meio da rua e o km pode sair errado — confira o número, o bairro e a cidade.</span>`;
   }catch(e){ err.textContent=mapboxErr(e)||"Não consegui calcular a rota."; ptBar(); }
@@ -2962,12 +3086,13 @@ async function ptSoltar(){
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
   const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:(R.tipos&&R.tipos[i])==="retirada"?"retirada":"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe}});
   if(r.error){ b.disabled=false; b.textContent="Soltar serviço"; toast(r.error.message); return; }
+  if(R.geo&&r.data) sbc.rpc("servico_rota_guardar",{p_id:r.data,p_rota:R.geo}).then(()=>{},()=>{});   /* só para desenhar o mapa; se falhar, o mapa usa linha reta */
+  try{ mbxFrete(); }catch(e){}
   toast("Serviço solto! Os motoboys perto já estão vendo.");
   $("#peRes").innerHTML=`<div class="pt-ok">✅<b>Serviço solto!</b><span>Os ${PTA.veic==="moto"?"motoboys":"motoristas"} perto da retirada já estão vendo.</span><button class="btn sec" id="ssPosBtn" onclick="ssAposSoltar()">⭐ Salvar este serviço nos favoritos</button><button class="btn sec" onclick="ptEnviarTela()">Soltar outro serviço</button></div>`;
   PTA.rota=null; PTA.extra=0; b.disabled=false; b.textContent="Soltar serviço"; ptBar(); ptDet(true); ptMeus();
 }
 const PT_ST={aberto:["Aberto — aguardando","s-Pendente"],aceito:["Aceito","s-Concluída"],em_andamento:["Em andamento","s-Em-rota"],concluido:["Concluído","s-Concluída"],cancelado:["Cancelado","s-Cancelada"]};
-function ptMeusEsp(){ clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus,#peAgora")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },5000); }
 async function ptExcluir(id){
   if(!confirm("Excluir este serviço cancelado da sua lista?")) return;
   const r=await sbc.rpc("servico_excluir",{p_id:id}); if(r.error){ toast(r.error.message); return; }
@@ -2998,15 +3123,27 @@ async function ptBloqCarregar(){
     ${A.map(linha).join("")}</div>`;
   box.innerHTML=h;
 }
-async function ptMeus(){
+/* "Meus serviços" de quem solta (G10): era a cada 5 s com frete aberto e trazia as 41 colunas (select *).
+   Agora 15 s com frete aberto (20 s sem), pelo agendador (1 por vez, espera crescente em erro, parado com a tela escondida),
+   e só as colunas que as telas usam (Meus serviços, Agora, acompanhar, aberto, recibo, comprovante, fotos, pagamento).
+   Ficaram de fora (nenhuma tela lê): pego_por, recebido_por_admin, cancelado_por, cancelado_motivo, cancelado_em,
+   taxa_desloc, aceita_encaixe, excluido_em, pag_liberado_em, pag_liberado_por. Um aviso novo (candidato, pagamento…)
+   continua atualizando na hora (avBuscar). O bloqueio de pagamento é relido a cada 60 s ou quando algo mudou. */
+const PT_MEUS_COLS="id,numero,criado_por,retirada,paradas,km,minutos,veiculo,valor,agendado_para,obs,status,criado_em,atualizado_em,rastreio_ver,iniciado_em,concluido_em,espera_min,espera_valor,valor_inicial,aumentado_em,aumentos,pago_em,pag_comprovante,recebido_em,nao_recebi_em,nao_recebi_obs,forma_pag,extra_frete,viagem,prazo_ate";
+function ptMeus(){ return lcRodar("meus"); }
+laco("meus",ptMeus0,{ms:()=>(PTA.meus||[]).some(s=>s.status==="aberto")?15000:20000,on:false,recheca:5000,quando:()=>PTA.aba==="enviar"&&!!$("#peMeus,#peAgora")});
+async function ptMeus0(auto){
   if(!$("#peMeus")&&!$("#peAgora")) return;
-  ptBloqCarregar();
-  const r=await sbc.from("servicos").select("*").eq("criado_por",PT.uid).is("excluido_em",null).order("criado_em",{ascending:false}).range(0,19);
-  if(r.error){ const b=$("#peMeus"); if(b) b.textContent=r.error.message; return; }
+  lcLigar("meus",true);
+  const bq=!auto||Date.now()-(PTA.bloqT||0)>=60000; if(bq){ PTA.bloqT=Date.now(); ptBloqCarregar(); }
+  const r=await sbc.from("servicos").select(PT_MEUS_COLS).eq("criado_por",PT.uid).is("excluido_em",null).order("criado_em",{ascending:false}).range(0,19);
+  if(r.error){ const b=$("#peMeus"); if(b) b.textContent=r.error.message; return false; }
   PTA.meus=r.data||[];
+  const ass=PTA.meus.map(s=>s.id+s.status+(s.pago_em||"")+(s.recebido_em||"")+(s.nao_recebi_em||"")).join();
+  if(!bq&&PTA.meusAss!==undefined&&ass!==PTA.meusAss){ PTA.bloqT=Date.now(); ptBloqCarregar(); } PTA.meusAss=ass;
   const ab=PTA.meus.filter(s=>s.status==="aberto").map(s=>s.id), nc={};
   if(ab.length){ const c=await sbc.from("candidaturas").select("servico_id,status").in("servico_id",ab); (c.data||[]).forEach(x=>{ if(x.status==="ativa") nc[x.servico_id]=(nc[x.servico_id]||0)+1; }); }
-  PTA.nc=nc; clearTimeout(PTA.tMeus); PTA.tMeus=setTimeout(()=>{ if(PTA.aba==="enviar"&&$("#peMeus,#peAgora")){ if(document.visibilityState==="visible") ptMeus(); else ptMeusEsp(); } },(PTA.meus||[]).some(s=>s.status==="aberto")?5000:20000);
+  PTA.nc=nc;
   ptAgoraDesenhar(); ptMeusDesenhar();
   prvCarregar(PTA.meus.filter(s=>["aceito","em_andamento"].includes(s.status)).map(s=>s.id));
 }
@@ -3138,19 +3275,22 @@ async function spCompAnexar(id){
     const ext=mime==="application/pdf"?"pdf":(mime.split("/")[1]||"jpg").replace(/[^a-z0-9]/gi,"").slice(0,4)||"jpg";
     toast("Enviando comprovante…");
     const caminho=`${id}/${Date.now()}.${ext}`;
-    const up=await sbc.storage.from("pagamentos").upload(caminho,new Blob([arr],{type:mime}),{contentType:mime,upsert:false});
+    let corpo=new Blob([arr],{type:mime}), tipoArq=mime, cam=caminho;
+    if(/^image\//.test(mime)){ const z=await comprimirImg(corpo,"doc"); if(z!==corpo){ corpo=z; tipoArq="image/jpeg"; cam=caminho.replace(/\.[a-z0-9]+$/i,"")+".jpg"; } }
+    const up=await sbc.storage.from("pagamentos").upload(cam,corpo,{contentType:tipoArq,upsert:false});
     if(up.error){ toast("Não foi possível enviar: "+up.error.message); return; }
-    const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:caminho}); if(r.error){ toast(r.error.message); return; }
+    const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:cam}); if(r.error){ toast(r.error.message); return; }
     try{ SPNativo.comprovanteLimpar(); }catch(e){} PTA.compAberto=false; closeModal();
     toast("Comprovante enviado. O motoboy foi avisado."); if(typeof ptMeus==="function") ptMeus();
   }catch(e){ toast("Não consegui enviar o comprovante"); }
 }
 async function ptPagEnviar(id, inp){
-  const f=inp.files&&inp.files[0]; if(!f) return;
+  const f0=inp.files&&inp.files[0]; if(!f0) return;
+  const f=/^image\//.test(f0.type)?await comprimirImg(f0,"doc"):f0;
   if(f.size>8*1024*1024){ toast("Arquivo muito grande (máx. 8 MB)"); return; }
-  const ext=(f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5)||"jpg";
+  const ext=f!==f0?"jpg":(f0.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5)||"jpg";
   const caminho=`${id}/${Date.now()}.${ext}`; toast("Enviando comprovante…");
-  const up=await sbc.storage.from("pagamentos").upload(caminho, f, {contentType:f.type||"application/octet-stream", upsert:false});
+  const up=await sbc.storage.from("pagamentos").upload(caminho, f, {contentType:f!==f0?"image/jpeg":(f0.type||"application/octet-stream"), upsert:false});
   if(up.error){ toast("Não foi possível enviar: "+up.error.message); return; }
   const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:caminho}); if(r.error){ toast(r.error.message); return; }
   toast("Comprovante enviado. O motoboy foi avisado."); ptMeus(); ptPagCarregar(id);
@@ -3163,17 +3303,65 @@ function ptPagSemComp(id,din){
 async function ptPagSemComp2(id){ const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:null}); if(r.error){ toast(r.error.message); return; }
   closeModal(); toast("Pagamento informado. O motoboy foi avisado."); await ptMeus(); ptMeuAbrir(id); }
 async function pagVerComp(caminho){
-  const r=await sbc.storage.from("pagamentos").createSignedUrl(caminho, 600);
-  if(r.error||!r.data){ toast("Não foi possível abrir o comprovante"); return; }
-  window.open(r.data.signedUrl,"_blank","noopener");
+  const u=await urlAssinada("pagamentos",caminho);
+  if(!u){ toast("Não foi possível abrir o comprovante"); return; }
+  window.open(u,"_blank","noopener");
 }
+/* ---------- imagem de fundo dos mapas (tiles): o endereço vem de config_sistema 'mapa' ----------
+   Campos opcionais em config_sistema.valor da chave 'mapa' (o "token" do Mapbox continua lá, igual):
+     tiles_url       https://… com {z} {x} {y} (e {s} / {r} se quiser)   ex. Stadia: https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png
+     atribuicao      texto que o provedor exige (ex.: "© Stadia Maps © OpenMapTiles © OpenStreetMap")
+     atribuicao_url  link da atribuição (https)       max_zoom (1–22)    subdominios (ex. "abc")
+     tile_size 256|512 e zoom_offset 0|-1 (tiles de 512 px do Mapbox = 1/4 dos pedidos)
+   Sem nada lá = OpenStreetMap, como hoje. Só leitura: quem pode ler config_sistema são os membros logados (regra config_ler);
+   não ponha segredo aí — o que vai na URL de tile é sempre visível no navegador. A atribuição aparece em TODOS os mapas. */
+const MAPA_PADRAO={tiles_url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", atribuicao:"© OpenStreetMap", atribuicao_url:"https://www.openstreetmap.org/copyright", max_zoom:19, subdominios:"abc", tile_size:256, zoom_offset:0};
+function mapaCfgGuardar(v){
+  if(!v||typeof v!=="object"||!v.tiles_url){ window.RL_MAPA=null; return; }
+  const u=String(v.tiles_url||"");
+  if(!/^https:\/\/[a-z0-9.{}-]+\/[^\s"'<>`]*\{z\}[^\s"'<>`]*\{x\}[^\s"'<>`]*\{y\}[^\s"'<>`]*$/i.test(u)){ window.RL_MAPA=null; return; }   /* inválida: fica o padrão */
+  const au=String(v.atribuicao_url||""), mz=Math.round(Number(v.max_zoom)), ts=Number(v.tile_size)===512?512:256;
+  window.RL_MAPA={tiles_url:u, atribuicao:String(v.atribuicao||"").slice(0,200)||"© OpenStreetMap", atribuicao_url:/^https:\/\/[^\s"'<>`]+$/.test(au)?au:"",
+    max_zoom:mz>=1&&mz<=22?mz:19, subdominios:String(v.subdominios||"abc").replace(/[^a-z0-9]/gi,"").slice(0,8)||"abc", tile_size:ts, zoom_offset:Number(v.zoom_offset)===-1?-1:0};
+}
+function mapaCamada(){ const c=window.RL_MAPA||MAPA_PADRAO;
+  const at=c.atribuicao_url?`<a href="${esc(c.atribuicao_url)}" target="_blank" rel="noopener">${esc(c.atribuicao)}</a>`:esc(c.atribuicao);
+  return L.tileLayer(c.tiles_url,{maxZoom:c.max_zoom, subdomains:c.subdominios, tileSize:c.tile_size, zoomOffset:c.zoom_offset, attribution:at}); }
+function mapaTiles(map){ if(!map.attributionControl) L.control.attribution().addTo(map); return mapaCamada().addTo(map); }
 /* ---------- mapa do serviço para quem enviou: rota, deslocamento do motoboy e o que falta ---------- */
-const MP={map:null,id:null,t:null,rota:{},fit:false};
-async function rotaLinha(pts){   /* desenha o caminho pelas ruas (só para mostrar; preço e km seguem a tabela oficial) */
-  try{ const u="https://router.project-osrm.org/route/v1/driving/"+pts.map(p=>p[1]+","+p[0]).join(";")+"?overview=full&geometries=geojson";
-    const j=await (await fetch(u)).json(); const g=j.routes&&j.routes[0]&&j.routes[0].geometry; if(g&&g.coordinates&&g.coordinates.length) return g.coordinates.map(c=>[c[1],c[0]]); }catch(e){}
-  return null;
+const MP={map:null,id:null,t:null,rota:{},fit:false,falhas:0};
+/* rota desenhada no mapa: a linha vem do Mapbox Directions na hora de soltar o frete (a mesma chamada que
+   calcula o km), simplificada e guardada no banco (servico_rota_guardar). Os mapas leem uma vez (rastreio_rota).
+   Antes vinha do servidor de demonstração do OSRM, que não aguenta uso de verdade. Sem rota guardada: linha reta. */
+function rotaDec(s){   /* "polyline" (precisão 5) -> [[lat,lon],...]; null se vier estragada ou fora do Brasil */
+  if(typeof s!=="string"||!/^[?-~]{4,6000}$/.test(s)) return null;
+  const P=[]; let i=0,la=0,lo=0;
+  const num=()=>{ let r=0,sh=0,b; do{ if(i>=s.length) throw 0; b=s.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32&&sh<30); return (r&1)?~(r>>1):(r>>1); };
+  try{ while(i<s.length){ la+=num(); lo+=num(); const a=la/1e5,o=lo/1e5; if(a<-34||a>6||o<-75||o>-28||P.length>1500) return null; P.push([a,o]); } }catch(e){ return null; }
+  return P.length>1?P:null;
 }
+function rotaEnc(P){ let s="",pa=0,po=0; const e=v=>{ v=v<0?~(v<<1):v<<1; let o=""; while(v>=32){ o+=String.fromCharCode((32|(v&31))+63); v>>=5; } return o+String.fromCharCode(v+63); };
+  for(const p of P){ const a=Math.round(p[0]*1e5), o=Math.round(p[1]*1e5); s+=e(a-pa)+e(o-po); pa=a; po=o; } return s; }
+/* tira pontos que quase não mudam o desenho (Douglas-Peucker) até ficar com no máximo "max" pontos */
+function rotaSimpl(P,max){ if(P.length<=2) return P;
+  const corta=t=>{ const k=new Uint8Array(P.length); k[0]=k[P.length-1]=1; const st=[[0,P.length-1]];
+    while(st.length){ const [a,b]=st.pop(), c=Math.cos(P[a][0]*Math.PI/180), dx=(P[b][1]-P[a][1])*c, dy=P[b][0]-P[a][0], L2=dx*dx+dy*dy; let md=0,mi=-1;
+      for(let i=a+1;i<b;i++){ const px=(P[i][1]-P[a][1])*c, py=P[i][0]-P[a][0]; let u=L2?(px*dx+py*dy)/L2:0; u=u<0?0:u>1?1:u; const ex=px-u*dx, ey=py-u*dy, d=ex*ex+ey*ey; if(d>md){ md=d; mi=i; } }
+      if(mi>0&&md>t*t){ k[mi]=1; st.push([a,mi],[mi,b]); } }
+    return P.filter((_,i)=>k[i]); };
+  let t=0.00008, R=corta(t); while(R.length>max&&t<0.02){ t*=1.6; R=corta(t); } return R; }
+/* junta as linhas de cada trecho (retirada -> entrega 1 -> entrega 2 ...); trecho sem linha vira reta */
+function rotaJuntar(geos,pts){ if(!geos.some(Boolean)) return null; let P=[];
+  geos.forEach((g,i)=>{ const L=rotaDec(g)||[[pts[i].lat,pts[i].lon],[pts[i+1].lat,pts[i+1].lon]]; P=P.concat(P.length?L.slice(1):L); });
+  return P.length>1?rotaEnc(rotaSimpl(P,150)):null; }
+/* onde cada ponto do serviço cai na linha (índice do vértice mais perto, sempre andando para frente) */
+function rotaMarcas(R,stops){ const d2=(a,b)=>{ const c=Math.cos(a[0]*Math.PI/180), x=(a[1]-b[1])*c, y=a[0]-b[0]; return x*x+y*y; }; let de=0;
+  return stops.map((s,k)=>{ if(k===0) return 0; let m=de,md=Infinity; for(let i=de;i<R.length;i++){ const d=d2(s,R[i]); if(d<md){ md=d; m=i; } } de=m; return m; }); }
+/* caminho do motoboy até o próximo ponto pela rota guardada; null (linha reta) se ele está a mais de ~300 m da rota */
+function rotaTrecho(RR,k,moto,alvo){ if(!RR||!(k>0)||!RR.M[k]) return null; const R=RR.R, a=RR.M[k-1], b=RR.M[k];
+  const d2=(p,q)=>{ const c=Math.cos(p[0]*Math.PI/180), x=(p[1]-q[1])*c, y=p[0]-q[0]; return x*x+y*y; }; let j=-1,md=Infinity;
+  for(let i=a;i<=b;i++){ const d=d2(moto,R[i]); if(d<md){ md=d; j=i; } }
+  return j<0||md>0.0027*0.0027?null:[moto,...R.slice(j+1,b+1),alvo]; }
 function mpKm(a,b,c,d){ const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function mpPin(cor,txt,extra){ return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<div class="mm-pin" style="border-color:${cor};font-size:${extra||15}px;font-weight:800">${txt}</div>`}); }
 async function mpCarregar(id){
@@ -3183,8 +3371,8 @@ async function mpCarregar(id){
   try{ await mmLeaflet(); }catch(e){ box.innerHTML=""; mpSoQuem(id); return; }
   if(!$("#mpMapa")) return;
   if(MP.map){ try{ MP.map.remove(); }catch(e){} }
-  MP.map=L.map("mpMapa",{zoomControl:true,attributionControl:false}).setView([-23.55,-46.63],12);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(MP.map); MP.cam=L.layerGroup().addTo(MP.map);
+  MP.map=L.map("mpMapa",{zoomControl:true}).setView([-23.55,-46.63],12);   /* atribuição do mapa é obrigatória (antes estava escondida) */
+  mapaTiles(MP.map); MP.cam=L.layerGroup().addTo(MP.map);
   setTimeout(()=>MP.map&&MP.map.invalidateSize(),250);
   mpAtualizar();
 }
@@ -3193,15 +3381,21 @@ async function mpSoQuem(id){ const q=$("#mpQuem"); if(!q) return; const r=await 
   q.innerHTML=!r.error&&r.data&&r.data.motoboy?svQuem(r.data.motoboy,id,r.data.numero):""; }
 async function mpAtualizar(){
   clearTimeout(MP.t); const el=$("#mpMapa"); if(!el||!MP.map||!MP.id) return;
-  const r=await sbc.rpc("servico_mapa",{p_id:MP.id});
-  if(!$("#mpMapa")) return;
-  if(r.error||!r.data||!r.data.retirada){ const b=$("#mpBox"); if(b) b.innerHTML=""; const q=$("#mpQuem"); if(q) q.innerHTML=""; return; }
+  /* app em segundo plano: não consulta; confere de novo em 10 s (e na hora em que a pessoa volta) */
+  if(document.visibilityState==="hidden"){ MP.t=setTimeout(mpAtualizar,10000); return; }
+  const id=MP.id, r=await sbc.rpc("servico_mapa",{p_id:id});
+  if(!$("#mpMapa")||MP.id!==id) return;
+  /* falha de rede: mantém o mapa e tenta de novo, esperando mais a cada falha (20 s, 40 s, até 60 s) */
+  if(r.error){ MP.falhas=Math.min(3,(MP.falhas||0)+1); MP.t=setTimeout(mpAtualizar,Math.min(60000,10000*2**MP.falhas)); return; }
+  MP.falhas=0;
+  if(!r.data||!r.data.retirada){ const b=$("#mpBox"); if(b) b.innerHTML=""; const q=$("#mpQuem"); if(q) q.innerHTML=""; return; }
   const d=r.data, P=[d.retirada,...(d.paradas||[])].filter(p=>p.la!=null); if(P.length<2){ return; }
-  const chave=MP.id+"|"+P.map(p=>p.la+","+p.lo).join(";");
-  if(MP.rota[chave]===undefined) MP.rota[chave]=(await rotaLinha(P.map(p=>[p.la,p.lo])))||false;
-  if(!$("#mpMapa")) return;
+  /* linha da rota guardada quando o frete foi solto: lida uma vez por serviço */
+  if(MP.rota[id]===undefined){ MP.rota[id]=false;
+    if(d.ver){ try{ const q=await sbc.rpc("rastreio_rota",{p_ver:d.ver}); const R=!q.error&&rotaDec(q.data); if(R) MP.rota[id]={R,M:rotaMarcas(R,P.map(p=>[p.la,p.lo]))}; }catch(e){} }
+    if(!$("#mpMapa")||MP.id!==id) return; }
   MP.cam.clearLayers(); const fit=[];
-  const plan=MP.rota[chave]; L.polyline(plan||P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:plan?null:"8 8"}).addTo(MP.cam);
+  const plan=MP.rota[id]; L.polyline(plan?plan.R:P.map(p=>[p.la,p.lo]),{color:"#2563eb",weight:5,opacity:.7,dashArray:plan?null:"8 8"}).addTo(MP.cam);
   P.forEach((p,i)=>{ const ok=!!p.feito_em; L.marker([p.la,p.lo],{icon:i===0?mpPin(ok?"#9ca3af":"#16181d",ok?"✓":"🏁"):mpPin(ok?"#9ca3af":"#0f9d58",ok?"✓":String(i),14)}).addTo(MP.cam).bindTooltip(esc((i===0?"Retirada: ":"Entrega "+(P.length>2?i+": ":": "))+(p.e||""))); fit.push([p.la,p.lo]); });
   const tr=(d.trilha||[]).map(x=>[x[0],x[1]]); if(tr.length>1){ L.polyline(tr,{color:"#e8590c",weight:4,opacity:.9}).addTo(MP.cam); tr.forEach(x=>fit.push(x)); }
   const prox=!d.retirada.feito_em?d.retirada:(d.paradas||[]).find(p=>!p.feito_em);
@@ -3211,10 +3405,8 @@ async function mpAtualizar(){
     const m=d.moto, seg=Math.max(0,Math.round((new Date(d.agora)-new Date(m.em))/1000));
     L.marker([m.lat,m.lon],{icon:mpPin("#e8590c","🏍"),zIndexOffset:1000}).addTo(MP.cam).bindTooltip("Motoboy"); fit.push([m.lat,m.lon]);
     if(prox&&prox.la!=null){
-      const ck=Math.round(m.lat*1000)+","+Math.round(m.lon*1000)+">"+prox.la+","+prox.lo;
-      if(MP.rota[ck]===undefined) MP.rota[ck]=(await rotaLinha([[m.lat,m.lon],[prox.la,prox.lo]]))||false;
-      if(!$("#mpMapa")) return;
-      L.polyline(MP.rota[ck]||[[m.lat,m.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(MP.cam);
+      const tre=prox.la!=null&&rotaTrecho(plan,P.indexOf(prox),[m.lat,m.lon],[prox.la,prox.lo]);
+      L.polyline(tre||[[m.lat,m.lon],[prox.la,prox.lo]],{color:"#e8590c",weight:4,opacity:.9,dashArray:"2 9",lineCap:"round"}).addTo(MP.cam);
       const km=mpKm(m.lat,m.lon,prox.la,prox.lo), min=Math.max(1,Math.round(km*1.35/28*60)), alvo=prox===d.retirada?"retirada":"entrega"+((d.paradas||[]).length>1?" "+((d.paradas||[]).indexOf(prox)+1):"");
       top=`${d.status==="aceito"?"🏍 Motoboy escolhido":"🏍 Em rota"} · a <b>${km<1?Math.round(km*1000)+" m":km.toFixed(1).replace(".",",")+" km"}</b> da ${alvo} (~${min} min)${seg>120?` · <span style="color:#b45309">sem sinal há ${Math.round(seg/60)} min</span>`:""}`;
     } else top="🏍 Motoboy em rota";
@@ -3316,8 +3508,7 @@ async function ptCandCarregar(id){
   if(r.error){ box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
   const L=r.data||[], n=$("#pcN"); if(n) n.textContent=L.length?String(L.length):"";
   if(!L.length){ const s=(PTA.meus||[]).find(x=>x.id===id); box.innerHTML=`<p class="sv-nota" style="margin:0">Ninguém se candidatou ainda${s?" · "+ptFase(s):""}. Avisamos quando alguém aparecer.</p>`; return; }
-  const fotos={}; const caminhos=L.map(c=>c.foto).filter(Boolean);
-  if(caminhos.length){ try{ const u=await sbc.storage.from("documentos").createSignedUrls(caminhos,600); (u.data||[]).forEach((x,i)=>{ if(x&&x.signedUrl) fotos[caminhos[i]]=x.signedUrl; }); }catch(e){} }
+  const fotos=await fotosMini(L.map(c=>c.foto));
   if(!$("#pcBox")) return;
   box.innerHTML=L.map(c=>`<div class="sv-cand">
       ${c.foto&&fotos[c.foto]?`<img class="sv-av" src="${esc(fotos[c.foto])}" alt="Foto de ${esc(c.nome)}">`:`<div class="sv-av" aria-hidden="true">${esc((c.nome||"?").trim()[0]||"?")}</div>`}
@@ -3348,7 +3539,10 @@ async function ptEscolher(id, prest, nome){
   closeModal(); toast(nome+" foi escolhido. O chat do serviço está aberto."); ptMeus();
 }
 /* ---------- chat do serviço (quem enviou, quem pegou e a RL) ---------- */
-const CHAT={id:null, ult:0, ch:null, t:null};
+/* sem tempo real (Postgres Changes) desde a 90: com o chat aberto consulta a cada 10 s; se a consulta falhar,
+   espera mais (20 s, 40 s, até 60 s); com o app em segundo plano não consulta e confere na hora em que volta.
+   Com o chat fechado não consulta nada: a mensagem nova chega como aviso (tg_aviso_chat -> avisos_novos). */
+const CHAT={id:null, ult:0, t:null, falhas:0};
 function ptChat(id, titulo){
   chatFechar(); CHAT.id=id; CHAT.ult=0; CHAT.titulo=titulo;
   openModal(`<div class="modal-h">💬 ${esc(titulo)}</div><div class="chat-info">A equipe Soltou, Pegou acompanha esta conversa para ajudar se precisar.</div>
@@ -3359,22 +3553,25 @@ function ptChat(id, titulo){
   $("#chatF").onsubmit=async e=>{ e.preventDefault(); const t=$("#chatT").value.trim(); if(!t) return; $("#chatT").value="";
     const r=await sbc.rpc("chat_enviar",{p_id:id,p_texto:t}); if(r.error){ toast(r.error.message); $("#chatT").value=t; return; } chatCarregar(); };
   $("#chatT").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#chatF").requestSubmit(); } });
-  chatCarregar();
-  CHAT.rt=false; CHAT.tc=Date.now();
-  try{ CHAT.ch=sbc.channel("chat-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"mensagens",filter:"servico_id=eq."+id},()=>chatCarregar()).subscribe(st=>{ CHAT.rt=st==="SUBSCRIBED"; }); }catch(e){}
-  /* com o canal ao vivo ligado, as mensagens chegam na hora; a consulta fica só de reserva (30 s). Sem canal, 8 s como antes. */
-  CHAT.t=setInterval(()=>{ if(!$("#chatMsgs")){ chatFechar(); return; } if(CHAT.rt&&Date.now()-CHAT.tc<30000) return; chatCarregar(); },8000);
+  CHAT.falhas=0; chatCarregar().then(chatAgendar,chatAgendar);
 }
-function chatFechar(){ clearInterval(CHAT.t); if(CHAT.ch){ try{ sbc.removeChannel(CHAT.ch); }catch(e){} } CHAT.ch=null; CHAT.id=null; }
+function chatAgendar(){ clearTimeout(CHAT.t); if(!CHAT.id) return; const id=CHAT.id;
+  CHAT.t=setTimeout(async()=>{ if(CHAT.id!==id) return; if(!$("#chatMsgs")){ chatFechar(); return; }
+    if(document.visibilityState!=="hidden"){ try{ await chatCarregar(); }catch(e){} } if(CHAT.id===id) chatAgendar(); },
+    Math.min(60000,10000*2**CHAT.falhas)); }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&CHAT.id&&$("#chatMsgs")) chatCarregar().catch(()=>{}); });
+function chatFechar(){ clearTimeout(CHAT.t); CHAT.t=null; CHAT.id=null; }
 async function chatCarregar(){
   const id=CHAT.id, box=$("#chatMsgs"); if(!id||!box) return;
-  CHAT.tc=Date.now(); const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
-  if(r.error){ if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
-  const novas=r.data||[]; if(!CHAT.ult) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
+  const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
+  if(CHAT.id!==id) return;
+  if(r.error){ CHAT.falhas=Math.min(3,CHAT.falhas+1); if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
+  CHAT.falhas=0;
+  const novas=(r.data||[]).filter(m=>m.id>CHAT.ult); if(!CHAT.ult&&!box.querySelector(".chat-b")) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
   if(!novas.length) return;
   if(box.querySelector("p.muted")) box.innerHTML="";
   const eu=PT.uid||S.uid||null;
-  novas.forEach(m=>{ CHAT.ult=Math.max(CHAT.ult,m.id); const meu=m.autor===eu;
+  novas.forEach(m=>{ if(m.id<=CHAT.ult) return; CHAT.ult=Math.max(CHAT.ult,m.id); const meu=m.autor===eu;
     const d=document.createElement("div"); d.className="chat-b "+(meu?"eu":"")+(m.papel==="rl"?" rl":"");
     d.innerHTML=`<div class="chat-n">${meu?"Você":m.papel==="rl"?"🛡 Suporte":esc(m.nome)}${m.papel==="enviou"?" · enviou":m.papel==="pegou"?" · pegou":meu&&m.papel==="rl"?" · RL":""}</div>${esc(m.texto).replace(/\n/g,"<br>")}<div class="chat-h"><button type="button" class="chat-wa" title="Encaminhar no WhatsApp" aria-label="Encaminhar no WhatsApp">💬</button>${new Date(m.criado_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>`;
     d.querySelector(".chat-wa").onclick=()=>chatEncaminhar(m.texto);
@@ -3441,8 +3638,10 @@ async function ptAjustesSalvar(){
   const r=await sbc.rpc("meus_ajustes",{p_quer:l}); if(r.error){ toast(r.error.message); return; }
   PT.p.quer_veiculos=l; closeModal(); toast("Ajustes salvos"); ptDispTela(); if(PT.p.disponivel) ptBuscar();
 }
-async function ptGuardaCarregar(){ try{ if(typeof PT==="undefined"||!PT.uid||typeof sbc==="undefined"||!sbc||document.visibilityState!=="visible") return; const r=await sbc.rpc("meus_trabalhos"); if(r.error||!r.data) return; PTA.trab=r.data; ptGuarda(); }catch(e){} }
-setInterval(ptGuardaCarregar,60000); window.addEventListener("load",()=>setTimeout(ptGuardaCarregar,4000));
+async function ptGuardaCarregar(auto){ try{ if(typeof PT==="undefined"||!PT.uid||typeof sbc==="undefined"||!sbc||document.visibilityState!=="visible") return;
+  if(auto&&Date.now()-(PTA.trabT||0)<50000) return;   /* a tela "Serviços" (ptTrabalhos) já leu meus_trabalhos há pouco */
+  const r=await sbc.rpc("meus_trabalhos"); if(r.error) return false; if(!r.data) return; PTA.trabT=Date.now(); PTA.trab=r.data; ptGuarda(); }catch(e){ return false; } }
+laco("guarda",ptGuardaCarregar,{ms:60000,ini:()=>2500+Math.random()*5500});
 /* Quem está com serviço aceito/em andamento não pode sair do app, ficar indisponível nem fechar: a empresa acompanha pelo mapa */
 function ptEmServico(){ return (PTA.trab||[]).some(t=>t.minha==="escolhida"&&["aceito","em_andamento"].includes(t.status)); }
 function ptGuarda(){
@@ -3473,6 +3672,11 @@ async function spNativoLigar(){
   try{ const r=await sbc.rpc("disp_token_criar"); if(r.error||!r.data){ PTA.nativo=false; return; } SPNativo.ligar(SB.url, SB.key, r.data); }catch(e){ PTA.nativo=false; }
 }
 function spNativoDesligar(){ PTA.nativo=false; try{ if(window.SPNativo) SPNativo.desligar(); }catch(e){} }
+/* App Android (APK novo): a página conta ao nativo que ELA acabou de buscar a lista / os avisos. Com o app na frente o
+   nativo não repete disp_ping/avisos_ping, e ao minimizar não toca de novo pelo que a pessoa já viu na tela.
+   APK antigo não tem esses métodos: nada muda. */
+function spNativoServicos(l){ try{ if(window.SPNativo&&SPNativo.paginaServicos&&document.visibilityState==="visible") SPNativo.paginaServicos(JSON.stringify((l||[]).map(x=>x.id))); }catch(e){} }
+function spNativoAvisos(ult){ try{ if(window.SPNativo&&SPNativo.paginaAvisos&&document.visibilityState==="visible"&&ult!=null) SPNativo.paginaAvisos(String(ult)); }catch(e){} }
 function ptGpsLigar(){
   if(!PT.p.disponivel){ ptDispTela(); return; }
   spNativoLigar();
@@ -3480,7 +3684,7 @@ function ptGpsLigar(){
   PTA.watch=navigator.geolocation.watchPosition(pos=>{
     const n={lat:pos.coords.latitude, lon:pos.coords.longitude, prec:pos.coords.accuracy, t:Date.now()};
     const mudou=!PTA.pos || Math.abs(n.lat-PTA.pos.lat)+Math.abs(n.lon-PTA.pos.lon)>0.003;
-    PTA.pos=n; PTA.gpsFalha=0; ptGpsTxt(); if(mudou || Date.now()-PTA.ultBusca>30000) ptBuscar();
+    PTA.pos=n; PTA.gpsFalha=0; ptGpsTxt(); if((mudou || Date.now()-PTA.ultBusca>30000) && !(LC.busca&&LC.busca.falhas)) ptBuscar();   /* servidor com erro: espera o agendador */
     else { const passo=PTA.posEnv?Math.abs(n.lat-PTA.posEnv.lat)+Math.abs(n.lon-PTA.posEnv.lon):1;
       if(passo>0.00012 && Date.now()-(PTA.ultPos||0)>6000){ PTA.ultPos=Date.now(); PTA.posEnv=n; sbc.rpc("minha_posicao",{p_lat:n.lat,p_lon:n.lon}).then(()=>{},()=>{}); } }
   }, e=>{
@@ -3488,11 +3692,11 @@ function ptGpsLigar(){
     /* falha passageira (túnel, prédio, sinal fraco): o GPS continua ligado e volta sozinho */
     PTA.gpsFalha=Date.now(); const g=$("#prGps"); if(g && !g.querySelector(".pt-gps-fraco")) g.insertAdjacentHTML("beforeend",'<div class="small pt-gps-fraco" style="color:#b45309;margin-top:6px">📡 Sinal de GPS fraco agora. Continua tentando sozinho.</div>');
   }, {enableHighAccuracy:true, maximumAge:5000, timeout:30000});
-  clearInterval(PTA.timer); PTA.timer=setInterval(()=>{ if(PTA.pos) ptBuscar(); },30000);
+  lcLigar("busca",true);
   ptTelaAcesa(true);
   ptGpsTxt();
 }
-function ptPararGps(){ if(PTA.watch!==null){ try{ navigator.geolocation.clearWatch(PTA.watch); }catch(e){} } PTA.watch=null; clearInterval(PTA.timer); ptTelaAcesa(false); }
+function ptPararGps(){ if(PTA.watch!==null){ try{ navigator.geolocation.clearWatch(PTA.watch); }catch(e){} } PTA.watch=null; lcLigar("busca",false); ptTelaAcesa(false); }
 /* mantém a tela acesa enquanto o motoboy está Disponível: com a tela apagada o celular para de mandar o GPS */
 async function ptTelaAcesa(on){ try{ if(on){ if(!PTA.wake && navigator.wakeLock && document.visibilityState==="visible") PTA.wake=await navigator.wakeLock.request("screen"); } else if(PTA.wake){ await PTA.wake.release(); PTA.wake=null; } }catch(e){ PTA.wake=null; } }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && PTA.watch!==null){ PTA.wake=null; ptTelaAcesa(true); } });
@@ -3500,13 +3704,19 @@ function ptGpsTxt(){ if(!$("#prGps")) return; ptDispTela();
   const sp=document.querySelector(".pt-disp.on span"), atr=(PTA.trab||[]).some(t=>t.minha==="escolhida"&&t.status==="concluido"&&!t.recebido_em&&!t.nao_recebi_em&&Date.now()-new Date(t.concluido_em)>48*3600e3);
   if(sp&&atr){ sp.textContent="Ligado, mas sem serviços novos até você dar a baixa do pagamento (veja acima)."; return; }
   if(sp) sp.textContent=PTA.pos?`Você está recebendo serviços${PTA.ultBusca?" · lista atualizada às "+new Date(PTA.ultBusca).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}. Sua localização está sendo usada.${window.SPNativo?" Pode minimizar o app ou apagar a tela: avisamos quando aparecer serviço.":""}`:"Buscando sua localização…"; }
-async function ptBuscar(){
+/* "Serviços perto de mim" (Disponível): laço de 30 s pelo agendador (1 pedido por vez, espera crescente em erro).
+   Escondido: com o serviço nativo do Android ligado, para (o nativo faz o disp_ping); no navegador segue a 30 s,
+   porque é ele que mantém a localização do motoboy atualizada. O GPS que andou chama ptBuscar() fora do laço. */
+function ptBuscar(){ return lcRodar("busca"); }
+laco("busca",auto=>{ if(auto&&Date.now()-(PTA.ultBusca||0)<20000) return; return ptBuscar0(); },
+  {ms:30000,oculto:()=>PTA.nativo?0:30000,on:false});
+async function ptBuscar0(){
   if(!PTA.pos) return; PTA.ultBusca=Date.now();
   const r=await sbc.rpc("servicos_proximos",{p_lat:PTA.pos.lat,p_lon:PTA.pos.lon});
-  if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return; }
+  if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return false; }
   const oc=ptOcultos(), nv=(r.data||[]).filter(x=>!x.eu_candidato&&!oc[x.id]&&!(PTA.vistos&&PTA.vistos.has(x.id)));
   if(PTA.vistos&&nv.length&&!ptOcupado()) ptSom();
-  PTA.vistos=new Set([...(PTA.vistos||[]),...(r.data||[]).map(x=>x.id)]);
+  PTA.vistos=new Set([...(PTA.vistos||[]),...(r.data||[]).map(x=>x.id)]); spNativoServicos(r.data);
   PTA.lista=r.data||[]; ptGpsTxt(); ptDesenharLista(); ptTrabalhos();
 }
 /* aviso sonoro (e vibração) quando aparece serviço novo ou quando o motoboy é escolhido, com o app aberto */
@@ -3594,7 +3804,7 @@ function ptGanhos(){
 }
 async function ptTrabalhos(){
   const box=$("#prTrab"); if(!box) return;
-  const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; }
+  const r=await sbc.rpc("meus_trabalhos"); if(r.error){ box.innerHTML=""; return; } PTA.trabT=Date.now();
   const L=(r.data||[]).filter(t=>t.minha==="escolhida"&&(["aceito","em_andamento"].includes(t.status)||t.status==="concluido"&&(!t.recebido_em||Date.now()-new Date(t.concluido_em)<24*3600e3)) || t.minha==="recusada"&&Date.now()-new Date(t.criado_em)<6*3600e3);
   PTA.trab=r.data||[]; ptGuarda(); ptGanhos();
   { const o=ptOcupado(); if(o!==PTA.ocupAnt){ PTA.ocupAnt=o; ptDesenharLista(); } }
@@ -3932,14 +4142,14 @@ function comLimite(p,ms,msg){ return Promise.race([p, new Promise((_,no)=>setTim
 function msgFoto(e){ const m=(e&&e.message)||String(e||""); return /row-level security/i.test(m)?"Inicie o serviço primeiro (toque em “Iniciar serviço”) para poder enviar a foto.":m; }
 /* ===== foto do comprovante de entrega ===== */
 let EXFOTO=null;
-async function fotoReduzir(file){ /* JPEG de até 1280 px: leve para enviar pelo 4G */
+async function fotoReduzir(file){ /* JPEG de até 1280 px, qualidade 0,72: leve para enviar pelo 4G */
   const url=URL.createObjectURL(file);
   try{
     const img=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error("img")); i.src=url; });
-    const k=Math.min(1,1280/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    const k=Math.min(1,FOTO_TAM.foto[0]/Math.max(img.width,img.height)), c=document.createElement("canvas");
     c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),"image/jpeg",0.75));
+    return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),"image/jpeg",FOTO_TAM.foto[1]));
   } finally { URL.revokeObjectURL(url); }
 }
 function exFotoPrev(){ const pv=document.getElementById("exFotoPrev"); if(!pv) return;
@@ -3982,8 +4192,8 @@ async function ptEntreguei(id,i,ret){   /* ret: ponto de retirada no meio da rot
 async function fotoVer(id,i){
   const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[]),...(PTA.trab||[])].find(x=>x.id===id);
   const p=s&&(i===0?s.retirada:s.paradas&&s.paradas[i-1]); if(!p||!p.foto){ toast("Sem foto nesta parada"); return; }
-  const r=await sbc.storage.from("entregas").createSignedUrl(p.foto,600); if(r.error||!r.data){ toast("Não consegui abrir a foto"); return; }
-  window.open(r.data.signedUrl,"_blank","noopener");
+  const u=await urlAssinada("entregas",p.foto); if(!u){ toast("Não consegui abrir a foto"); return; }
+  window.open(u,"_blank","noopener");
 }
 async function compFotos(id){
   const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[])].find(x=>x.id===id); const box=document.getElementById("compFotos"); if(!s||!box) return;
@@ -3996,9 +4206,9 @@ async function compFotos(id){
     if(p.foto_chegada) L.push({f:p.foto_chegada,rot:"Chegada na "+nm,q:hora(p.chegou_em)});
     if(p.foto) L.push({f:p.foto,rot:nm.charAt(0).toUpperCase()+nm.slice(1),q:hora(p.feito_em)}); });
   if(!L.length) return;
-  const r=await sbc.storage.from("entregas").createSignedUrls(L.map(x=>x.f),900); if(r.error) return;
+  const U=await urlsAssinadas("entregas",L.map(x=>x.f)); if(!Object.keys(U).length) return;
   box.innerHTML=`<div class="small" style="font-weight:700;margin-top:6px">📷 Fotos do serviço</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">`+
-    (r.data||[]).map((u,k)=>u&&u.signedUrl?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(u.signedUrl)}" alt="${esc(L[k].rot)}" style="width:100%;border-radius:8px"><figcaption class="small muted">${esc(L[k].rot)}${L[k].q?" · "+L[k].q:""}</figcaption></figure>`:"").join("")+`</div>`;
+    L.map(x=>U[x.f]?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(U[x.f])}" alt="${esc(x.rot)}" loading="lazy" style="width:100%;border-radius:8px"><figcaption class="small muted">${esc(x.rot)}${x.q?" · "+x.q:""}</figcaption></figure>`:"").join("")+`</div>`;
 }
 /* link de acompanhamento do serviço: um só link, com todos os pontos e o status completo */
 let LNK=[];
@@ -4021,24 +4231,28 @@ async function ptLinksCliente(id){
 function ptLinkWpp(k){ const x=LNK[k]; if(!x) return;
   const t="Olá! Acompanhe o serviço"+(x.quem?" de "+x.quem:"")+" em tempo real (previsão, entregador no mapa e foto da entrega): "+x.u;
   window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener"); }
-/* rastreio ao vivo do serviço em andamento (mesmo canal da página de acompanhamento) */
+/* rastreio do serviço em andamento: a posição vai só para o banco (rastreio_posicao). Quem acompanha
+   (página do link e mapa de quem soltou) lê do banco a cada 10 s. Não abre mais canal de tempo real
+   (websocket) no celular do motoboy: eram 1 conexão por frete ativo + 1 mensagem a cada 6 s, com ou sem
+   alguém olhando — estourava as cotas do Realtime com algumas centenas de fretes (G5/G6). */
 async function ptRastLigar(id){
   if(PTA.rast&&PTA.rast.id===id) return; ptRastDesligar();
   const r=await sbc.rpc("servico_meu_rastreio",{p_id:id}); if(r.error||!r.data) return;
   const nativo=!!(window.SPNativo&&SPNativo.rastreioLigar);
-  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tv:0, tb:0, w:null, ch:null, nativo};
-  /* no app: o nativo manda a posição pro servidor sozinho, até com a tela apagada ou app minimizado */
+  const R=PTA.rast={id, moto:r.data.moto, ver:r.data.ver, ok:false, tb:0, ult:null, w:null, nativo};
+  /* no app: o nativo manda a posição pro servidor sozinho (a cada 9 s), até com a tela apagada ou app minimizado */
   if(nativo){ try{ SPNativo.rastreioLigar(SB.url, SB.key, R.moto); }catch(e){} }
-  try{ R.ch=sbc.channel("rast-"+R.ver,{config:{broadcast:{self:false,ack:false}}}); R.ch.subscribe(); }catch(e){}
   if(!("geolocation" in navigator)) return;
   R.w=navigator.geolocation.watchPosition(async pos=>{
     const now=Date.now(), c=pos.coords; R.ok=true; R.pos={lat:c.latitude,lon:c.longitude,prec:c.accuracy||0,t:now};
-    if(now-R.tv>=6000){ R.tv=now; try{ R.ch&&R.ch.send({type:"broadcast",event:"pos",payload:{lat:c.latitude,lon:c.longitude,prec:Math.round(c.accuracy||0),t:now}}); }catch(e){} }
-    /* com o nativo ligado, ele já grava no servidor sozinho: evita gravar duas vezes */
-    if(!R.nativo && now-R.tb>=12000){ R.tb=now; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
+    /* com o nativo ligado, ele já grava no servidor sozinho: evita gravar duas vezes.
+       Sem o nativo (navegador): grava andando (mais de 15 m e 12 s desde a última) ou a cada 30 s parado */
+    if(R.nativo) return;
+    const andou=R.ult?mpKm(R.ult.lat,R.ult.lon,c.latitude,c.longitude)*1000:1e9;
+    if((andou>15&&now-R.tb>=12000)||now-R.tb>=30000){ R.tb=now; R.ult={lat:c.latitude,lon:c.longitude}; try{ await sbc.rpc("rastreio_posicao",{p_moto:R.moto,p_lat:c.latitude,p_lon:c.longitude,p_prec:c.accuracy}); }catch(e){} }
   },()=>{ R.ok=false; },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
-function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ R.ch&&sbc.removeChannel(R.ch); }catch(e){} try{ if(window.SPNativo&&SPNativo.rastreioDesligar) SPNativo.rastreioDesligar(); }catch(e){} PTA.rast=null; }
+function ptRastDesligar(){ const R=PTA.rast; if(!R) return; try{ if(R.w!==null) navigator.geolocation.clearWatch(R.w); }catch(e){} try{ if(window.SPNativo&&SPNativo.rastreioDesligar) SPNativo.rastreioDesligar(); }catch(e){} PTA.rast=null; }
 /* progresso do serviço (quem enviou e a RL) */
 function ptProgresso(s){
   const pts=svPontos(s).map(p=>({...p,_l:p._tipo}));
@@ -4146,45 +4360,60 @@ function ptDesenharLista(){
 }
 
 /* ---------- painel do administrador: convites e cadastros ---------- */
-const CAD={filtro:"",tipo:""};
+/* lista paginada NO SERVIDOR (adm_cadastros, migração 89): busca, tipo e situação filtrados no banco, 50 por página,
+   sem select * em perfis e sem baixar logos (antes vinha a base inteira a cada clique e o PostgREST cortava em 1.000) */
+const CAD={filtro:"",tipo:"",q:"",pag:0,lim:50,convN:{}};
+function cadBuscar(v){ CAD.q=v; CAD.pag=0; CAD._foco=1; clearTimeout(CAD._tb); CAD._tb=setTimeout(renderCadastros,400); }
+function cadIr(k,v){ CAD[k]=v; CAD.pag=0; renderCadastros(); }
+function cadPagina(d){ CAD.pag=Math.max(0,CAD.pag+d); renderCadastros(); }
 async function renderCadastros(){
   const pn=$("#cadPanel"); if(!pn) return;
   if(!SB || !window.RL_CENTRAL || !["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; } pn.style.display="";
-  try{ await sbc.rpc("expirar_bloqueios"); }catch(e){}
-  const [cv,pf,dc,mb]=await Promise.all([
-    sbc.from("convites").select("*").is("excluido_em",null).order("criado_em",{ascending:false}),
-    sbc.from("perfis").select("*").order("criado_em",{ascending:false}),
-    sbc.from("documentos").select("user_id,tipo"),
-    sbc.from("membros").select("user_id,email,nome,papel")]);
+  if(!renderCadastros._exp||Date.now()-renderCadastros._exp>60000){ renderCadastros._exp=Date.now(); try{ await sbc.rpc("expirar_bloqueios"); }catch(e){} }
+  const n0=(renderCadastros._n=(renderCadastros._n||0)+1);
+  const [cv,pf]=await Promise.all([
+    sbc.from("convites").select("codigo,tipo,descricao,usos_max,usos,expira_em,ativo,criado_em,para_user,ambos").is("excluido_em",null).order("criado_em",{ascending:false}),
+    sbc.rpc("adm_cadastros",{p_q:CAD.q||null,p_tipo:CAD.tipo||null,p_filtro:CAD.filtro||null,p_limite:CAD.lim,p_offset:CAD.pag*CAD.lim})]);
+  if(n0!==renderCadastros._n) return;   /* chegou uma resposta mais nova (digitando na busca) */
   if(cv.error||pf.error){ $("#cadBox").innerHTML=`<p class="small" style="color:var(--bad);padding:12px 16px">${esc((cv.error||pf.error).message)}</p>`; return; }
-  CAD.convites=cv.data; CAD.perfis=pf.data; CAD.docs=dc.data||[]; CAD.membros=(mb&&mb.data)||[]; cadDocsIndexar();
-  const pend=CAD.perfis.filter(p=>p.status==="pendente").length;
+  const R=pf.data||{}, K=R.kpis||{}, T=R.tipos||{};
+  CAD.convites=cv.data||[]; CAD.perfis=R.linhas||[]; CAD.total=Number(R.total)||0; CAD.convN=R.convites||{};
+  if(CAD.pag>0 && !CAD.perfis.length && CAD.total){ CAD.pag=Math.floor((CAD.total-1)/CAD.lim); return renderCadastros(); }
+  const pend=Number(K.pendente)||0;
   $("#cadPend").textContent=pend?`${pend} aguardando aprovação`:"";
-  const lista=CAD.perfis.filter(p=>cadTipoTem(p,CAD.tipo)).filter(p=>!CAD.filtro||(CAD.filtro==="faltando"?cadFaltando(p).length>0:p.status===CAD.filtro));
-  const nSt=k=>CAD.perfis.filter(p=>p.status===k).length, nFalta=CAD.perfis.filter(p=>cadFaltando(p).length).length;
-  const kpis=[["Todos","",CAD.perfis.length],["Em análise","pendente",nSt("pendente")],["Com pendência","faltando",nFalta],["Aprovados","aprovado",nSt("aprovado")],["Recusados","recusado",nSt("recusado")],["Bloqueados","bloqueado",nSt("bloqueado")]];
-  const ndocs=u=>(CAD.docsPor.get(u)||new Set()).size;
+  const lista=CAD.perfis;
+  const kpis=[["Todos","",K.todos],["Em análise","pendente",K.pendente],["Com pendência","faltando",K.faltando],["Aprovados","aprovado",K.aprovado],["Recusados","recusado",K.recusado],["Bloqueados","bloqueado",K.bloqueado]].map(([l,k,n])=>[l,k,Number(n)||0]);
   const conv=CAD.convites.map(c=>{ const venc=c.expira_em&&new Date(c.expira_em)<new Date(); const ok=c.ativo&&!venc&&c.usos<c.usos_max;
     return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Motoboy / motorista":"Empresa / pessoa"}${c.ambos?`<div class="muted small">pega e solta</div>`:""}${c.para_user?`<div class="muted small">pessoal</div>`:""}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
       <td><span class="tag ${ok?"s-Concluída":"s-Cancelada"}">${ok?"Ativo":!c.ativo?"Desativado":venc?"Vencido":"Esgotado"}</span></td>
       <td style="white-space:nowrap">${ok?`<button class="btn ghost sm" onclick="cadCopiar('${esc(c.codigo)}')">Copiar link</button><a class="btn ghost sm" target="_blank" rel="noopener" href="${cadWhats(c)}">WhatsApp</a>`:""}
-        <button class="btn ghost sm" onclick="cadConviteQuem('${esc(c.codigo)}')">👥 Quem entrou (${CAD.perfis.filter(p=>p.convite===c.codigo).length})</button>
+        <button class="btn ghost sm" onclick="cadConviteQuem('${esc(c.codigo)}')">👥 Quem entrou (${Number(CAD.convN[c.codigo])||0})</button>
         <button class="btn ghost sm" onclick="cadConviteAtivo('${esc(c.codigo)}',${!c.ativo})">${c.ativo?"Desativar":"Reativar"}</button>
         <button class="btn ghost sm" style="color:var(--bad)" onclick="cadConviteExcluir('${esc(c.codigo)}')">🗑 Excluir</button></td></tr>`; }).join("");
+  const de=CAD.total?CAD.pag*CAD.lim+1:0, ate=CAD.pag*CAD.lim+lista.length;
+  const pag=CAD.total>CAD.lim?`<div class="row" style="padding:8px 16px 4px;gap:8px"><span class="muted small">Mostrando ${de}–${ate} de ${CAD.total}</span><div class="spacer"></div>
+      <button class="btn sec sm" ${CAD.pag>0?"":"disabled"} onclick="cadPagina(-1)">‹ Anterior</button><button class="btn sec sm" ${ate<CAD.total?"":"disabled"} onclick="cadPagina(1)">Próxima ›</button></div>`
+    :`<div class="muted small" style="padding:6px 16px 0">${CAD.total} cadastro${CAD.total===1?"":"s"} nesta lista</div>`;
   $("#cadBox").innerHTML=`
     <div style="padding:12px 16px 4px" class="row"><b>Convites</b><div class="spacer"></div><button class="btn sm" onclick="cadNovoConvite()">+ Novo convite</button></div>
     <div class="tbl-wrap">${CAD.convites.length?`<table><tr><th>Código</th><th>Para</th><th>Usos</th><th>Validade</th><th>Situação</th><th></th></tr>${conv}</table>`:`<p class="muted small" style="padding:0 16px">Nenhum convite ainda. Crie um e mande o link no grupo de WhatsApp.</p>`}</div>
     <div style="padding:14px 16px 0" class="row"><b>Cadastros</b></div>
-    <div class="cad-kpis">${kpis.map(([l,k,n])=>`<button class="cad-kpi ${CAD.filtro===k?"on":""} ${k==="faltando"&&n?"alerta":""}" onclick="CAD.filtro='${k}';renderCadastros()"><span>${l}</span><b>${n}</b></button>`).join("")}</div>
-    <div style="padding:4px 16px 4px" class="row">
-      <select style="width:auto" onchange="CAD.tipo=this.value;renderCadastros()">${CAD_TIPOS.map(([k,l])=>`<option value="${k}" ${CAD.tipo===k?"selected":""}>${l} (${CAD.perfis.filter(x=>cadTipoTem(x,k)).length})</option>`).join("")}</select>
-      <div class="spacer"></div>
-      <select style="width:auto" onchange="CAD.filtro=this.value;renderCadastros()">${[["","Todos"],["pendente","Aguardando aprovação"],["faltando","Com algo faltando"],["aprovado","Aprovados"],["recusado","Recusados"],["bloqueado","Bloqueados"]].map(([k,l])=>`<option value="${k}" ${CAD.filtro===k?"selected":""}>${l}</option>`).join("")}</select></div>
+    <div class="cad-kpis">${kpis.map(([l,k,n])=>`<button class="cad-kpi ${CAD.filtro===k?"on":""} ${k==="faltando"&&n?"alerta":""}" onclick="cadIr('filtro','${k}')"><span>${l}</span><b>${n}</b></button>`).join("")}</div>
+    <div style="padding:4px 16px 4px;gap:8px;flex-wrap:wrap" class="row">
+      <select style="width:auto" onchange="cadIr('tipo',this.value)">${CAD_TIPOS.map(([k,l])=>`<option value="${k}" ${CAD.tipo===k?"selected":""}>${l} (${Number(T[k])||0})</option>`).join("")}</select>
+      <input class="search" id="cadQ" placeholder="Buscar nome, e-mail, cidade, placa, telefone…" value="${esc(CAD.q)}" oninput="cadBuscar(this.value)" style="flex:1;min-width:200px">
+      <select style="width:auto" onchange="cadIr('filtro',this.value)">${[["","Todos"],["pendente","Aguardando aprovação"],["faltando","Com algo faltando"],["aprovado","Aprovados"],["recusado","Recusados"],["bloqueado","Bloqueados"]].map(([k,l])=>`<option value="${k}" ${CAD.filtro===k?"selected":""}>${l}</option>`).join("")}</select></div>
+    ${pag}
     <div class="tbl-wrap">${lista.length?`<table><tr><th>Nome</th><th>Tipo</th><th>Veículo</th><th>WhatsApp</th><th>Docs</th><th>O que falta</th><th>Situação</th><th>Liberado por</th></tr>${lista.map(p=>`<tr class="clic" onclick="cadAbrir('${p.user_id}')">
       <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}</div>${cadAcoesHtml(p)}</td><td>${cadTipoNome(p)}<div class="muted small">${p.pessoa==="pj"?"CNPJ":"CPF"}</div></td>
       <td>${ptRecebe(p)?esc((CAD_VEIC[p.veiculo]||"")+" "+fmtPlaca(p.placa)):"—"}</td><td>${esc(fmtTel(p.telefone))}</td>
-      <td>${ndocs(p.user_id)}/${cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td>${cadFaltaHtml(p)}</td><td><span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span><div class="muted small">desde ${dataBR(p.atualizado_em)}</div>${cadBloqInfo(p)}</td><td class="small">${cadLiberouHtml(p)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>`;
+      <td>${p.ndocs!=null?p.ndocs:0}/${p.ndocs_nec!=null?p.ndocs_nec:cadDocsNecessarios(p).filter(x=>x[2]).length}</td><td>${cadFaltaHtml(p)}</td><td><span class="tag ${(CAD_ST[p.status]||["",""])[1]}">${(CAD_ST[p.status]||[p.status])[0]}</span><div class="muted small">desde ${dataBR(p.atualizado_em)}</div>${cadBloqInfo(p)}</td><td class="small">${cadLiberouHtml(p)}</td></tr>`).join("")}</table>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}</div>
+    ${CAD.total>CAD.lim?pag:""}`;
+  if(CAD._foco){ CAD._foco=0; const i=$("#cadQ"); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
 }
+/* um cadastro que não está na página aberta (ex.: "Quem entrou" de um convite) */
+async function cadUm(uid){ let p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]; if(p) return p;
+  const r=await sbc.rpc("adm_cadastros",{p_user:uid}); p=((r.data&&r.data.linhas)||[])[0]; if(p){ CAD.extra=CAD.extra||{}; CAD.extra[uid]=p; } return p; }
 /* bloquear / excluir direto na lista (só o dono) */
 function cadAcoesHtml(p){ if(!["dono","admin"].includes(S.papel)||p.equipe||p.user_id===S.uid) return "";
   return `<div class="cad-acs" onclick="event.stopPropagation()">${p.status==="bloqueado"?`<button class="btn sm in" onclick="cadBloqLista('${p.user_id}',false)">✅ Desbloquear</button>`:`<button class="btn sm sec" onclick="cadBloqAbrir('${p.user_id}')">🚫 Bloquear</button>`}<button class="btn sm sec" style="color:var(--bad)" onclick="cadExcluir('${p.user_id}')">🗑 Excluir</button></div>`; }
@@ -4192,7 +4421,7 @@ function cadAcoesHtml(p){ if(!["dono","admin"].includes(S.papel)||p.equipe||p.us
 function cadBloqInfo(p){ if(p.status!=="bloqueado") return "";
   const ate=p.bloqueado_ate?new Date(p.bloqueado_ate):null;
   return `<div class="small" style="color:var(--bad);margin-top:3px">🚫 ${ate?"até "+ate.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"sem prazo"}${p.bloqueio_motivo?" · "+esc(p.bloqueio_motivo):""}</div>`; }
-function cadBloqAbrir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{}; CAD.blqDias=1;
+function cadBloqAbrir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]||{}; CAD.blqDias=1;
   openModal(`<div class="modal-h">🚫 Bloquear ${esc(p.nome||"")}</div><div class="modal-b" style="grid-template-columns:1fr">
     <div><label>Por quanto tempo? *</label><div class="chips" id="blqDias">${[[1,"1 dia"],[3,"3 dias"],[7,"7 dias"],[0,"Sem prazo"]].map(([d,l])=>`<button type="button" data-d="${d}" class="${d===1?"on":""}" onclick="CAD.blqDias=${d};document.querySelectorAll('#blqDias button').forEach(b=>b.classList.toggle('on',b.dataset.d==='${d}'))">${l}</button>`).join("")}</div>
       <div class="muted small" style="margin-top:4px">Passado o prazo, o acesso volta sozinho. “Sem prazo” fica bloqueado até você desbloquear.</div></div>
@@ -4203,13 +4432,13 @@ async function cadBloqConfirmar(uid){ const m=($("#blqMot").value||"").trim(); i
   $("#blqB").disabled=true; const r=await sbc.rpc("bloquear_cadastro",{p_user:uid,p_dias:CAD.blqDias||null,p_motivo:m});
   if(r.error){ $("#blqErr").textContent=r.error.message; $("#blqB").disabled=false; return; }
   closeModal(); toast(CAD.blqDias?`Bloqueado por ${CAD.blqDias} dia${CAD.blqDias>1?"s":""}`:"Bloqueado sem prazo"); renderCadastros(); }
-async function cadBloqLista(uid,bloquear){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{};
+async function cadBloqLista(uid,bloquear){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]||{};
   if(!confirm(bloquear?`Bloquear ${p.nome||"este cadastro"}?\n\nA pessoa perde o acesso na hora. Os serviços e o histórico continuam guardados. Você pode desbloquear quando quiser.`:`Desbloquear ${p.nome||"este cadastro"}?\n\nA pessoa volta a usar o sistema.`)) return;
   const r=bloquear?await sbc.rpc("bloquear_usuario",{p_user:uid}):await sbc.rpc("desbloquear_cadastro",{p_user:uid});
   if(r.error){ toast(r.error.message); return; } toast(bloquear?"Bloqueado":"Desbloqueado"); renderCadastros(); }
-async function cadExcluir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{};
+async function cadExcluir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]||{};
   if(!confirm(`EXCLUIR ${p.nome||"este cadastro"} para sempre?\n\nApaga o cadastro, os documentos enviados e o login da pessoa. Não dá para desfazer.\n\nSe ela já tem serviços ou conversas, o sistema não deixa excluir: nesse caso use Bloquear.`)) return;
-  const d=await sbc.from("documentos").select("caminho").eq("user_id",uid); const cams=(d.data||[]).map(x=>x.caminho);
+  const d=await sbc.from("documentos").select("caminho,tipo").eq("user_id",uid); const cams=(d.data||[]).flatMap(x=>x.tipo==="selfie"?[x.caminho,miniDe(x.caminho)]:[x.caminho]);
   const r=await sbc.rpc("excluir_cadastro",{p_user:uid}); if(r.error){ toast(r.error.message); return; }
   if(cams.length){ try{ await sbc.storage.from("documentos").remove(cams); }catch(e){} }
   toast("Cadastro excluído"); renderCadastros(); }
@@ -4217,6 +4446,7 @@ async function cadExcluir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid
 /* documentos por pessoa num Map (antes cada linha varria a lista inteira de documentos: com 5 mil cadastros a tela levava ~2 s só nessa conta) */
 function cadDocsIndexar(){ const m=new Map(); (CAD.docs||[]).forEach(d=>{ let st=m.get(d.user_id); if(!st){ st=new Set(); m.set(d.user_id,st); } st.add(d.tipo); }); m._n=(CAD.docs||[]).length; CAD.docsPor=m; }
 function cadFaltando(p){
+  if(p&&Array.isArray(p.falta)) return p.falta;   /* calculado no banco (adm_cadastros), mesma regra de baixo */
   if(p&&p.equipe) return [];
   const f=[], dig=v=>String(v||"").replace(/\D/g,"");
   if(!String(p.nome||"").trim()) f.push("Nome");
@@ -4238,8 +4468,9 @@ function cadFaltando(p){
 function cadFaltaHtml(p){ const f=cadFaltando(p); if(!f.length) return `<span class="tag s-Concluída">✅ Completo</span>`;
   return `<div class="cad-falta">${f.slice(0,4).map(x=>`<span>${esc(x)}</span>`).join("")}${f.length>4?`<span>+${f.length-4}</span>`:""}</div>`; }
 function cadQuem(uid){ if(!uid) return ""; const m=(CAD.membros||[]).find(x=>x.user_id===uid); if(!m) return "administrador"; return m.nome||m.email||"administrador"; }
+function cadQuemP(p){ return p.liberou!==undefined?(p.liberou||"administrador"):cadQuem(p.aprovado_por); }
 function cadLiberouHtml(p){ if(p.status!=="aprovado") return "—";
-  return p.aprovado_por?`<b>${esc(cadQuem(p.aprovado_por))}</b><div class="muted">${p.aprovado_em?new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}</div>`:`<span class="muted">não registrado</span>`; }
+  return p.aprovado_por?`<b>${esc(cadQuemP(p))}</b><div class="muted">${p.aprovado_em?new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}</div>`:`<span class="muted">não registrado</span>`; }
 function cadLinkConvite(cod){ return appLink()+"?convite="+encodeURIComponent(cod); }
 function cadWhats(c){
   const txt=`Olá! Você foi convidado para o *Soltou, Pegou* ${c.tipo==="prestador"?"para receber serviços de entrega e frete":"para soltar seus serviços de entrega e frete"} com segurança.\n\nFaça seu cadastro por este link:\n${cadLinkConvite(c.codigo)}\n\nCódigo do convite: *${c.codigo}*`;
@@ -4247,8 +4478,10 @@ function cadWhats(c){
 }
 async function cadCopiar(cod){ try{ await navigator.clipboard.writeText(cadLinkConvite(cod)); toast("Link copiado"); }catch(e){ toast(cadLinkConvite(cod)); } }
 /* quem se cadastrou usando este convite */
-function cadConviteQuem(cod){
-  const c=(CAD.convites||[]).find(x=>x.codigo===cod)||{}, l=(CAD.perfis||[]).filter(p=>p.convite===cod);
+async function cadConviteQuem(cod){
+  const c=(CAD.convites||[]).find(x=>x.codigo===cod)||{};
+  const r=await sbc.rpc("adm_cadastros",{p_convite:cod,p_limite:1000}); if(r.error){ toast(r.error.message); return; }
+  const l=(r.data&&r.data.linhas)||[]; CAD.extra=CAD.extra||{}; l.forEach(p=>CAD.extra[p.user_id]=p);
   openModal(`<div class="modal-h">Quem entrou pelo convite ${esc(cod)}</div><div class="modal-b"><div class="full">
     <p class="muted small" style="margin:0 0 8px">${esc(c.descricao||"")}${c.descricao?" · ":""}${l.length} cadastro${l.length===1?"":"s"}</p>
     ${l.length?`<table class="ptab">${l.map(p=>`<tr><td><b>${esc(p.nome||"—")}</b><div class="muted small">${esc(p.email||"")}${p.telefone?" · "+esc(fmtTel(p.telefone)):""}</div></td><td><span class="tag ${(CAD_ST[p.status]||["",""])[1]}">${(CAD_ST[p.status]||[p.status])[0]}</span><div class="muted small">entrou em ${dataBR(p.criado_em)}</div></td><td><button class="btn sm sec" onclick="closeModal();cadAbrir('${p.user_id}')">Ver cadastro</button></td></tr>`).join("")}</table>`:`<p class="muted">Ninguém se cadastrou com este convite ainda.</p>`}
@@ -4256,7 +4489,7 @@ function cadConviteQuem(cod){
 }
 /* excluir convite: some da lista e deixa de valer; os cadastros já feitos continuam ligados a ele no histórico */
 async function cadConviteExcluir(cod){
-  const n=(CAD.perfis||[]).filter(p=>p.convite===cod).length;
+  const n=Number((CAD.convN||{})[cod])||0;
   if(!confirm(`Excluir o convite ${cod}? O link deixa de funcionar.`+(n?` As ${n} pessoa(s) que já entraram por ele continuam cadastradas.`:""))) return;
   const r=await sbc.from("convites").update({ativo:false,excluido_em:new Date().toISOString()}).eq("codigo",cod);
   if(r.error) toast(r.error.message); else { toast("Convite excluído"); renderCadastros(); }
@@ -4281,11 +4514,11 @@ function cadNovoConvite(){
   };
 }
 async function cadAbrir(uid){
-  const p=CAD.perfis.find(x=>x.user_id===uid); if(!p) return;
+  const p=await cadUm(uid); if(!p) return;
   openModal(`<div class="modal-h">${esc(p.nome)}</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted">Carregando documentos…</p></div>`);
   $("#modal").style.maxWidth="760px";
   const {data:docs}=await sbc.from("documentos").select("*").eq("user_id",uid).order("criado_em");
-  let urls={}; if(docs&&docs.length){ const r=await sbc.storage.from("documentos").createSignedUrls(docs.map(d=>d.caminho),600); (r.data||[]).forEach((x,i)=>urls[docs[i].caminho]=x.signedUrl); }
+  const urls=docs&&docs.length?await urlsAssinadas("documentos",docs.map(d=>d.caminho)):{};
   const nomeDoc=t=>(cadDocsNecessarios(p).find(x=>x[0]===t)||[t,t])[1];
   const linhas=[["Tipo",tipoTxt(p)+(p.pessoa==="pj"?" · Empresa/MEI":"")],[p.pessoa==="pj"?"CNPJ":"CPF",fmtDoc(p.documento)],["WhatsApp",fmtTel(p.telefone)],["E-mail",p.email],["Cidade",p.cidade||"—"],["Convite",p.convite||"—"],["Cadastrado em",dataBR(p.criado_em)]];
   if(ptRecebe(p)) linhas.push(["Veículo",(CAD_VEIC[p.veiculo]||"")+(p.modelo?" · "+p.modelo:"")],["Placa",fmtPlaca(p.placa)],["Validade da CNH",dataBR(p.cnh_validade)+(p.cnh_validade&&new Date(p.cnh_validade)<new Date()?" ⚠️ vencida":"")]);
@@ -4293,7 +4526,7 @@ async function cadAbrir(uid){
   $("#modal").innerHTML=`<div class="modal-h">${esc(p.nome)} <span class="tag ${CAD_ST[p.status][1]}">${CAD_ST[p.status][0]}</span></div>
     <div class="modal-b"><div class="full"><table class="ptab">${linhas.map(([k,v])=>`<tr><td class="muted" style="width:35%">${esc(k)}</td><td><b>${esc(v||"—")}</b></td></tr>`).join("")}</table>
       ${p.motivo?`<p class="small" style="color:var(--bad);margin:6px 0 0">Motivo da recusa: ${esc(p.motivo)}</p>`:""}
-      ${p.status==="aprovado"?`<p class="small" style="margin:8px 0 0">✅ <b>Liberado por:</b> ${p.aprovado_por?`${esc(cadQuem(p.aprovado_por))}${p.aprovado_em?" em "+new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}`:`<span class="muted">não registrado (liberado antes do controle)</span>`}</p>`:""}
+      ${p.status==="aprovado"?`<p class="small" style="margin:8px 0 0">✅ <b>Liberado por:</b> ${p.aprovado_por?`${esc(cadQuemP(p))}${p.aprovado_em?" em "+new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}`:`<span class="muted">não registrado (liberado antes do controle)</span>`}</p>`:""}
       ${(f=>f.length?`<div class="cad-falta-box"><b>⚠️ Falta no cadastro:</b> ${f.map(x=>esc(x)).join(" · ")}</div>`:`<p class="small" style="margin:8px 0 0;color:#1f7a3a">✅ Cadastro completo</p>`)(cadFaltando(p))}</div>
       ${(docs||[]).length?(docs||[]).map(d=>`<div><label>${esc(nomeDoc(d.tipo))}</label>${docOk(d)}<div class="muted small">Enviado em ${dataBR(d.criado_em)}</div></div>`).join(""):`<p class="full muted">Nenhum documento enviado ainda.</p>`}
       <div class="full" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>Como usa o Soltou, Pegou</b> <span class="muted small">(o mesmo cadastro pode fazer os dois)</span>
@@ -4403,12 +4636,15 @@ async function mmIniciar(){
   try{ await mmLeaflet(); }catch(e){ $("#mmMapa").innerHTML=`<p class="muted small" style="padding:14px">${esc(e.message)}</p>`; }
   if(window.L && !MM.map){
     MM.map=L.map("mmMapa",{zoomControl:true}).setView([-23.55,-46.63],11);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(MM.map);
+    mapaTiles(MM.map);
   }
   setTimeout(()=>MM.map&&MM.map.invalidateSize(),200);
   mmAtualizar();
 }
-let MM_SEG=5; /* a cada quantos segundos o mapa do Operacional se atualiza */
+/* escala-10mil (G22): a cada 15 s (era 5 s); o banco manda só quem mexeu desde a última chamada (adm_motoboys_v2,
+   migração 89) e a lista inteira a cada 2 min; no mapa, os pinos próximos viram um grupo com o número (grade simples,
+   sem biblioteca nova), só a área visível é desenhada e só o que mudou é redesenhado. */
+let MM_SEG=15; /* a cada quantos segundos o mapa do Operacional se atualiza */
 function mmAgendar(){ clearTimeout(MM.t); MM.t=setTimeout(()=>{ if($("#v-painel").classList.contains("on") && document.visibilityState!=="hidden") mmAtualizar(); else mmAgendar(); },MM_SEG*1000); }
 async function mmAtualizar(){
   clearTimeout(MM.t);
@@ -4416,10 +4652,36 @@ async function mmAtualizar(){
   try{ await mmAtualizar2(); }catch(e){ $("#mmInfo").textContent="sem conexão · tentando de novo em "+MM_SEG+" s"; }
   finally{ MM.busy=0; mmAgendar(); }
 }
+const MM_SC=["em_servico","escolhido","livre"], MM_LIM=5000;   /* teto do banco; em serviço sempre entram primeiro */
+function mmDeLinha(a,velho){ const x=velho||{}; x.user_id=a[0]; x.lat=a[1]; x.lon=a[2]; x.atualizado_em=a[3]!=null?new Date(a[3]*1000).toISOString():null; x.situacao=MM_SC[a[4]]||"livre";
+  if(a.length>5){ x.servico_numero=a[5]; x.servico_id=a[6]; x.rastreio_ver=a[7]; } else { x.servico_numero=null; x.servico_id=null; x.rastreio_ver=null; }
+  if(a.length>8){ x.nome=a[8]; x.veiculo=a[9]; x.placa=a[10]; x.telefone=a[11]; } return x; }
+async function mmBuscarMotoboys(){
+  const cheia=!MM.desde||!MM.byId||Date.now()-(MM.cheiaEm||0)>120000;
+  let r=await sbc.rpc("adm_motoboys_v2",cheia?{p_desde:null,p_limite:MM_LIM}:{p_desde:MM.desde,p_limite:MM_LIM});
+  if(r.error||!r.data||!Array.isArray(r.data.l)){
+    /* banco ainda sem a 89 (ou modo demonstração): a chamada antiga, lista inteira */
+    const o=await sbc.rpc("adm_motoboys"); if(o.error) return o;
+    MM.byId=new Map((o.data||[]).map(m=>[m.user_id,{...m}])); MM.desde=null; MM.tot=null;
+    MM.agora=o.data&&o.data[0]?new Date(o.data[0].agora):new Date(); return {};
+  }
+  const D=r.data;
+  if(cheia){ MM.byId=new Map(); D.l.forEach(a=>MM.byId.set(a[0],mmDeLinha(a))); MM.cheiaEm=Date.now(); }
+  else {
+    const naoLivre=new Set(), novos=[];
+    D.l.forEach(a=>{ const x=MM.byId.get(a[0]); if(a[4]!==2) naoLivre.add(a[0]); if(x) mmDeLinha(a,x); else novos.push(a[0]); });
+    MM.byId.forEach((x,id)=>{ if(x.situacao!=="livre"&&!naoLivre.has(id)){ x.situacao="livre"; x.servico_numero=x.servico_id=x.rastreio_ver=null; } });
+    (D.saiu||[]).forEach(id=>MM.byId.delete(id));
+    if(novos.length){ const n=await sbc.rpc("adm_motoboys_v2",{p_desde:MM.desde,p_ids:novos.slice(0,500)});
+      if(!n.error&&n.data&&Array.isArray(n.data.l)) n.data.l.forEach(a=>MM.byId.set(a[0],mmDeLinha(a))); }
+  }
+  /* lista cortada no limite: quem entra e sai do corte não dá para acompanhar só pelo que mudou — próxima vez, inteira */
+  MM.desde=D.cortado?null:D.agora; MM.agora=new Date(D.agora); MM.tot=D; return {};
+}
 async function mmAtualizar2(){
-  const r=await sbc.rpc("adm_motoboys");
+  const r=await mmBuscarMotoboys();
   if(r.error){ $("#mmLista").innerHTML=`<p class="small" style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
-  MM.lista=r.data||[]; MM.agora=MM.lista[0]?new Date(MM.lista[0].agora):new Date();
+  MM.lista=[...MM.byId.values()];
   /* corridas das O.S. com rastreio (mesmos dados do mapa de rastreio) */
   try{
     const dias=Number($("#opsDias")?.value||3), lim=Date.now()-dias*864e5;
@@ -4448,36 +4710,62 @@ const MM_SIT={livre:["Livre","#0c8048"], escolhido:["Escolhido — indo iniciar"
   os_sem_sinal:["Em serviço · sem sinal","#b45309"], os_aguardando:["Aguardando liberar o rastreio","#9ca3af"]};
 function mmIconeIt(x){ const [,cor]=MM_SIT[x.sit]||MM_SIT.livre; const em=x.tipo==="o"?"🏍":({moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}[x.m.veiculo]||"🏍");
   return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<div class="mm-pin" style="border-color:${cor}${x.velho?';opacity:.45;filter:grayscale(1)':''}">${em}<i style="background:${cor}"></i>${x.tipo==="o"?`<em>O.S.</em>`:""}</div>`}); }
+const MM_LISTA_MAX=200;   /* a lista do lado mostra no máximo 200 (em serviço primeiro); o mapa mostra todos, agrupados */
 function mmDesenhar(){
-  const T=mmItens(), n=f=>T.filter(f).length;
-  const livres=n(x=>x.sit==="livre"), serv=n(x=>x.sit==="em_servico"||x.sit==="os_sem_sinal"), indo=n(x=>x.sit==="escolhido"), agu=n(x=>x.sit==="os_aguardando");
-  $("#mmCnt").innerHTML=`<span style="color:#0c8048">● ${livres} livre${livres===1?"":"s"}</span><span style="color:#c2410c">● ${serv} em serviço</span>${indo?`<span style="color:#2563eb">● ${indo} indo iniciar</span>`:""}${agu?`<span style="color:#6b7280">● ${agu} O.S. aguardando</span>`:""}`;
+  const T=mmItens(), n=f=>T.filter(f).length, D=MM.tot;
+  const nos=n(x=>x.tipo==="o"&&(x.sit==="em_servico"||x.sit==="os_sem_sinal"));
+  const livres=D?Number(D.livre):n(x=>x.sit==="livre"), serv=(D?Number(D.em_servico):n(x=>x.tipo==="c"&&x.sit==="em_servico"))+nos, indo=D?Number(D.escolhido):n(x=>x.sit==="escolhido"), agu=n(x=>x.sit==="os_aguardando");
+  $("#mmCnt").innerHTML=`<span style="color:#0c8048">● ${livres} livre${livres===1?"":"s"}</span><span style="color:#c2410c">● ${serv} em serviço</span>${indo?`<span style="color:#2563eb">● ${indo} indo iniciar</span>`:""}${agu?`<span style="color:#6b7280">● ${agu} O.S. aguardando</span>`:""}${D&&D.cortado?`<span class="muted" style="font-weight:500">mostrando ${D.limite} de ${D.total} (em serviço primeiro)</span>`:""}`;
   const vis=T.filter(x=>!MM.fil||(MM.fil==="livre"?x.sit==="livre":x.sit!=="livre"));
-  $("#mmLista").innerHTML=vis.length?vis.map(x=>{ const [st,cor]=MM_SIT[x.sit]||MM_SIT.livre;
+  const html=vis.length?vis.slice(0,MM_LISTA_MAX).map(x=>{ const [st,cor]=MM_SIT[x.sit]||MM_SIT.livre;
     const det=x.tipo==="c"?`${esc(CAD_VEIC[x.m.veiculo]||"")} · ${esc(fmtPlaca(x.m.placa||""))}${x.quando?" · "+mmHa(x.quando):""}${x.velho?' · <b style="color:#b45309">sem sinal: app fechado ou tela apagada</b>':''}`:`${esc(x.cli||"Corrida da RL")}${x.quando?" · "+mmHa(x.quando):""}`;
     const extra=x.tipo==="c"?(x.m.servico_numero?" · serviço #"+x.m.servico_numero:""):"";
     const bt=x.tipo==="c"&&x.m.telefone?`<a class="btn sm sec" onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://wa.me/55${String(x.m.telefone).replace(/\D/g,"")}">WhatsApp</a>`
       :x.tipo==="o"?`<a class="btn sm sec" onclick="event.stopPropagation()" target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(x.v)}">Ver ↗</a>`:"";
     return `<div class="mm-it" onclick="mmFoco('${x.id}')"><div class="mm-dot" style="background:${cor}"></div><div style="flex:1;min-width:0"><b>${esc(x.nome)}</b>${x.tipo==="o"?` <span class="mm-tag">O.S.</span>`:""}
       <div class="muted small">${det}</div><div class="small" style="color:${cor};font-weight:700">${st}${extra}</div></div>${bt}</div>`; }).join("")
+      +(vis.length>MM_LISTA_MAX?`<p class="muted small" style="padding:6px 8px">+ ${vis.length-MM_LISTA_MAX} no mapa (use os filtros ou aproxime o mapa)</p>`:"")
     :`<p class="muted small">Ninguém ${MM.fil==="livre"?"livre":MM.fil?"em serviço":"ativo"} agora. Motoboys do Soltou, Pegou aparecem com o app aberto; corridas das O.S. aparecem quando o rastreio é liberado.</p>`;
-  if(!MM.map) return;
-  const comPos=vis.filter(x=>x.lat!=null&&x.lon!=null), ids=new Set(comPos.map(x=>x.id));
-  Object.keys(MM.mk).forEach(id=>{ if(!ids.has(id)){ MM.map.removeLayer(MM.mk[id]); delete MM.mk[id]; } });
-  const b=[];
-  comPos.forEach(x=>{ const ll=[x.lat,x.lon]; b.push(ll); const [st]=MM_SIT[x.sit]||MM_SIT.livre;
-    const ver=x.tipo==="o"?x.v:x.m.rastreio_ver;
-    const pop=`<b>${esc(x.nome)}</b>${x.cli?"<br>"+esc(x.cli):""}<br>${st}${x.tipo==="c"&&x.m.servico_numero?" · serviço #"+x.m.servico_numero:""}${ver?`<br><a target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(ver)}">Acompanhar ao vivo ↗</a>`:""}`;
-    if(MM.mk[x.id]){ mmMover(MM.mk[x.id],ll); MM.mk[x.id].setIcon(mmIconeIt(x)); MM.mk[x.id].setPopupContent(pop); }
-    else MM.mk[x.id]=L.marker(ll,{icon:mmIconeIt(x)}).addTo(MM.map).bindPopup(pop).bindTooltip(esc(x.nome),{direction:"top",offset:[0,-16]});
+  if(html!==MM._lhtml){ MM._lhtml=html; $("#mmLista").innerHTML=html; }   /* não refaz a lista se nada mudou */
+  MM.vis=vis.filter(x=>x.lat!=null&&x.lon!=null); MM.porId=new Map(MM.vis.map(x=>[x.id,x]));
+  mmPinos();
+  if(MM.map && MM.vis.length && !MM._fit){ MM._fit=1; MM.map.fitBounds(MM.vis.map(x=>[x.lat,x.lon]),{padding:[40,40],maxZoom:14}); }
+}
+/* agrupamento por grade: na tela, pinos a menos de ~56 px viram um grupo; a partir do zoom 16 cada um aparece sozinho */
+const MM_ORD={em_servico:0,os_sem_sinal:1,escolhido:2,os_aguardando:3,livre:4};
+function mmIconeGrupo(n,sit){ const [,cor]=MM_SIT[sit]||MM_SIT.livre, t=n>=1000?Math.round(n/100)/10+"k":n, w=n>=100?46:n>=10?40:34;
+  return L.divIcon({className:"",iconSize:[w,w],iconAnchor:[w/2,w/2],html:`<div class="mm-pin" style="width:${w}px;height:${w}px;border-color:${cor};font-size:14px;font-weight:800;background:#fff">${t}<i style="background:${cor}"></i></div>`}); }
+function mmPop(id){ const x=MM.porId&&MM.porId.get(id); if(!x) return ""; const [st]=MM_SIT[x.sit]||MM_SIT.livre, ver=x.tipo==="o"?x.v:x.m.rastreio_ver;
+  return `<b>${esc(x.nome)}</b>${x.cli?"<br>"+esc(x.cli):""}<br>${st}${x.tipo==="c"&&x.m.servico_numero?" · serviço #"+x.m.servico_numero:""}${ver?`<br><a target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(ver)}">Acompanhar ao vivo ↗</a>`:""}`; }
+function mmPinos(){
+  if(!MM.map) return; MM.sig=MM.sig||{};
+  if(!MM._ev){ MM._ev=1; MM.map.on("zoomend moveend",()=>{ clearTimeout(MM._tz); MM._tz=setTimeout(mmPinos,120); }); }
+  const z=MM.map.getZoom(), cel=z>=16?0:56, area=MM.map.getBounds().pad(0.3), quer=new Map();
+  (MM.vis||[]).forEach(x=>{ if(!area.contains([x.lat,x.lon])) return;
+    let k=x.id; if(cel){ const pt=MM.map.project([x.lat,x.lon],z); k="g"+z+":"+Math.floor(pt.x/cel)+":"+Math.floor(pt.y/cel); }
+    let g=quer.get(k); if(!g){ g={k,it:[]}; quer.set(k,g); } g.it.push(x); });
+  /* grupo com 1 só vira o pino da pessoa (chave = id dela, para o pino deslizar entre atualizações) */
+  const fim=new Map(); quer.forEach(g=>{ if(g.it.length===1) fim.set(g.it[0].id,{k:g.it[0].id,it:g.it}); else fim.set(g.k,g); });
+  Object.keys(MM.mk).forEach(k=>{ if(!fim.has(k)){ MM.map.removeLayer(MM.mk[k]); delete MM.mk[k]; delete MM.sig[k]; } });
+  fim.forEach((g,k)=>{
+    if(g.it.length===1){ const x=g.it[0], ll=[x.lat,x.lon], sg=x.sit+"|"+x.velho+"|"+x.tipo+"|"+(x.m&&x.m.veiculo||"");
+      if(MM.mk[k]){ mmMover(MM.mk[k],ll); if(MM.sig[k]!==sg){ MM.mk[k].setIcon(mmIconeIt(x)); MM.sig[k]=sg; } }
+      else { MM.mk[k]=L.marker(ll,{icon:mmIconeIt(x)}).addTo(MM.map).bindPopup(()=>mmPop(x.id)).bindTooltip(esc(x.nome),{direction:"top",offset:[0,-16]}); MM.sig[k]=sg; }
+      return; }
+    let la=0,lo=0,top="livre"; g.it.forEach(x=>{ la+=x.lat; lo+=x.lon; if((MM_ORD[x.sit]??9)<(MM_ORD[top]??9)) top=x.sit; });
+    const ll=[la/g.it.length,lo/g.it.length], sg=g.it.length+"|"+top;
+    if(MM.mk[k]){ const a=MM.mk[k].getLatLng(); if(Math.abs(a.lat-ll[0])+Math.abs(a.lng-ll[1])>1e-6) MM.mk[k].setLatLng(ll); if(MM.sig[k]!==sg){ MM.mk[k].setIcon(mmIconeGrupo(g.it.length,top)); MM.sig[k]=sg; } }
+    else { MM.mk[k]=L.marker(ll,{icon:mmIconeGrupo(g.it.length,top),zIndexOffset:top==="livre"?0:500}).addTo(MM.map)
+             .on("click",e=>{ const it=e.target._grupo||[]; if(!it.length) return; MM.map.fitBounds(L.latLngBounds(it.map(x=>[x.lat,x.lon])).pad(0.2),{maxZoom:16}); }); MM.sig[k]=sg; }
+    MM.mk[k]._grupo=g.it;
   });
-  if(b.length && !MM._fit){ MM._fit=1; MM.map.fitBounds(b,{padding:[40,40],maxZoom:14}); }
 }
 /* a moto desliza da posição anterior até a nova (em vez de pular) */
 function mmMover(m,ll){ const a=m.getLatLng(), dl=Math.abs(a.lat-ll[0])+Math.abs(a.lng-ll[1]); if(dl<1e-7) return; cancelAnimationFrame(m._anim);
   if(dl>0.05 || document.visibilityState!=="visible"){ m.setLatLng(ll); return; }
   const t0=performance.now(), d=Math.min(4500,MM_SEG*900), f=now=>{ const k=Math.min(1,(now-t0)/d), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2; m.setLatLng([a.lat+(ll[0]-a.lat)*e, a.lng+(ll[1]-a.lng)*e]); if(k<1) m._anim=requestAnimationFrame(f); }; m._anim=requestAnimationFrame(f); }
-function mmFoco(id){ const m=MM.mk[id]; if(!m||!MM.map) return; MM.map.setView(m.getLatLng(),15); m.openPopup(); }
+function mmFoco(id){ if(!MM.map) return; const x=MM.porId&&MM.porId.get(id); if(!x) return;
+  MM.map.setView([x.lat,x.lon],Math.max(16,MM.map.getZoom())); setTimeout(()=>{ mmPinos(); const m=MM.mk[id]; if(m) m.openPopup(); },250); }
 
 async function ctAbrir(id){
   const x=CT.lista.find(s=>s.id===id); if(!x) return;
@@ -4497,8 +4785,7 @@ async function ctAbrir(id){
   if(["aceito","em_andamento","concluido"].includes(x.status)) mpCarregar(x.id);
   if(x.status!=="cancelado") prvCarregar([x.id]);
   const r=await sbc.rpc("servico_candidatos",{p_id:id}); const b=$("#ctCands"); if(!b) return;
-  const fotos={}; const cam=(r.data||[]).map(c=>c.foto).filter(Boolean);
-  if(cam.length){ try{ const u=await sbc.storage.from("documentos").createSignedUrls(cam,600); (u.data||[]).forEach((x,i)=>{ if(x&&x.signedUrl) fotos[cam[i]]=x.signedUrl; }); }catch(e){} }
+  const fotos=await fotosMini((r.data||[]).map(c=>c.foto));
   b.innerHTML=r.error?esc(r.error.message):(r.data||[]).length?(r.data).map(c=>`${c.foto&&fotos[c.foto]?`<img src="${esc(fotos[c.foto])}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px">`:""}${c.status==="escolhida"?"✅":"🙋"} <b style="font-size:17px;font-weight:800">${esc(c.nome)}</b> · ${esc(CAD_VEIC[c.veiculo]||"")} ${esc(c.placa||"")} · a ${String(c.distancia_km??"?").replace(".",",")} km`).join("<br>"):"Ninguém se candidatou.";
 }
 
@@ -4571,7 +4858,7 @@ async function cfgCalorIniciar(){
   try{ await mmLeaflet(); await calorHeatLib(); }catch(e){ $("#calorMapa").innerHTML=`<p class="muted small" style="padding:14px">${esc(e.message)}</p>`; return; }
   if(window.L && !CALOR.map){
     CALOR.map=L.map("calorMapa",{zoomControl:true}).setView([-23.55,-46.63],10);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(CALOR.map);
+    mapaTiles(CALOR.map);
   }
   setTimeout(()=>CALOR.map&&CALOR.map.invalidateSize(),200);
   cfgCalorCarregar();
@@ -4613,35 +4900,35 @@ function cfgSit(u){
   if(u.papel) return u.ativo?["Ativo","ok"]:["Bloqueado","bad"];
   return ["Só criou o acesso","warn"];
 }
+/* usuários paginados no servidor (cfg_usuarios_pag, migração 89): busca e filtro no banco, contagens do banco */
 async function cfgCarregar(){
-  const r=await sbc.rpc("cfg_usuarios");
+  const fil=$("#cfgFil"), q=($("#cfgBusca")||{}).value||"", n0=(CFGU._n=(CFGU._n||0)+1), lim=50, pg=CFGU.pag||0;
+  const r=await sbc.rpc("cfg_usuarios_pag",{p_q:q.trim()||null,p_filtro:(fil&&fil.value)||null,p_limite:lim,p_offset:pg*lim});
+  if(n0!==CFGU._n) return;
   if(r.error){ $("#cfgTab").innerHTML=`<p class="small" style="color:var(--bad);padding:14px 16px">${esc(r.error.message)}</p>`; return; }
-  CFGU.lista=r.data||[]; cfgDesenhar(); render._cfg=0;
+  const R=r.data||{}; CFGU.lista=R.linhas||[]; CFGU.total=Number(R.total)||0; CFGU.kpis=R.kpis||{}; CFGU.lim=lim; cfgDesenhar(true); render._cfg=0;
 }
+function cfgFiltrar(){ CFGU.pag=0; clearTimeout(CFGU._tb); CFGU._tb=setTimeout(cfgCarregar,350); }
+function cfgIr(d){ CFGU.pag=Math.max(0,(CFGU.pag||0)+d); cfgCarregar(); }
 const CFG_EQUIPE=["admin","funcionario","orcamento"], CFG_USA=["contratante","prestador"];
 function cfgOpPapel(u,k){
   const op=p=>`<option value="${p}" ${u.papel===p?"selected":""}>${CFG_PAPEL[p]}</option>`;
   if(k!=="acesso") return CFG_EQUIPE.map(op).join("");                      /* já é da equipe: só troca entre os perfis da equipe */
   return `<option value="">Liberar como…</option><optgroup label="Equipe do Soltou, Pegou">${CFG_EQUIPE.map(op).join("")}</optgroup><optgroup label="Quem usa o sistema">${CFG_USA.map(op).join("")}</optgroup>`;
 }
-function cfgDesenhar(){
+function cfgDesenhar(doServidor){
+  if(!doServidor){ cfgFiltrar(); return; }   /* filtro/busca mudou: pede de novo ao banco */
   const L=CFGU.lista, g=u=>cfgGrupo(u);
-  const n={equipe:0,contratante:0,prestador:0,acesso:0,bloq:0,removido:0};
-  L.forEach(u=>{ const k=g(u); if(n[k]!=null) n[k]++; if(!u.removido_em && cfgSit(u)[0]==="Bloqueado") n.bloq++; });
+  const n={equipe:0,contratante:0,prestador:0,acesso:0,bloq:0,removido:0,...(CFGU.kpis||{})};
   $("#cfgKpis").innerHTML=[["Equipe",n.equipe],["Empresas / pessoas",n.contratante],["Motoboys / motoristas",n.prestador],["Só criaram o acesso",n.acesso],["Bloqueados",n.bloq],["Removidos",n.removido]]
     .map(([l,v])=>`<div class="card"><div class="muted small">${l}</div><div style="font-size:22px;font-weight:800">${v}</div></div>`).join("");
   const fil=$("#cfgFil"); const opts=[["","Todos"],["equipe","Equipe da RL"],["admin","Administradores"],["contratante","Empresas e pessoas"],["prestador","Motoboys e motoristas"],["acesso","Só criaram o acesso"],["gestao","Com gestão liberada"],["bloq","Bloqueados"],["removido","Removidos"]];
   if(!fil.options.length) fil.innerHTML=opts.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
-  const f=fil.value, q=($("#cfgBusca").value||"").toLowerCase().trim();
-  const vis=L.filter(u=>{ const k=g(u);
-    if(f==="bloq"){ if(u.removido_em || cfgSit(u)[0]!=="Bloqueado") return false; }
-    else if(f==="gestao"){ if(!u.gestao) return false; }
-    else if(f==="admin"){ if(u.papel!=="admin") return false; }
-    else if(f && k!==f) return false;
-    if(!f && k==="removido") return false;            /* removidos só no filtro próprio */
-    return !q || (u.nome||"").toLowerCase().includes(q) || (u.email||"").toLowerCase().includes(q); });
+  const vis=L;   /* já vem filtrado do banco (mesmas regras de cfgGrupo/cfgSit) */
+  const pg=CFGU.pag||0, lim=CFGU.lim||50, de=CFGU.total?pg*lim+1:0, ate=pg*lim+vis.length;
+  const pag=CFGU.total>lim?`<div class="row" style="padding:8px 12px;gap:8px"><span class="muted small">Mostrando ${de}–${ate} de ${CFGU.total}</span><div class="spacer"></div><button class="btn sec sm" ${pg>0?"":"disabled"} onclick="cfgIr(-1)">‹ Anterior</button><button class="btn sec sm" ${ate<CFGU.total?"":"disabled"} onclick="cfgIr(1)">Próxima ›</button></div>`:"";
   if(!vis.length){ $("#cfgTab").innerHTML=`<p class="muted small" style="padding:14px 16px">Ninguém nesta lista.</p>`; return; }
-  $("#cfgTab").innerHTML=`<table><tr><th>Usuário</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th></th></tr>${vis.map(u=>{
+  $("#cfgTab").innerHTML=pag+`<table><tr><th>Usuário</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th></th></tr>${vis.map(u=>{
     const [st,c]=cfgSit(u), k=g(u), id=esc(u.user_id), em=esc(JSON.stringify(u.email||""));
     let ac="";
     if(k==="dono") ac=`<span class="muted small">—</span>`;
@@ -5341,34 +5628,59 @@ const SP_ROTA_VEIC={moto:{max_width:1,max_height:1.5},carro:{max_width:1.9,max_h
 function spModoVeic(v){ const d=SP_ROTA_VEIC[v]||SP_ROTA_VEIC.moto; MOTO_ARGS={alternatives:true,...d}; MOTO_Q="alternatives=true&max_width="+d.max_width+"&max_height="+d.max_height; }
 const menorRota = routes => (routes||[]).filter(r=>r&&r.distance!=null).sort((x,y)=>x.distance-y.distance)[0] || null;
 async function routeREST(a,b){
-  const u=`https://api.mapbox.com/directions/v5/mapbox/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false&${MOTO_Q}&access_token=${mbToken()}`;
+  /* overview=simplified&geometries=polyline: a mesma chamada (mesmo custo) já traz a linha da rota para o mapa */
+  const u=`https://api.mapbox.com/directions/v5/mapbox/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=polyline&${MOTO_Q}&access_token=${mbToken()}`;
   const j=await mbFetch(u,"rota"); const rt=menorRota(j.routes);
   if(!rt) throw {code:"not_found",message:"Não encontrei uma rota entre esses endereços."};
-  return {km:Math.round(rt.distance/100)/10, min:Math.round((rt.duration||0)/60)};
+  /* no cache deste aparelho fica só a rota escolhida (as alternativas, agora com a linha, ocupariam espaço à toa) */
+  if(j.routes.length>1){ j.routes=[rt]; clearTimeout(MBC.ts); MBC.ts=setTimeout(mbcSave,800); }
+  return {km:Math.round(rt.distance/100)/10, min:Math.round((rt.duration||0)/60), geo:typeof rt.geometry==="string"?rt.geometry:null};
 }
 const GEO_CACHE=new Map();
 /* ---- cache das buscas do Mapbox (endereços, rotas, matriz): guardado neste aparelho, vence sozinho.
    Mesma busca de novo = resposta na hora, sem gastar uma chamada do Mapbox. ---- */
-const MBC={key:"me_mapbox_cache_v1", max:800, mem:null, dias:{geo:30, rota:14, matriz:14}};
-function mbcLoad(){ if(MBC.mem) return MBC.mem; try{ MBC.mem=JSON.parse(localStorage.getItem(MBC.key)||"null"); }catch(e){} if(!MBC.mem||!MBC.mem.e) MBC.mem={e:{},hit:0,miss:0}; return MBC.mem; }
+/* Termos do Mapbox: resultado de Geocoding "temporário" (e Search Box) NÃO pode ser guardado. Por isso as buscas de
+   endereço ficam só na memória desta tela por 10 minutos (não vão para o aparelho); rota e matriz seguem no aparelho. */
+const MBC={key:"me_mapbox_cache_v1", max:800, mem:null, dias:{geo:30, rota:14, matriz:14}, geoMs:10*60e3, geo:new Map()};
+const mbcEhGeo = k => /^search\//.test(k);
+function mbcLoad(){ if(MBC.mem) return MBC.mem; try{ MBC.mem=JSON.parse(localStorage.getItem(MBC.key)||"null"); }catch(e){} if(!MBC.mem||!MBC.mem.e) MBC.mem={e:{},hit:0,miss:0};
+  const velhos=Object.keys(MBC.mem.e).filter(mbcEhGeo); if(velhos.length){ velhos.forEach(k=>delete MBC.mem.e[k]); setTimeout(mbcSave,0); }   /* apaga o cache de 30 dias antigo */
+  return MBC.mem; }
+/* contador de chamadas pagas ao Mapbox (só números, neste aparelho): total e por frete solto. Ver no console: mbxRelatorio() */
+const MBX={key:"rl_mbx_v1", d:null};
+function mbxLoad(){ if(MBX.d) return MBX.d; try{ MBX.d=JSON.parse(localStorage.getItem(MBX.key)||"null"); }catch(e){} if(!MBX.d||!MBX.d.t) MBX.d={desde:Date.now(),fretes:0,t:{},agora:{},ult:null}; return MBX.d; }
+function mbxConta(url){ const d=mbxLoad(), u=String(url);
+  const k=/geocode\/v6\/reverse/.test(u)?"geo_reverso":/geocode/.test(u)?"geocoding":/searchbox/.test(u)?"searchbox":/directions-matrix/.test(u)?"matriz":/directions/.test(u)?"rota":"outro";
+  d.t[k]=(d.t[k]||0)+1; d.agora[k]=(d.agora[k]||0)+1; try{ localStorage.setItem(MBX.key,JSON.stringify(d)); }catch(e){} }
+function mbxFrete(){ const d=mbxLoad(); d.fretes++; d.ult=d.agora; d.agora={}; try{ localStorage.setItem(MBX.key,JSON.stringify(d)); }catch(e){} }
+function mbxRelatorio(){ const d=mbxLoad(), por={}; Object.keys(d.t).forEach(k=>por[k]=d.fretes?Math.round(d.t[k]*10/d.fretes)/10:null);
+  return {desde:new Date(d.desde).toLocaleString("pt-BR"), fretes:d.fretes, chamadas:d.t, por_frete:por, ultimo_frete:d.ult, desde_o_ultimo:d.agora}; }
+window.mbxRelatorio=mbxRelatorio;
 function mbcSave(){ const c=MBC.mem; if(!c) return; const ks=Object.keys(c.e);
   if(ks.length>MBC.max) ks.sort((a,b)=>c.e[a].u-c.e[b].u).slice(0,ks.length-MBC.max).forEach(k=>delete c.e[k]);
   try{ localStorage.setItem(MBC.key,JSON.stringify(c)); }catch(e){ c.e={}; try{ localStorage.setItem(MBC.key,JSON.stringify(c)); }catch(e2){} } }
 const mbcChave = url => { const u=new URL(url); u.searchParams.delete("access_token"); return u.toString().replace("https://api.mapbox.com/",""); };
 /* fetch do Mapbox com cache: devolve o JSON (ou lança o mesmo erro que antes) */
 async function mbFetch(url, tipo){
-  const c=mbcLoad(), k=mbcChave(url), agora=Date.now(), x=c.e[k];
-  if(x && agora-x.t < MBC.dias[tipo]*864e5){ x.u=agora; c.hit++; clearTimeout(MBC.ts); MBC.ts=setTimeout(mbcSave,800); return x.j; }
-  let r; try{ r=await fetch(url); }catch(e){ throw {code:"server_unavailable"}; }
-  if(!r.ok) throw {code:"tool_error",message:"Mapbox respondeu "+r.status};
-  const j=await r.json(); c.miss++;
-  const vazio = (j.features&&!j.features.length) || (j.routes&&!j.routes.length);
-  if(!vazio){ c.e[k]={t:agora,u:agora,j}; clearTimeout(MBC.ts); mbcSave(); }
-  return j;
+  const c=mbcLoad(), k=mbcChave(url), agora=Date.now();
+  if(tipo==="geo"){ const g=MBC.geo.get(k); if(g&&agora-g.t<MBC.geoMs){ c.hit++; return g.j; } }
+  else { const x=c.e[k]; if(x && agora-x.t < MBC.dias[tipo]*864e5){ x.u=agora; c.hit++; clearTimeout(MBC.ts); MBC.ts=setTimeout(mbcSave,800); return x.j; } }
+  /* mesma busca já no ar (ex.: duas telas pedindo o mesmo endereço): espera a mesma resposta, não paga 2× */
+  MBC.voo=MBC.voo||new Map(); if(MBC.voo.has(k)) return MBC.voo.get(k);
+  const pr=(async()=>{
+    let r; try{ mbxConta(url); r=await fetch(url); }catch(e){ throw {code:"server_unavailable"}; }
+    if(!r.ok) throw {code:"tool_error",message:"Mapbox respondeu "+r.status};
+    const j=await r.json(); c.miss++;
+    const vazio = (j.features&&!j.features.length) || (j.routes&&!j.routes.length);
+    if(!vazio){ if(tipo==="geo"){ MBC.geo.set(k,{t:Date.now(),j}); if(MBC.geo.size>300) MBC.geo.delete(MBC.geo.keys().next().value); }
+      else { c.e[k]={t:agora,u:agora,j}; clearTimeout(MBC.ts); mbcSave(); } }
+    return j; })();
+  MBC.voo.set(k,pr); try{ return await pr; } finally{ MBC.voo.delete(k); }
 }
 function mbcInfo(){ const c=mbcLoad(); return {itens:Object.keys(c.e).length, hit:c.hit, miss:c.miss}; }
 function mbcMostrar(){ const el=document.getElementById("mbcInfo"); if(!el) return; const i=mbcInfo(), tot=i.hit+i.miss;
-  el.innerHTML=`<b>${i.itens}</b> buscas guardadas neste aparelho · <b>${i.hit}</b> reaproveitadas sem gastar Mapbox${tot?` (${Math.round(i.hit*100/tot)}% das buscas)`:""}`; }
+  const m=mbxRelatorio(), pf=Object.entries(m.por_frete).filter(([,v])=>v!=null).map(([k,v])=>k+" "+String(v).replace(".",",")).join(" · ");
+  el.innerHTML=`<b>${i.itens}</b> rotas guardadas neste aparelho · <b>${i.hit}</b> buscas reaproveitadas sem gastar Mapbox${tot?` (${Math.round(i.hit*100/tot)}% das buscas)`:""}${m.fretes?`<br>Chamadas pagas por frete solto neste aparelho (${m.fretes} fretes): ${esc(pf)}`:""}`; }
 function mbcLimpar(){ MBC.mem={e:{},hit:0,miss:0}; mbcSave(); }
 /* busca de endereços: só no estado de SP — primeiro a cidade de São Paulo e o ABC paulista, depois o resto do estado */
 const REGIAO={minLon:-46.83, minLat:-24.01, maxLon:-46.30, maxLat:-23.35};
@@ -5397,20 +5709,22 @@ function endNota(x, nAlvo){ const r=x.r; let n=x.c;
   if(nAlvo){ if(r.numero && String(r.numero)===nAlvo) n+=0.5; else if(r.tipo==="street") n-=0.35; }
   if(r.empresa) n+=0.1;
   return n; }
-async function buscaMapbox(q, limit, auto, regional){
+/* UMA busca por pausa na digitação (antes: Geocoding + Search Box sempre, e de novo no estado inteiro = 2 a 4 chamadas):
+   Geocoding v6 no estado de SP inteiro, puxando para perto da base (proximity) — menos quando o texto cita cidade de fora
+   da capital/ABC (aí a proximidade atrapalha). O Search Box (empresas/estabelecimentos) só é chamado se o Geocoding
+   não trouxer nenhum resultado que case com o que foi digitado (vazio ou "R hugo fornaciari 100" → "Rua Hugo"). */
+async function buscaMapbox(q, limit, auto, perto, caixa){
   q=expandeAbrev(q);
   const nAlvo=numPedido(q);
-  const px=proxBusca();
+  const px=perto&&perto.lat!=null?perto:proxBusca(), bx=caixa||ESTADO;
   if(REST_MAPS){
     if(!mbToken()) throw {code:"tool_error",message:"Chave do Mapbox não configurada nesta versão. Digite os km manualmente."};
     const u=new URL("https://api.mapbox.com/search/geocode/v6/forward");
     u.searchParams.set("q",q.slice(0,200)); u.searchParams.set("country","br"); u.searchParams.set("language","pt");
     u.searchParams.set("limit",String(limit)); u.searchParams.set("autocomplete",auto?"true":"false");
-    /* proximidade só ajuda na busca "regional" (perto da base); no estado inteiro ela empurra tudo pra perto da capital
-       e atrapalha endereços do interior/litoral, então nesse caso a gente deixa só a relevância do texto decidir */
-    if(regional) u.searchParams.set("proximity",px.lon+","+px.lat);
+    if(perto) u.searchParams.set("proximity",px.lon+","+px.lat);
     u.searchParams.set("access_token",mbToken());
-    const bx=regional?regiaoAtual():ESTADO; u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
+    u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
     const j=await mbFetch(u.toString(),"geo");
     const mapa=f=>{ const p=f.properties||{}, c=f.geometry.coordinates;
       const cx=p.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
@@ -5419,16 +5733,13 @@ async function buscaMapbox(q, limit, auto, regional){
       return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro,
               tipo:p.feature_type||"", numero:String((cx.address&&cx.address.address_number)||"")}; };
     const ends=(j.features||[]).filter(f=>f.geometry&&f.geometry.coordinates).map(mapa);
-    /* só confia no resultado se ele casa com as palavras digitadas; senão (ex.: "R hugo fornaciari 100" virou "Rua Hugo"), consulta também o Search Box */
     const ruim = !ends.length || Math.max(...ends.map(e=>casaBusca(q,e.nome)))<0.6;
     let pois=[];
-    /* busca de empresa/estabelecimento (POI): tenta sempre, mesmo com número no texto (ex.: "Auto Peças 2000"),
-       pra não perder empresa nenhuma — só restringe o tipo quando o endereço já achou algo bom */
-    try{
+    if(ruim){ try{
       const v=new URL("https://api.mapbox.com/search/searchbox/v1/forward");
       v.searchParams.set("q",q.slice(0,200)); v.searchParams.set("country","br"); v.searchParams.set("language","pt");
-      v.searchParams.set("limit",String(Math.min(limit,5))); v.searchParams.set("types",ruim?"address,street,poi":"poi");
-      if(regional) v.searchParams.set("proximity",px.lon+","+px.lat);
+      v.searchParams.set("limit",String(Math.min(limit,5))); v.searchParams.set("types","address,street,poi");
+      if(perto) v.searchParams.set("proximity",px.lon+","+px.lat);
       v.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
       v.searchParams.set("access_token",mbToken());
       const jp=await mbFetch(v.toString(),"geo");
@@ -5437,7 +5748,7 @@ async function buscaMapbox(q, limit, auto, regional){
         const end=p.full_address||[p.address,bairro,p.place_formatted].filter(Boolean).join(", "), emp=p.feature_type==="poi";
         return {lon:+c[0], lat:+c[1], nome:(emp&&p.name?p.name+" — ":"")+end, titulo:p.name||"", sub:(bairro?bairro+(cidade?" · "+cidade:""):(p.place_formatted||end)), bairro, empresa:emp,
                 tipo:p.feature_type||"", numero:String((cx.address&&cx.address.address_number)||p.address_number||"")}; });
-    }catch(e){}
+    }catch(e){} }
     const todos=pois.concat(ends).map(r=>({r,c:casaBusca(q,r.nome)}));
     const bom=todos.some(x=>x.c>=0.6);
     return todos.filter(x=>!bom||x.c>=0.4).sort((a,b)=>endNota(b,nAlvo)-endNota(a,nAlvo)).map(x=>x.r).slice(0,limit);
@@ -5445,22 +5756,17 @@ async function buscaMapbox(q, limit, auto, regional){
   const mcp=await getMcp(); if(!mcp) throw {code:"no_mcp"};
   const input={q:q.slice(0,200),country:["BR"],language:"pt",auto_complete:!!auto,types:["address","street","poi","place","neighborhood","postcode","locality"],
     proximity:{longitude:px.lon,latitude:px.lat}};
-  { const bx=regional?regiaoAtual():ESTADO; input.bbox={minLongitude:bx.minLon,minLatitude:bx.minLat,maxLongitude:bx.maxLon,maxLatitude:bx.maxLat}; }
+  input.bbox={minLongitude:bx.minLon,minLatitude:bx.minLat,maxLongitude:bx.maxLon,maxLatitude:bx.maxLat};
   const r=await mcp.callTool("Mapbox","search_and_geocode_tool",input,{cache:{staleTime:7*864e5,gcTime:7*864e5}});
   return parseGeo(r).map(g=>{ const [t,...rest]=(g.nome||"").split(","); return {...g, titulo:t, sub:rest.join(",").trim()}; });
 }
 async function buscarEnd(q, limit, auto){
   q=q.replace(/\s+/g," ").trim();
-  /* primeiro só na região (SP + ABC); o resto do estado só se a região não trouxer o suficiente: metade das chamadas */
-  const direto=CIDADES_FORA.test(q);
-  const reg= direto ? [] : await buscaMapbox(q,limit,auto,true).catch(e=>({erro:e}));
-  const nReg=Array.isArray(reg)?reg.filter(r=>naRegiao(r)&&casaBusca(q,r.nome)>=0.6).length:0;
-  const ger= (!direto && (nReg>=Math.min(limit,3) || (!auto && nReg>=1))) ? [] : await buscaMapbox(q,limit,auto,false).catch(e=>({erro:e}));
-  const R=Array.isArray(reg)?reg:[], G=Array.isArray(ger)?ger:[];
-  if(!R.length && !G.length && (reg.erro||ger.erro)) throw (reg.erro||ger.erro);
+  const fora=CIDADES_FORA.test(q);
+  const R=await buscaMapbox(q,limit,auto,!fora);
   const out=[], vistos=new Set();
   const add=p=>{ const k=(p.nome||"").toLowerCase()+"|"+p.lat.toFixed(4); if(!vistos.has(k)){ vistos.add(k); out.push(p); } };
-  R.filter(naRegiao).forEach(add); G.filter(naRegiao).forEach(add); G.filter(noEstado).forEach(add);
+  R.filter(naRegiao).forEach(add); R.filter(noEstado).forEach(add);   /* capital/ABC primeiro, depois o resto do estado */
   const nAlvo=numPedido(q), pt=out.map(r=>({r,c:casaBusca(q,r.nome)})), bom=pt.some(x=>x.c>=0.6);
   return pt.filter(x=>!bom||x.c>=0.4).sort((x,y)=>endNota(y,nAlvo)-endNota(x,nAlvo)).map(x=>x.r).slice(0,limit);
 }
@@ -5471,16 +5777,28 @@ async function geocode(q){
   if(!r.length) throw {code:"not_found",message:`Endereço não encontrado no estado de SP: “${q}”. Inclua número, bairro e cidade.`};
   GEO_CACHE.set(q,r[0]); return r[0];
 }
-/* O ponto que veio da lista é o da rua inteira. Com o número a gente procura o ponto exato;
-   se ele cair longe do que a pessoa escolheu, é outra rua de mesmo nome — aí vale o escolhido. */
+/* O ponto escolhido na lista já tem coordenadas: não busca de novo.
+   - empresa, endereço salvo, cliente, ponto marcado no mapa, ou endereço da lista que já tem ESSE número: usa o ponto (0 chamadas)
+   - escolheu a RUA (sem número) e digitou o número: UMA busca perto do ponto escolhido; se cair a mais de 3 km
+     (outra rua de mesmo nome), vale o escolhido. Sem nada escolhido na lista: busca normal (1 chamada). */
 async function geocodeFino(L){
   const anc=GEO_CACHE.get(L.q)||null;
   if(L.poi&&anc) return anc;
   if(!L.geo) throw {code:"not_found",message:"Endereço vazio."};
-  let p=null; try{ p=await geocode(L.geo); }catch(e){ if(!anc) throw e; }
-  if(!p) return anc;
-  if(anc && kmEntre(p,anc)>3) return anc;
+  if(!anc) return geocode(L.geo);
+  const n=String(L.num||numPedido(L.geo)||""), na=String(anc.numero||numPedido(anc.nome||"")||"");
+  if(anc.empresa||anc.tipo==="poi"||!n||na===n) return anc;
+  if(anc.tipo&&anc.tipo!=="street"&&anc.tipo!=="address") return anc;      /* bairro/cidade/CEP: fica o que foi escolhido */
+  let p=null; try{ p=await geocodeNumero(L.geo, anc); }catch(e){}
+  if(!p || kmEntre(p,anc)>3) return anc;
   return p;
+}
+/* rua + número, numa caixa de ~6 km em volta do ponto escolhido: 1 chamada (fica 10 min na memória) */
+async function geocodeNumero(q, anc){
+  if(GEO_CACHE.has(q)) return GEO_CACHE.get(q);
+  const cx={minLon:anc.lon-0.06, minLat:anc.lat-0.06, maxLon:anc.lon+0.06, maxLat:anc.lat+0.06};
+  const r=await buscaMapbox(q.replace(/\s+/g," ").trim(), 3, false, {lat:anc.lat,lon:anc.lon}, cx);
+  if(!r.length) return null; GEO_CACHE.set(q,r[0]); return r[0];
 }
 const kmEntre=(a,b)=>{ const r=x=>x*Math.PI/180, dl=r(b.lat-a.lat), dn=r(b.lon-a.lon); const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2; return 12742*Math.asin(Math.sqrt(h)); };
 async function route(a,b){
@@ -5604,7 +5922,7 @@ function acEscolher(i){
   const it=ACP.itens[i], el=ACP.el; if(!it||!el) return;
   el.value=it.nome;
   /* cliente cadastrado (sem lat/lon ainda): não grava no cache — deixa geocodificar o endereço normalmente */
-  if(it.lat!=null && it.lon!=null) GEO_CACHE.set(it.nome,{lat:it.lat,lon:it.lon,nome:it.nome,tipo:it.tipo,numero:it.numero});
+  if(it.lat!=null && it.lon!=null) GEO_CACHE.set(it.nome,{lat:it.lat,lon:it.lon,nome:it.nome,tipo:it.tipo,numero:it.numero,empresa:!!it.empresa});
   el.dataset.acPoi=it.empresa?"1":"";       /* empresa: o ponto é o dela, não procura de novo pelo número */
   acFechar(); el.dataset.acOk="1"; el.dispatchEvent(new Event("input",{bubbles:true}));
 }
@@ -5631,7 +5949,7 @@ document.addEventListener("input",e=>{
   if(q.length<4){ acFechar(); return; }
   ACP.t=setTimeout(async()=>{ if(document.activeElement!==el) return; const meu=++ACP.seq; acDesenhar('<div class="msg">Buscando endereços…</div>');
     try{ const r=await sugerirEnd(q); if(meu!==ACP.seq) return; if(ACP.el!==el||document.activeElement!==el){ acFechar(); return; } const fv=favLista(el,q); ACP.itens=fv.concat(r); ACP.sel=-1; acRender(); }
-    catch(err){ if(meu===ACP.seq) acDesenhar(`<div class="msg">${esc(mapboxErr(err))}</div>`); } }, 550);
+    catch(err){ if(meu===ACP.seq) acDesenhar(`<div class="msg">${esc(mapboxErr(err))}</div>`); } }, 700);   /* 700 ms parado: 1 busca por pausa */
 });
 document.addEventListener("keydown",e=>{
   if(!ACP.el||e.target!==ACP.el||$("#acBox").style.display!=="block"||!ACP.itens.length) return;
@@ -5763,7 +6081,7 @@ function spmColar(){
 }
 function spmCamada(){
   if(!SPM.map) return; if(SPM.tile) SPM.map.removeLayer(SPM.tile);
-  SPM.tile=SPM.sat?L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri"}):L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"});
+  SPM.tile=SPM.sat?L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri"}):mapaCamada();
   SPM.tile.addTo(SPM.map); const b=$("#spmSatBtn"); if(b) b.textContent=SPM.sat?"🗺 Mapa":"🛰 Satélite";
 }
 function spmSat(){ SPM.sat=!SPM.sat; spmCamada(); }
@@ -6817,40 +7135,41 @@ function renderRanking(){
 $("#rkPer").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; RKP=b.dataset.p; document.querySelectorAll("#rkPer button").forEach(x=>x.classList.toggle("on",x===b)); renderRanking(); });
 
 /* ---------- Ranking Soltou, Pegou (sistema central) ---------- */
-const SPRK={per:"mes", cur:[], prev:[], t:0, chave:""};
+/* top N no servidor (adm_ranking_pag, migração 89): mesmos números de adm_ranking, busca e ordem no banco,
+   período anterior junto, totais calculados no banco (antes: 2 listas inteiras, cortadas em 1.000 pelo PostgREST) */
+const SPRK={per:"mes", d:null, t:0, chave:"", lim:100};
 async function spRankCarregar(forcar){
   $("#spRank").style.display=""; $("#rlClientes").style.display="none";
-  const R=rangeDe(SPRK.per), chave=SPRK.per+"|"+R.de+"|"+R.ate;
-  if(!forcar && chave===SPRK.chave && Date.now()-SPRK.t<20000) return spRankDesenhar();
-  SPRK.chave=chave; SPRK.t=Date.now();
-  if(!SPRK.cur.length) $("#spRkEnvia").innerHTML=$("#spRkPega").innerHTML=`<tr><td class="muted small" style="padding:16px">Carregando…</td></tr>`;
-  const [a,b]=await Promise.all([sbc.rpc("adm_ranking",{p_ini:spData(R.de),p_fim:spData(R.ate)}), R.prev?sbc.rpc("adm_ranking",{p_ini:R.prev.de,p_fim:R.prev.ate}):Promise.resolve({data:[]})]);
-  if(a.error){ $("#spRkEnvia").innerHTML=`<tr><td style="color:var(--bad);padding:16px">${esc(a.error.message)}</td></tr>`; $("#spRkPega").innerHTML=""; return; }
-  SPRK.cur=a.data||[]; SPRK.prev=(b&&b.data)||[]; SPRK.R=R; spRankDesenhar();
+  const R=rangeDe(SPRK.per), q=($("#spRkBusca").value||"").trim(), chave=SPRK.per+"|"+R.de+"|"+R.ate+"|"+q+"|"+SPRK.lim;
+  if(!forcar && chave===SPRK.chave && Date.now()-SPRK.t<20000) return spRankDesenhar(true);
+  SPRK.chave=chave; SPRK.t=Date.now(); const n0=(SPRK._n=(SPRK._n||0)+1);
+  if(!SPRK.d) $("#spRkEnvia").innerHTML=$("#spRkPega").innerHTML=`<tr><td class="muted small" style="padding:16px">Carregando…</td></tr>`;
+  const a=await sbc.rpc("adm_ranking_pag",{p_ini:spData(R.de),p_fim:spData(R.ate),p_prev_ini:R.prev?R.prev.de:null,p_prev_fim:R.prev?R.prev.ate:null,p_q:q||null,p_limite:SPRK.lim,p_prev:!!R.prev});
+  if(n0!==SPRK._n) return;
+  if(a.error){ SPRK.chave=""; $("#spRkEnvia").innerHTML=`<tr><td style="color:var(--bad);padding:16px">${esc(a.error.message)}</td></tr>`; $("#spRkPega").innerHTML=""; return; }
+  SPRK.d=a.data||{}; SPRK.R=R; spRankDesenhar(true);
 }
-function spRankDesenhar(){
-  const R=SPRK.R||rangeDe(SPRK.per), q=($("#spRkBusca").value||"").toLowerCase().trim(), dg=q.replace(/\D/g,"");
+function spRankMais(){ SPRK.lim+=100; spRankCarregar(true); }
+function spRankDesenhar(doServidor){
+  if(!doServidor){ clearTimeout(SPRK._tb); SPRK._tb=setTimeout(()=>{ SPRK.lim=100; spRankCarregar(); },350); return; }   /* busca: no banco */
+  const R=SPRK.R||rangeDe(SPRK.per), D=SPRK.d||{}, K=D.kpis||{};
   const fmtD=d=>d?d.split("-").reverse().join("/"):"";
   $("#spRkSub").textContent=spData(R.de)?`${fmtD(R.de)} a ${fmtD(R.ate)}`+(R.prev?" · setas comparam com o período anterior":""):"Desde o início";
-  const prevN=(papel,id)=>{ const x=SPRK.prev.find(p=>p.papel===papel&&p.user_id===id); return x?x.servicos:0; };
-  const env=SPRK.cur.filter(x=>x.papel==="envia"), peg=SPRK.cur.filter(x=>x.papel==="pega");
-  const tot=env.reduce((a,x)=>a+x.servicos,0), conc=env.reduce((a,x)=>a+x.concluidos,0), mov=peg.reduce((a,x)=>a+Number(x.valor),0);
-  $("#spRkKpis").innerHTML=[["Serviços soltos",tot],["Concluídos",conc],["Empresas ativas",env.length],["Motoboys que pegaram",peg.length],["Pago aos motoboys",brl(mov)]]
+  $("#spRkKpis").innerHTML=[["Serviços soltos",Number(K.servicos)||0],["Concluídos",Number(K.concluidos)||0],["Empresas ativas",Number(K.empresas)||0],["Motoboys que pegaram",Number(K.motoboys)||0],["Pago aos motoboys",brl(Number(K.pago)||0)]]
     .map(([l,v])=>`<div class="card"><div class="muted small">${l}</div><b>${v}</b></div>`).join("");
-  const filtra=L=>L.filter(x=>!q||String(x.nome||"").toLowerCase().includes(q)||(dg&&String(x.telefone||"").includes(dg)));
-  const ord=L=>[...L].sort((a,b)=>b.servicos-a.servicos||b.concluidos-a.concluidos||Number(b.valor)-Number(a.valor));
   const med=i=>["🥇","🥈","🥉"][i]||(i+1)+"º";
-  const tend=(papel,x)=>{ if(!R.prev) return ""; const p=prevN(papel,x.user_id); if(!p) return `<span class="sp-tend up" title="Não tinha no período anterior">novo</span>`;
+  const tend=(papel,x)=>{ if(!R.prev) return ""; const p=Number(x.antes)||0; if(!p) return `<span class="sp-tend up" title="Não tinha no período anterior">novo</span>`;
     const d=x.servicos-p; return d>0?`<span class="sp-tend up" title="Antes: ${p}">▲ ${d}</span>`:d<0?`<span class="sp-tend down" title="Antes: ${p}">▼ ${-d}</span>`:`<span class="sp-tend eq" title="Antes: ${p}">=</span>`; };
   const quem=x=>{ const t=String(x.telefone||"").replace(/\D/g,""); return `<b>${esc(x.nome||"—")}</b>${t?`<div class="small"><a href="https://wa.me/55${t}" target="_blank" rel="noopener">${esc(fmtTel?fmtTel(t):t)}</a></div>`:""}`; };
   const ult=x=>x.ultimo?new Date(x.ultimo).toLocaleDateString("pt-BR"):"—";
   const vazio=t=>`<tr><td class="muted" style="padding:18px;text-align:center">${t}</td></tr>`;
-  const E=ord(filtra(env)), P=ord(filtra(peg));
+  const E=(D.envia&&D.envia.linhas)||[], P=(D.pega&&D.pega.linhas)||[], nE=(D.envia&&D.envia.total)||0, nP=(D.pega&&D.pega.total)||0;
+  const mais=(n,l,cols)=>n>l?`<tr><td colspan="${cols}" class="muted small" style="padding:10px 12px">Mostrando ${l} de ${n} · <button class="btn sec sm" onclick="spRankMais()">Mostrar mais</button></td></tr>`:"";
   $("#spRkEnvia").className="sp-rk"; $("#spRkPega").className="sp-rk";
   $("#spRkEnvia").innerHTML=E.length?`<thead><tr><th></th><th>Empresa / pessoa</th><th>Soltou</th><th>Concluídos</th><th>Cancelados</th><th>Total pago</th><th>Último</th></tr></thead><tbody>${E.map((x,i)=>`<tr>
-      <td class="pos">${med(i)}</td><td>${quem(x)}</td><td><b>${x.servicos}</b> ${tend("envia",x)}</td><td>${x.concluidos}</td><td>${x.cancelados||"—"}</td><td>${brl(x.valor)}</td><td class="small">${ult(x)}</td></tr>`).join("")}</tbody>`:vazio("Ninguém soltou serviço neste período.");
+      <td class="pos">${med(i)}</td><td>${quem(x)}</td><td><b>${x.servicos}</b> ${tend("envia",x)}</td><td>${x.concluidos}</td><td>${x.cancelados||"—"}</td><td>${brl(x.valor)}</td><td class="small">${ult(x)}</td></tr>`).join("")}${mais(nE,E.length,7)}</tbody>`:vazio("Ninguém soltou serviço neste período.");
   $("#spRkPega").innerHTML=P.length?`<thead><tr><th></th><th>Motoboy / motorista</th><th>Pegou</th><th>Concluídos</th><th>Km rodados</th><th>Recebeu</th><th>Último</th></tr></thead><tbody>${P.map((x,i)=>`<tr>
-      <td class="pos">${med(i)}</td><td>${quem(x)}</td><td><b>${x.servicos}</b> ${tend("pega",x)}</td><td>${x.concluidos}</td><td>${fmtKm(Math.round(Number(x.km)*10)/10)}</td><td>${brl(x.valor)}</td><td class="small">${ult(x)}</td></tr>`).join("")}</tbody>`:vazio("Nenhum motoboy pegou serviço neste período.");
+      <td class="pos">${med(i)}</td><td>${quem(x)}</td><td><b>${x.servicos}</b> ${tend("pega",x)}</td><td>${x.concluidos}</td><td>${fmtKm(Math.round(Number(x.km)*10)/10)}</td><td>${brl(x.valor)}</td><td class="small">${ult(x)}</td></tr>`).join("")}${mais(nP,P.length,7)}</tbody>`:vazio("Nenhum motoboy pegou serviço neste período.");
 }
 $("#spRkPer").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; SPRK.per=b.dataset.p; document.querySelectorAll("#spRkPer button").forEach(x=>x.classList.toggle("on",x===b)); spRankCarregar(true); });
 
@@ -7349,11 +7668,29 @@ async function spRecGerar(){
     <div class="muted small">Ou copie o código e cole no app do seu banco (PIX copia e cola):</div>
     <div class="pg-chave"><span style="word-break:break-all;font-size:12px">${esc(j.qr)}</span><button class="btn sm" onclick="copiarTxt(${esc(JSON.stringify(j.qr))},'Código PIX copiado')">Copiar</button></div>
     <div class="sp-pix-esp" id="spRecSt">⏳ Aguardando o pagamento… pode pagar que o saldo entra sozinho.</div><div class="muted small">Este PIX vale por 30 minutos.</div></div>`;
-  spRecParar(); let n=0;
-  SPC.timer=setInterval(async()=>{ n++; if(n>400||!$("#spRecSt")){ spRecParar(); return; }
-    try{ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+(await sbc.auth.getSession()).data.session.access_token},body:JSON.stringify({acao:"status",id:SPC.rec})}); const x=await r.json();
-      if(x.status==="pago"){ spRecParar(); $("#spRecSt").innerHTML=`✅ <b>Pagamento recebido!</b> ${credR(x.creditos)} adicionados ao seu saldo.`; $("#spRecSt").classList.add("ok"); toast("Saldo adicionado ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); }
-      else if(x.status==="expirado"){ spRecParar(); $("#spRecSt").textContent="Este PIX venceu. Gere outro."; } }catch(e){} },5000);
+  spRecParar(); spRecAcompanhar(j.id);
+}
+/* Acompanha o PIX: quem confirma é o mp-webhook (o saldo entra sozinho). A tela lê a própria recarga direto na tabela
+   a cada 12 s (sem gastar função) e chama a função recarga-pix só a cada ~60 s — ela confere no Mercado Pago, no
+   máximo 1× a cada 30 s, se o aviso atrasar. Para depois de 15 min (o PIX vale 30 min; o saldo entra mesmo assim). */
+const PIX_TICK_MS=12000, PIX_MAX_MS=15*60e3, PIX_FUNCAO_A_CADA=5;
+function spRecAcompanhar(id){
+  spRecParar(); const t0=Date.now(); let n=0, ocupado=false;
+  const fim=x=>{ const st=$("#spRecSt"); if(!st) return;
+    if(x.status==="pago"){ spRecParar(); st.innerHTML=`✅ <b>Pagamento recebido!</b> ${credR(x.creditos)} adicionados ao seu saldo.`; st.classList.add("ok"); toast("Saldo adicionado ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); return true; }
+    if(x.status==="expirado"){ spRecParar(); st.textContent="Este PIX venceu. Gere outro."; return true; }
+    return false; };
+  SPC.timer=setInterval(async()=>{
+    if(!$("#spRecSt")||SPC.rec!==id){ spRecParar(); return; }
+    if(Date.now()-t0>PIX_MAX_MS){ spRecParar(); const st=$("#spRecSt"); if(st) st.innerHTML=`Ainda não recebemos o aviso do pagamento. Se você já pagou, o saldo entra sozinho em instantes. <button class="btn sm sec" onclick="spRecAcompanhar('${esc(id)}')">Conferir de novo</button>`; return; }
+    if(ocupado) return; ocupado=true; n++;
+    try{
+      let x=null;
+      if(n%PIX_FUNCAO_A_CADA!==0){ const r=await sbc.from("recargas_pix").select("status,creditos").eq("id",id).maybeSingle(); if(!r.error&&r.data) x=r.data; }
+      if(!x||n%PIX_FUNCAO_A_CADA===0){ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+(await sbc.auth.getSession()).data.session.access_token},body:JSON.stringify({acao:"status",id})}); x=await r.json(); }
+      if(x) fim(x);
+    }catch(e){} finally{ ocupado=false; }
+  },PIX_TICK_MS);
 }
 /* ---------- FINANCEIRO (dono): entradas de créditos ---------- */
 const FC={};
@@ -7396,24 +7733,35 @@ const CRD={};
 async function credCarregar(){
   const box=$("#cfgCred"); if(!CRD.lista) box.innerHTML=`<p class="muted">Carregando…</p>`;
   const R=rangeDe("mes");
-  const [a,b,c,d]=await Promise.all([sbc.rpc("adm_creditos"), sbc.from("perfis").select("user_id,isento"), sbc.from("config_sistema").select("valor").eq("chave","creditos").maybeSingle(), sbc.rpc("adm_creditos_resumo",{p_ini:R.de,p_fim:R.ate})]);
+  /* saldos paginados no servidor (adm_creditos_pag, migração 89): antes vinha a lista inteira + perfis inteiro e o PostgREST cortava em 1.000 */
+  const [a,c,d]=await Promise.all([credPagina(true), sbc.from("config_sistema").select("valor").eq("chave","creditos").maybeSingle(), sbc.rpc("adm_creditos_resumo",{p_ini:R.de,p_fim:R.ate})]);
   if(a.error){ box.innerHTML=`<p style="color:var(--bad)">${esc(a.error.message)}</p>`; return; }
-  const ise={}; (b.data||[]).forEach(x=>ise[x.user_id]=x.isento);
-  CRD.lista=(a.data||[]).map(x=>({...x,isento:!!ise[x.user_id]})); CRD.cfg={valor_credito:0.75,creditos_envia:1,creditos_pega:1,cobrar:false,boas_vindas:0,...((c.data&&c.data.valor)||{})}; CRD.res=d.data||{};
+  CRD.cfg={valor_credito:0.75,creditos_envia:1,creditos_pega:1,cobrar:false,boas_vindas:0,...((c.data&&c.data.valor)||{})}; CRD.res=d.data||{};
   credDesenhar();
 }
+async function credPagina(so_buscar){
+  const n0=(CRD._n=(CRD._n||0)+1), pg=CRD.pag||0, lim=50;
+  const r=await sbc.rpc("adm_creditos_pag",{p_q:CRD.q||null,p_filtro:CRD.fil||null,p_limite:lim,p_offset:pg*lim});
+  if(n0!==CRD._n) return {velho:true};
+  if(!r.error){ const R=r.data||{}; CRD.lista=R.linhas||[]; CRD.total=Number(R.total)||0; CRD.sem=Number(R.sem_saldo)||0; CRD.grat=Number(R.gratis)||0; CRD.lim=lim; }
+  if(!so_buscar && !r.error) credTabela();
+  return r;
+}
+function credBuscar(v){ CRD.q=v; CRD.pag=0; clearTimeout(CRD._tb); CRD._tb=setTimeout(()=>credPagina(false),350); }
+function credIr(d){ CRD.pag=Math.max(0,(CRD.pag||0)+d); credPagina(false); }
 function credDesenhar(){
   const C=CRD.cfg;
-  const semSaldo=CRD.lista.filter(x=>!x.isento&&Number(x.saldo)<1).length, grat=CRD.lista.filter(x=>x.isento).length;
+  const semSaldo=CRD.sem||0, grat=CRD.grat||0;
   $("#cfgCred").innerHTML=`
   <div class="card cred-topo ${C.cobrar?"on":""}"><div style="flex:1;min-width:240px"><b style="font-size:16px">Cobrança de créditos: ${C.cobrar?"🟢 LIGADA":"⚪ DESLIGADA"}</b>
       <div class="muted small" style="margin-top:4px">1 crédito = ${brl(C.valor_credito)} · por O.S.: ${credFmt(C.creditos_envia)} de quem solta e ${credFmt(C.creditos_pega)} de quem pega, ambos descontados quando o motoboy retira a carga (cancelado antes da retirada não desconta nada) · recarga mínima ${brl(10)}.<br>${C.cobrar?"Quem não é gratuito e está sem saldo não consegue soltar nem pegar serviço.":"Com a cobrança desligada ninguém é cobrado nem bloqueado. Ligue quando todos estiverem prontos."}</div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="small" style="display:flex;align-items:center;gap:6px;margin:0">🎁 Boas-vindas<input id="crBV" type="number" min="0" step="1" value="${Number(C.boas_vindas)||0}" style="width:70px">créditos</label><button class="btn sm sec" onclick="credSalvarCfg()">Salvar</button>
       <button class="btn ${C.cobrar?"sec":""}" onclick="credCobrar(${!C.cobrar})">${C.cobrar?"Desligar cobrança":"Ligar cobrança"}</button></div></div>
   <div class="sp-ds-kpis" style="margin:12px 0">${[["Recebido em recargas (mês)",brl(CRD.res.recebido||0)],["Créditos vendidos (mês)",credFmt(CRD.res.creditos_vendidos)],["Créditos usados (mês)",credFmt(CRD.res.usados)],["Cortesias (mês)",credFmt(CRD.res.cortesia)],["Sem saldo",semSaldo],["Uso gratuito",grat]].map(([l,v])=>`<div class="card"><div class="muted small">${l}</div><b>${v}</b></div>`).join("")}</div>
-  <div class="row" style="margin-bottom:8px"><b>Saldo de cada um</b><div class="spacer"></div><input class="search" placeholder="Buscar nome ou telefone…" value="${esc(CRD.q||"")}" oninput="CRD.q=this.value;credTabela()"><button class="btn sm sec" onclick="credCarregar()">Atualizar</button></div>
-  <div class="panel"><div class="tbl-wrap" id="crTab"></div></div>`; credTabela(); }
-function credTabela(){ const q=(CRD.q||"").toLowerCase(), dq=q.replace(/\D/g,""), L=CRD.lista.filter(x=>!q||String(x.nome||"").toLowerCase().includes(q)||(dq&&String(x.telefone||"").includes(dq)));
+  <div class="row" style="margin-bottom:8px;gap:8px;flex-wrap:wrap"><b>Saldo de cada um</b><div class="spacer"></div><select style="width:auto" onchange="CRD.fil=this.value;CRD.pag=0;credPagina(false)">${[["","Todos"],["sem_saldo","Sem saldo"],["gratis","Uso gratuito"]].map(([k,l])=>`<option value="${k}" ${(CRD.fil||"")===k?"selected":""}>${l}</option>`).join("")}</select><input class="search" placeholder="Buscar nome ou telefone…" value="${esc(CRD.q||"")}" oninput="credBuscar(this.value)"><button class="btn sm sec" onclick="credCarregar()">Atualizar</button></div>
+  <div class="panel"><div class="tbl-wrap" id="crTab"></div><div id="crPag"></div></div>`; credTabela(); }
+function credTabela(){ const L=CRD.lista||[], pg=CRD.pag||0, lim=CRD.lim||50, de=CRD.total?pg*lim+1:0, ate=pg*lim+L.length;
+  const pe=$("#crPag"); if(pe) pe.innerHTML=CRD.total>lim?`<div class="row" style="padding:8px 12px;gap:8px"><span class="muted small">Mostrando ${de}–${ate} de ${CRD.total}</span><div class="spacer"></div><button class="btn sec sm" ${pg>0?"":"disabled"} onclick="credIr(-1)">‹ Anterior</button><button class="btn sec sm" ${ate<CRD.total?"":"disabled"} onclick="credIr(1)">Próxima ›</button></div>`:`<div class="muted small" style="padding:8px 12px">${CRD.total||0} cadastro${CRD.total===1?"":"s"}</div>`;
   $("#crTab").innerHTML=`<table><tr><th>Nome</th><th>Usa</th><th>Saldo</th><th>Comprou</th><th>Usou</th><th>Último</th><th></th></tr>
   ${L.map(x=>`<tr><td><b>${esc(x.nome||"")}</b><div class="muted small">${esc(fmtTel(x.telefone||""))}</div></td><td class="small">${esc(x.papel)}</td>
     <td>${x.isento?`<span class="tag s-Concluída">Grátis</span>`:`<b style="color:${Number(x.saldo)<1?"#c92a2a":"inherit"}">${credFmt(x.saldo)}</b>`}</td><td>${credFmt(x.comprados)}</td><td>${credFmt(x.usados)}</td><td class="small">${x.ultimo?new Date(x.ultimo).toLocaleDateString("pt-BR"):"—"}</td>
@@ -7424,7 +7772,7 @@ async function credSalvarCfg(extra){ const C=CRD.cfg, v={valor_credito:C.valor_c
   const r=await sbc.rpc("cfg_salvar",{p_chave:"creditos",p_valor:v}); if(r.error){ toast(r.error.message); return false; } toast("Salvo ✅"); await credCarregar(); return true; }
 function credCobrar(on){
   if(!on){ credSalvarCfg({cobrar:false}); return; }
-  const sem=CRD.lista.filter(x=>!x.isento&&Number(x.saldo)<1).length;
+  const sem=CRD.sem||0;
   openModal(`<div class="modal-h">Ligar a cobrança de créditos?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">A partir de agora cada O.S. desconta os créditos de quem solta e de quem pega, no momento em que o motoboy retira a carga. Quem estiver marcado como gratuito não paga; quem não for gratuito e estiver sem saldo não consegue soltar nem pegar serviço.</p>
     ${sem?`<p style="margin:0;color:#c92a2a"><b>${sem} cadastro${sem>1?"s":""} sem saldo</b> vai${sem>1?"ão":""} parar de soltar/pegar serviço até recarregar (ou até você marcar como grátis).</p>`:""}</div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="closeModal();credSalvarCfg({cobrar:true})">Ligar cobrança</button></div>`);
