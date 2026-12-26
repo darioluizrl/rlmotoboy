@@ -1,6 +1,8 @@
 -- 97-painel-dono.sql — Painel do dono: parâmetros configuráveis, histórico, desfazer (26/12/2026).
--- Aplicar DEPOIS da 93 (escala-10mil). Não depende da 98 (cadastros) e a 98 não depende desta: as duas
--- podem entrar em qualquer ordem. Reaplicável (rodar 2x não muda nada nem sobrescreve o que o dono mudou).
+-- Ordem: 84..93 → 95 → 96 → 97 → 98. Aplicar DEPOIS da 96 (veículos e regras por veículo): a 97 redefine cfg_salvar
+-- e servico_soltar partindo dos corpos da 96 (retorno, ajudante, veículos novos, veic_tab) e confere que a 96 está lá.
+-- Não depende da 98 (cadastros) e a 98 não depende desta: as duas podem entrar em qualquer ordem.
+-- Reaplicável (rodar 2x não muda nada nem sobrescreve o que o dono mudou).
 --
 -- O que faz (contrato: painel-dono/contrato.md):
 --   1. Tabelas novas cfg_parametros (catálogo + valor) e cfg_historico (antes/depois/quem/ação/motivo), só por função.
@@ -11,15 +13,26 @@
 --      campos (taxa_desloc, recarga_minima) nem grava nulo; cfg_salvar aceita mapa/limpeza/fotos e recusa vazio.
 --   5. Regras ligadas aos parâmetros (com os valores padrão o resultado é IDÊNTICO ao de antes):
 --      _taxa_desloc_valor, _baixas_pendentes, bloquear_cadastro, cfg_liberar_perfil, servico_soltar,
---      servico_aumentar, adm_painel, comunicado_criar + gatilho novo de pausa no insert de servicos.
---   Não mexe em saude() (continua 93), nem nas funções reescritas pela 88–93, nem em adm_cadastros/_cad_falta (98),
---   nem no CHECK de chaves de config_sistema (a 91/92 já incluem fotos e limpeza).
+--      servico_aumentar, adm_painel, comunicado_criar + gatilho novo de pausa no insert de servicos;
+--      e o "48 horas" de servico_candidatar, servicos_proximos, minha_disponibilidade e adm_alertas_pagamento
+--      (troca pontual de texto no corpo vivo, como no adm_painel) passa a seguir pagamento.horas_baixa_motoboy.
+--   Taxa de cancelamento: a 96 dá taxa própria por veículo (tabela_oficial.veic_tab.<v>.taxa_cancel) e usa
+--   _taxa_desloc_valor() para quem não tem (moto). servico_cancelar NÃO é tocado; o parâmetro
+--   cancelamento.taxa_deslocamento vale para a moto e para todo veículo sem taxa própria.
+--   Não mexe em saude() (continua 93), nem em adm_cadastros/_cad_falta (98), nem no CHECK de chaves de config_sistema
+--   (a 91/92 já incluem fotos e limpeza). As funções da 88–93/95/96 que a 97 redefine partiram do corpo vivo
+--   (vei_modelo = produção + 84..93 + 95 + 96) e só trocam a constante pelo parâmetro.
 -- Desfazer: volta-97.sql.
 begin;
 
 do $$ begin
   if not exists (select 1 from pg_proc where oid = 'public._cfg_distribuicao(jsonb)'::regprocedure and prosrc like '%raio_todos_km%') then
     raise exception '97-painel-dono: aplique a 93-juntar antes desta migração'; end if;
+  if to_regprocedure('public._veic_tab(jsonb)') is null or to_regprocedure('public._veic_lista()') is null
+     or not exists (select 1 from pg_proc where oid = 'public.servico_soltar(jsonb)'::regprocedure and prosrc like '%_retorno_valor%')
+     or not exists (select 1 from pg_proc where oid = 'public.cfg_salvar(text,jsonb)'::regprocedure
+                     and (prosrc like '%_veic_tab%' or prosrc like '%_cfg_salvar_int%')) then
+    raise exception '97-painel-dono: aplique a 95-tabela-utilitarios e a 96-veiculos-e-regras antes desta migração'; end if;
   if not exists (select 1 from pg_constraint where conrelid = 'public.config_sistema'::regclass
                   and conname = 'config_sistema_chave_check' and pg_get_constraintdef(oid) like '%limpeza%'
                   and pg_get_constraintdef(oid) like '%fotos%' and pg_get_constraintdef(oid) like '%mapa%') then
@@ -286,7 +299,8 @@ end $f$;
 revoke all on function public._cfg_n(jsonb, text[], text, boolean) from public, anon, authenticated;
 revoke all on function public._cfg_b(jsonb, text, text) from public, anon, authenticated;
 
--- corpo do cfg_salvar (interno). Partiu da versão viva (06/10/32/50/93) sem perder validação nenhuma.
+-- corpo do cfg_salvar (interno). Partiu da versão viva depois da 96 (06/10/32/50/93/95/96) sem perder validação nenhuma:
+-- veiculos com a lista da 96 (_veic_lista) e tabela_oficial com _carro_tab + _veic_tab (95).
 create or replace function public._cfg_salvar_int(p_chave text, p_valor jsonb, p_acao text, p_motivo text)
 returns text language plpgsql security definer set search_path to 'public' as $f$
 declare v jsonb; old jsonb; n jsonb; x numeric; i int; t text; b boolean;
@@ -323,11 +337,13 @@ begin
     -- mantém o que não veio (taxa_desloc, recarga_minima, campos vazios); o gatilho cfg_creditos_mescla faz o mesmo
     v := jsonb_strip_nulls(coalesce(old, '{}'::jsonb)) || n;
   elsif p_chave = 'veiculos' then
-    v := jsonb_build_object('moto',       coalesce(public._cfg_b(p_valor, 'moto', 'Moto'), false),
-                            'carro',      coalesce(public._cfg_b(p_valor, 'carro', 'Carro'), false),
-                            'utilitario', coalesce(public._cfg_b(p_valor, 'utilitario', 'Utilitário'), false),
-                            'caminhao',   coalesce(public._cfg_b(p_valor, 'caminhao', 'Caminhão'), false));
-    if not (v->>'moto')::boolean and not (v->>'carro')::boolean and not (v->>'utilitario')::boolean and not (v->>'caminhao')::boolean then
+    -- 96: todos os veículos da lista; o que não veio na tela fica como estava (app antigo não desliga os novos).
+    -- 97: valor que não é sim/não dá mensagem com o nome do veículo (antes: erro de conversão).
+    select jsonb_object_agg(k, coalesce(public._cfg_b(p_valor, k, coalesce(public._veic_padrao()->k->>'nome', initcap(k))),
+             case when k in ('moto','carro','utilitario','caminhao') then false
+                  else coalesce((select (c.valor->>k)::boolean from public.config_sistema c where c.chave='veiculos'), false) end))
+      into v from unnest(public._veic_lista()) k;
+    if not exists (select 1 from jsonb_each_text(v) e where e.value::boolean) then
       raise exception 'Libere pelo menos um tipo de veículo'; end if;
   elsif p_chave = 'tabela_oficial' then
     f1k := public._cfg_n(p_valor, '{faixa1_km}', '1ª faixa (km)', true);
@@ -353,7 +369,8 @@ begin
       raise exception 'Valores da tabela inválidos. Confira as faixas e os multiplicadores.'; end if;
     v := jsonb_build_object('faixa1_km', f1k, 'faixa1_valor', f1v, 'faixa2_km', f2k, 'faixa2_valor', f2v,
                             'por_km_acima', pka, 'ponto_extra', pe,
-                            'fator', jsonb_build_object('carro', fc, 'utilitario', fu, 'caminhao', fca)) || public._carro_tab(p_valor);
+                            'fator', jsonb_build_object('carro', fc, 'utilitario', fu, 'caminhao', fca))
+         || public._carro_tab(p_valor) || public._veic_tab(p_valor);   -- 95: tabela e regras por veículo (sem veic_tab: mantém o salvo)
   elsif p_chave = 'mapa' then
     t := btrim(coalesce(p_valor->>'token', ''));
     if t = '' then raise exception 'Preencha o token do Mapbox'; end if;
@@ -430,9 +447,9 @@ from (values
  ('cancelamento.taxa_deslocamento','cancelamento','simples','num',
   to_jsonb(coalesce((select case when jsonb_typeof(valor->'taxa_desloc') = 'number' then (valor->>'taxa_desloc')::numeric end
                      from public.config_sistema where chave = 'creditos'), 15)),0,200,null,'R$',true,
-  'Taxa de deslocamento','Cobrada de quem cancela com o motoboy já no local da retirada ou com a carga retirada.',30),
- ('pagamento.horas_baixa_motoboy','pagamento','simples','int','48'::jsonb,12,168,null,'h',false,
-  'Horas para o motoboy dar baixa no pagamento','Depois disso ele para de ver fretes até tocar em "Recebi" ou "Não recebi". O texto do aviso no app do motoboy ainda diz 48 horas.',40),
+  'Taxa de deslocamento','Cobrada de quem cancela com o motoboy já no local da retirada ou com a carga retirada. Vale para a moto e para veículo sem taxa própria; carro, utilitários e Iveco/Master usam a "taxa de cancelamento" da tabela de cada veículo.',30),
+ ('pagamento.horas_baixa_motoboy','pagamento','simples','int','48'::jsonb,12,168,null,'h',true,
+  'Horas para o motoboy dar baixa no pagamento','Depois disso ele para de ver fretes até tocar em "Recebi" ou "Não recebi". O aviso do banco e o alerta do admin usam este número.',40),
  ('bloqueio.dias_permitidos','bloqueio','avancado','lista_int','[1,3,7]'::jsonb,1,90,5,'dias',true,
   'Prazos de bloqueio permitidos','Opções de dias que o admin pode escolher ao bloquear um cadastro (de 1 a 90 dias, até 5 opções). Bloqueio sem prazo continua possível.',50),
  ('convite.dias_validade','convite','simples','int','30'::jsonb,1,365,null,'dias',false,
@@ -465,7 +482,8 @@ do $$ begin perform set_config('sp.cfg_sem_hist', '', true); end $$;
 -- ───────────────────────── 7. regras ligadas aos parâmetros ─────────────────────────
 -- Cada função abaixo partiu do corpo vivo (esc_modelo = produção + 84..93) e só troca a constante.
 
--- 57: taxa de deslocamento (antes só creditos.taxa_desloc, que o salvar apagava)
+-- 57: taxa de deslocamento (antes só creditos.taxa_desloc, que o salvar apagava). Depois da 96 o servico_cancelar usa
+-- coalesce(taxa_cancel do veículo, _taxa_desloc_valor()): este parâmetro vale para quem não tem taxa própria (moto).
 create or replace function public._taxa_desloc_valor()
  RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $function$
@@ -536,11 +554,13 @@ begin
   return cod;
 end $function$;
 
--- 86: soltar frete — extra máximo, máx. de paradas, dias de agenda, viagem (km mínimo, R$/km, hora limite)
+-- 86/96: soltar frete — extra máximo, máx. de paradas, dias de agenda, viagem (km mínimo, R$/km, hora limite).
+-- Corpo = o vivo depois da 96 (retorno e ajudante por veículo); só as constantes viraram parâmetros.
 create or replace function public.servico_soltar(p jsonb)
  RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 declare me public.perfis := public._perfil_ativo(); novo uuid; ag timestamptz; km numeric; extra numeric; viag boolean; ref timestamptz; prazo timestamptz; enc boolean; base numeric; np int; mins int;
+        ret boolean; km_ida numeric; rv numeric; aj numeric := 0; pi jsonb; ul jsonb;
   c_extra numeric := least(public._p('frete.extra_maximo', 100), 100);       -- CHECK servicos.extra_frete <= 100
   c_par int := public._p('frete.max_paradas', 20)::int;
   c_ag int := public._p('agenda.dias_maximo', 60)::int;
@@ -580,11 +600,34 @@ begin
   else
     base := public._preco_tabela(km, np, p->>'veiculo');
   end if;
+  -- 96: retorno com regra do veículo = frete de ida + retorno_pct% (mínimo: a mínima do veículo). Sem regra (moto): como antes.
+  ret := coalesce(nullif(p->>'retorno','')::boolean, false);
+  if ret and not viag and np >= 2 and public._veic_regra(p->>'veiculo','retorno_pct') is not null then
+    ul := p->'paradas'->(np-1);
+    if public._dist_km(public._num(ul->>'la')::float8, public._num(ul->>'lo')::float8,
+                       public._num(p->'retirada'->>'la')::float8, public._num(p->'retirada'->>'lo')::float8) > 0.5 then
+      raise exception 'No retorno, o último endereço precisa ser o da retirada'; end if;
+    pi := jsonb_set(p, '{paradas}', (p->'paradas') - (np-1));
+    begin km_ida := nullif(p->>'km_ida','')::numeric; exception when others then km_ida := null; end;
+    if km_ida is null or km_ida <= 0 or km_ida > km then raise exception 'Distância de ida inválida. Calcule a rota de novo.'; end if;
+    km_ida := greatest(km_ida, public._km_reta(pi));
+    base := public._preco_tabela(km_ida, np - 1, p->>'veiculo');
+    rv := public._retorno_valor(p->>'veiculo', base);
+    base := base + rv;
+  else
+    ret := ret and np >= 2;
+  end if;
+  -- 96: ajudante (só veículo com valor de ajudante)
+  if coalesce(nullif(p->>'ajudante','')::boolean, false) then
+    aj := public._veic_regra(p->>'veiculo','ajudante');
+    if aj is null then raise exception 'Ajudante não está disponível para esse veículo'; end if;
+    base := base + aj;
+  end if;
   begin
-    insert into public.servicos (criado_por, retirada, paradas, km, minutos, veiculo, valor, extra_frete, agendado_para, obs, forma_pag, aceita_encaixe, viagem, prazo_ate)
+    insert into public.servicos (criado_por, retirada, paradas, km, minutos, veiculo, valor, extra_frete, agendado_para, obs, forma_pag, aceita_encaixe, viagem, prazo_ate, retorno, ajudante)
     values (auth.uid(), p->'retirada', p->'paradas', km, mins, p->>'veiculo',
-            base + extra, extra, ag, nullif(trim(p->>'obs'),''),
-            case when p->>'forma_pag' = 'dinheiro' then 'dinheiro' else 'pix' end, enc, viag, prazo)
+            base + extra, extra, ag, left(nullif(concat_ws(' · ', case when aj > 0 then '👷 Precisa de ajudante (R$ '||replace(to_char(aj,'FM9990.00'),'.',',')||' no valor)' end, nullif(trim(p->>'obs'),'')),''), 500),
+            case when p->>'forma_pag' = 'dinheiro' then 'dinheiro' else 'pix' end, enc, viag, prazo, coalesce(ret,false), coalesce(aj,0))
     returning id into novo;
   exception when check_violation then
     raise exception 'Não deu para soltar: algum dado ficou fora do permitido (valor, distância ou observação muito longa). Confira e tente de novo.';
@@ -677,6 +720,31 @@ begin
                   $a$where x.status = 'aberto' and coalesce(x.agendado_para, x.criado_em) < now() - (select make_interval(mins => public._p('alertas.sem_candidato_min', 10)::int))), '[]'::jsonb),$a$);
   if n = d then raise exception '97-painel-dono: não achei o "10 minutes" do adm_painel (a função mudou?)'; end if;
   execute n;
+end $$;
+
+-- 17/92/96: o aviso "mais de 48 horas sem baixa" e o alerta do admin seguem pagamento.horas_baixa_motoboy.
+-- Troca pontual no corpo vivo (servico_candidatar é o da 96; servicos_proximos/minha_disponibilidade os da 92/93;
+-- adm_alertas_pagamento o da 96), com trava se o texto não estiver lá. Com 48 h o resultado e a mensagem são os de antes.
+do $$
+declare f text; d text; n text;
+  msg_a text := $a$'Você tem serviço concluído há mais de 48 horas sem baixa do pagamento. Toque em "Recebi o pagamento" ou "Não recebi" para voltar a receber serviços.'$a$;
+  msg_n text := $a$'Você tem serviço concluído há mais de % horas sem baixa do pagamento. Toque em "Recebi o pagamento" ou "Não recebi" para voltar a receber serviços.', public._p('pagamento.horas_baixa_motoboy', 48)::int$a$;
+begin
+  foreach f in array array['public.servico_candidatar(uuid)', 'public.servicos_proximos(double precision,double precision)',
+                           'public.minha_disponibilidade(boolean)'] loop
+    d := pg_get_functiondef(f::regprocedure);
+    continue when d like '%horas_baixa_motoboy%';                        -- já aplicada
+    n := replace(d, msg_a, msg_n);
+    if n = d then raise exception '97-painel-dono: não achei o "mais de 48 horas" de % (a função mudou?)', f; end if;
+    execute n;
+  end loop;
+  d := pg_get_functiondef('public.adm_alertas_pagamento()'::regprocedure);
+  if d not like '%horas_baixa_motoboy%' then
+    n := replace(d, $a$s.concluido_em < now() - interval '48 hours'$a$,
+                    $a$s.concluido_em < now() - (select make_interval(hours => public._p('pagamento.horas_baixa_motoboy', 48)::int))$a$);
+    if n = d then raise exception '97-painel-dono: não achei o "48 hours" do adm_alertas_pagamento (a função mudou?)'; end if;
+    execute n;
+  end if;
 end $$;
 
 -- execução: as funções redefinidas mantêm os grants de antes (create or replace preserva o ACL).

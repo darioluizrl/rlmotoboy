@@ -1,6 +1,6 @@
 -- testes/painel-dono.sql · Painel do dono (97-painel-dono.sql)
 --
---  Roda no banco ESPELHO (nunca na produção), depois de 84 → 93 (+ 94; a 98 pode ou não estar):
+--  Roda no banco ESPELHO (nunca na produção), depois de 84 → 93 → 95 → 96 → 97 (a 98 pode ou não estar):
 --    psql -h /tmp -p 5434 -U postgres -d NOME -v ON_ERROR_STOP=1 -f sistema-controle/supabase/testes/painel-dono.sql
 --  Tudo dentro de begin ... rollback. Cada linha "OK"/"FALHA" é um teste; com alguma FALHA termina com ERRO.
 --  Sem a 97: falha logo (cfg_painel não existe). Com a 97: tudo OK.
@@ -135,7 +135,8 @@ select pg_temp.ok('A  motoboy NÃO lê permissoes nem limpeza', not exists (sele
 select pg_temp.ok('N  motoboy lê creditos, tabela_oficial, mapa, espera, distribuicao, veiculos',
   (select count(*) from public.config_sistema where chave in ('creditos','tabela_oficial','mapa','espera','distribuicao','veiculos')) = 6);
 select pg_temp.ok('N  motoboy chama cfg_publico (só públicos)', (select r ? 'operacao.pausar_fretes' and r ? 'frete.extra_maximo' and r ? 'bloqueio.dias_permitidos'
-  and not r ? 'pagamento.horas_baixa_motoboy' and not r ? 'comunicados.dono_publica_direto' from (select public.cfg_publico() r) x));
+  and r ? 'pagamento.horas_baixa_motoboy' and not r ? 'comunicados.dono_publica_direto' and not r ? 'alertas.sem_candidato_min'
+  and not r ? 'convite.dias_validade' from (select public.cfg_publico() r) x));
 select pg_temp.como('c9400000-0000-0000-0000-000000000001');                          -- empresa
 select pg_temp.ok('A  empresa NÃO lê permissoes nem limpeza', not exists (select 1 from public.config_sistema where chave in ('permissoes','limpeza')));
 select pg_temp.ok('N  empresa lê tabela_oficial', exists (select 1 from public.config_sistema where chave = 'tabela_oficial'));
@@ -303,6 +304,27 @@ set role authenticated; select pg_temp.como('d9400000-0000-0000-0000-00000000000
 select public.cfg_param_salvar('cancelamento.taxa_deslocamento', '20');
 reset role;
 select pg_temp.ok('R  taxa 20 → _taxa_desloc_valor() = 20', public._taxa_desloc_valor() = 20);
+-- 96: servico_cancelar usa a taxa própria do veículo (veic_tab.taxa_cancel) e o parâmetro só para quem não tem (moto)
+do $$
+declare v text; sid uuid; r jsonb := '{}';
+begin
+  foreach v in array array['moto','carro'] loop
+    perform pg_temp.como('c9400000-0000-0000-0000-000000000001'); set local role authenticated;
+    sid := public.servico_soltar(pg_temp.frete() || jsonb_build_object('veiculo', v));
+    reset role;
+    update public.servicos set status = 'aceito', pego_por = 'b9400000-0000-0000-0000-000000000001',
+           retirada = retirada || jsonb_build_object('chegou_em', now()) where id = sid;
+    perform pg_temp.como('c9400000-0000-0000-0000-000000000001'); set local role authenticated;
+    r := r || jsonb_build_object(v, public.servico_cancelar(sid, 'teste da taxa'));
+    reset role;
+    r := r || jsonb_build_object(v || '_taxa', (select taxa_desloc from public.servicos where id = sid));
+  end loop;
+  perform set_config('teste.canc', r::text, false);
+end $$;
+select pg_temp.ok('R  cancelar com o motoboy no local: moto paga o parâmetro (20); carro a taxa própria da tabela (30)',
+  (select r->>'moto' = 'taxa' and (r->>'moto_taxa')::numeric = 20 and r->>'carro' = 'taxa'
+          and (r->>'carro_taxa')::numeric = (public._veic_padrao()->'carro'->>'taxa_cancel')::numeric
+   from (select current_setting('teste.canc')::jsonb r) x), current_setting('teste.canc'));
 delete from public.cfg_parametros where chave = 'cancelamento.taxa_deslocamento';
 select pg_temp.ok('R  sem o parâmetro: volta a ler creditos.taxa_desloc (17)', public._taxa_desloc_valor() = 17);
 
@@ -422,6 +444,80 @@ reset role;
 select pg_temp.ok('R  comunicado do dono: padrão = pendente', (select status from public.comunicados where id = current_setting('teste.co1')::bigint) = 'pendente');
 select pg_temp.ok('R  dono_publica_direto: comunicado do dono sai aprovado', (select status = 'aprovado' and decidido_em is not null from public.comunicados where id = current_setting('teste.co2')::bigint));
 select pg_temp.ok('R  dono_publica_direto não vale para admin (continua pendente)', (select status from public.comunicados where id = current_setting('teste.co3')::bigint) = 'pendente');
+
+-- ================================================================== 95/96 continuam valendo depois da 97
+set role authenticated; select pg_temp.como('d9400000-0000-0000-0000-000000000001');
+select pg_temp.ok('96 veiculos: dono liga utilitário médio e Iveco/Master',
+  public.cfg_salvar('veiculos', '{"moto":true,"carro":true,"utilitario":false,"utilitario_medio":true,"furgao":true,"caminhao":false}') = 'ok');
+select pg_temp.ok('96 veiculos: tela antiga salva só as 4 chaves', public.cfg_salvar('veiculos', '{"moto":true,"carro":true,"utilitario":true,"caminhao":false}') = 'ok');
+select pg_temp.ok('96 veiculos: tela antiga não desliga os novos',
+  (select valor = '{"moto":true,"carro":true,"utilitario":true,"utilitario_medio":true,"furgao":true,"caminhao":false}'::jsonb
+       from public.config_sistema where chave = 'veiculos'),
+  (select valor::text from public.config_sistema where chave = 'veiculos'));
+select pg_temp.ok('96 veiculos: valor que não é sim/não dá mensagem com o nome do veículo; desligar todos continua recusado',
+  pg_temp.erro($q$select public.cfg_salvar('veiculos', '{"moto":true,"furgao":"talvez"}')$q$) = '"Iveco, Master baú" é sim ou não'
+  and pg_temp.erro($q$select public.cfg_salvar('veiculos', '{"moto":false,"carro":false,"utilitario":false,"utilitario_medio":false,"furgao":false,"caminhao":false}')$q$)
+      = 'Libere pelo menos um tipo de veículo');
+select pg_temp.ok('95 tabela_oficial: grava veic_tab (furgão até 30 km = R$ 300) pelo cfg_salvar da 97',
+  public.cfg_salvar('tabela_oficial', current_setting('teste.tab')::jsonb
+    || '{"veic_tab":{"furgao":{"ate_km":30,"valor":300,"por_km":5,"ponto_extra":25}}}') = 'ok');
+reset role;
+select pg_temp.ok('95 tabela_oficial: preço do furgão segue a tabela salva (60 km = 300 + 30 × 5 = 450)', public._preco_tabela(60, 1, 'furgao') = 450,
+  public._preco_tabela(60, 1, 'furgao')::text);
+set role authenticated; select pg_temp.como('d9400000-0000-0000-0000-000000000001');
+select pg_temp.ok('95 tabela_oficial: tela antiga (sem veic_tab) não apaga o que foi salvo',
+  public.cfg_salvar('tabela_oficial', current_setting('teste.tab')::jsonb) = 'ok');
+select pg_temp.ok('95 tabela_oficial: veic_tab do furgão continua lá',
+  (select valor->'veic_tab'->'furgao'->>'valor' = '300' from public.config_sistema where chave = 'tabela_oficial'));
+select pg_temp.ok('95 tabela_oficial: veic_tab inválido continua recusado (mensagem da 95)',
+  pg_temp.erro(format('select public.cfg_salvar(%L, %L)', 'tabela_oficial', current_setting('teste.tab')::jsonb
+    || '{"veic_tab":{"moto":{"ate_km":30,"valor":300,"por_km":5,"ponto_extra":25}}}')) like 'Veículo sem tabela própria%');
+select pg_temp.ok('95 tabela_oficial: campo vazio continua recusado com "Preencha" (97)',
+  pg_temp.erro(format('select public.cfg_salvar(%L, %L)', 'tabela_oficial', jsonb_set(current_setting('teste.tab')::jsonb, '{faixa1_km}', '""'))) = 'Preencha "1ª faixa (km)"');
+-- soltar com retorno e ajudante (96) depois da 97: carro tem retorno_pct 50 e ajudante 70 no padrão
+select pg_temp.como('c9400000-0000-0000-0000-000000000001');
+select set_config('teste.rt', public.servico_soltar(pg_temp.frete(0, 1, 10) || jsonb_build_object('veiculo', 'carro', 'retorno', true, 'ajudante', true, 'km_ida', 5,
+  'paradas', jsonb_build_array(jsonb_build_object('e','Rua Teste B, 100 - Centro','la',-23.5600,'lo',-46.6400,'t','entrega'),
+                               jsonb_build_object('e','Rua Teste A, 100 - Centro','la',-23.5500,'lo',-46.6300,'t','entrega'))))::text, false);
+reset role;
+select pg_temp.ok('96 soltar com retorno + ajudante: valor = ida + retorno (50%, mínimo do carro) + ajudante 70; obs com o ajudante',
+  (select s.retorno and s.ajudante = 70 and s.obs like '👷 Precisa de ajudante (R$ 70,00 no valor)%'
+          and s.valor = b.ida + public._retorno_valor('carro', b.ida) + 70
+   from public.servicos s, (select public._preco_tabela(greatest(5, public._km_reta(jsonb_build_object('retirada', jsonb_build_object('la',-23.55,'lo',-46.63),
+          'paradas', jsonb_build_array(jsonb_build_object('la',-23.56,'lo',-46.64))))), 1, 'carro') ida) b
+   where s.id = current_setting('teste.rt')::uuid),
+  (select row(valor, retorno, ajudante, obs)::text from public.servicos where id = current_setting('teste.rt')::uuid));
+set role authenticated; select pg_temp.como('c9400000-0000-0000-0000-000000000001');
+select pg_temp.ok('96 soltar: ajudante na moto continua recusado; retorno sem voltar à retirada continua recusado',
+  pg_temp.erro($q$select public.servico_soltar(pg_temp.frete() || '{"ajudante":true}')$q$) = 'Ajudante não está disponível para esse veículo'
+  and pg_temp.erro($q$select public.servico_soltar(pg_temp.frete(0, 2, 10) || '{"veiculo":"carro","retorno":true,"km_ida":5}')$q$) = 'No retorno, o último endereço precisa ser o da retirada');
+reset role;
+-- textos de "48 horas" seguem pagamento.horas_baixa_motoboy (servico_candidatar da 96, servicos_proximos, minha_disponibilidade)
+update public.servicos set status = 'concluido', pego_por = 'b9400000-0000-0000-0000-000000000001', concluido_em = now() - interval '30 hours',
+       iniciado_em = now() - interval '31 hours', recebido_em = null where id = current_setting('teste.sb')::uuid;
+set role authenticated; select pg_temp.como('d9400000-0000-0000-0000-000000000001');
+select public.cfg_param_salvar('pagamento.horas_baixa_motoboy', '24');
+select pg_temp.como('b9400000-0000-0000-0000-000000000001');
+select pg_temp.ok('17 horas_baixa 24: aviso do motoboy diz "mais de 24 horas" (servicos_proximos, minha_disponibilidade, servico_candidatar)',
+  pg_temp.erro('select count(*) from public.servicos_proximos(-23.55, -46.63)') like 'Você tem serviço concluído há mais de 24 horas sem baixa%'
+  and pg_temp.erro('select public.minha_disponibilidade(true)') like 'Você tem serviço concluído há mais de 24 horas sem baixa%'
+  and pg_temp.erro(format('select public.servico_candidatar(%L)', current_setting('teste.p1'))) like 'Você tem serviço concluído há mais de 24 horas sem baixa%',
+  pg_temp.erro(format('select public.servico_candidatar(%L)', current_setting('teste.p1'))));
+select pg_temp.como('a9400000-0000-0000-0000-000000000001');
+select pg_temp.ok('17 horas_baixa 24: alerta do admin (adm_alertas_pagamento) mostra o frete concluído há 30 h como sem baixa',
+  exists (select 1 from public.adm_alertas_pagamento() a where a.id = current_setting('teste.sb')::uuid and a.tipo = 'sem_baixa'));
+select pg_temp.como('d9400000-0000-0000-0000-000000000001');
+select public.cfg_param_padrao('pagamento.horas_baixa_motoboy');
+select pg_temp.como('a9400000-0000-0000-0000-000000000001');
+select pg_temp.ok('17 horas_baixa 48 (padrão): concluído há 30 h não aparece no alerta do admin (igual a antes)',
+  not exists (select 1 from public.adm_alertas_pagamento() a where a.id = current_setting('teste.sb')::uuid));
+reset role;
+update public.servicos set concluido_em = now() - interval '50 hours' where id = current_setting('teste.sb')::uuid;
+set role authenticated; select pg_temp.como('b9400000-0000-0000-0000-000000000001');
+select pg_temp.ok('17 horas_baixa 48 (padrão): mensagem igual à de antes ("mais de 48 horas")',
+  pg_temp.erro('select public.minha_disponibilidade(true)') = 'Você tem serviço concluído há mais de 48 horas sem baixa do pagamento. Toque em "Recebi o pagamento" ou "Não recebi" para voltar a receber serviços.');
+reset role;
+update public.servicos set recebido_em = now() where id = current_setting('teste.sb')::uuid;
 
 -- leitura interna robusta: valor de tipo errado gravado à mão = padrão do chamador
 update public.cfg_parametros set valor = '"lixo"' where chave in ('frete.max_paradas', 'operacao.pausar_fretes', 'bloqueio.dias_permitidos');

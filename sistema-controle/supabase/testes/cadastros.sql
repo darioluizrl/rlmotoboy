@@ -1,6 +1,6 @@
 -- testes/cadastros.sql · lista de cadastros do admin (98-cadastros.sql)
 --
---  Roda no banco ESPELHO (nunca na produção), depois de 84..93 (+ 95):
+--  Roda no banco ESPELHO (nunca na produção), depois de 84..93 + 95 + 96 + 98 (a 97 pode ou não estar):
 --    psql -h /tmp -p 5434 -U postgres -d NOME -v ON_ERROR_STOP=1 -f sistema-controle/supabase/testes/cadastros.sql
 --  Tudo dentro de begin ... rollback, com dados inventados próprios (@teste.invalid). Com alguma FALHA termina com ERRO.
 --  Sem a 98: falha (contadores não somam o total, docs passam do necessário, sem filtros novos, sem perm).
@@ -192,6 +192,49 @@ select pg_temp.ok('F10 paginação no servidor com filtro e ordem: páginas de 2
 select pg_temp.ok('F11 "Limpar filtros" (JSON vazio) volta ao total; chaves estranhas são ignoradas; JSON quebrado dá erro claro',
   (pg_temp.cf('{"s":"","f":[],"v":[],"c":[],"o":"x","zz":1}')->>'total')::int = 12
   and pg_temp.erro($q$select public.adm_cadastros(null, null, '{quebrado', 50, 0)$q$) ~ 'Filtro inválido');
+
+-- ------------------------------------------------------------------ veículos da 96 (utilitário médio, Iveco/Master): contagem, filtro, documentos
+reset role; set local session_replication_role = replica;
+insert into auth.users (id, email, created_at) values
+  ('f9000000-0000-0000-0000-000000000013', 'cad9.13@teste.invalid', now()), ('f9000000-0000-0000-0000-000000000014', 'cad9.14@teste.invalid', now());
+insert into public.perfis (user_id, email, tipo, pessoa, nome, documento, telefone, cidade, veiculo, placa, modelo, cnh_validade, status, envia, recebe,
+                           pix_tipo, pix_chave, pix_nome, pix_banco, criado_em, atualizado_em) values
+  ('f9000000-0000-0000-0000-000000000013', 'cad9.13@teste.invalid', 'prestador', 'pf', 'Furgao Completo', '00000700013', '11900000013', 'São Paulo',
+   'furgao', 'CAD0013', 'Master', current_date + 300, 'aprovado', false, true, 'email', 'chave13', 'Titular', 'Banco', now() - interval '90 days', now()),
+  ('f9000000-0000-0000-0000-000000000014', 'cad9.14@teste.invalid', 'prestador', 'pf', 'Medio Sem Crlv', '00000700014', '11900000014', 'São Paulo',
+   'utilitario_medio', 'CAD0014', 'HR', current_date + 300, 'pendente', false, true, 'email', 'chave14', 'Titular', 'Banco', now() - interval '90 days', now());
+insert into public.documentos (user_id, tipo, caminho) values
+  ('f9000000-0000-0000-0000-000000000013', 'selfie', '13/selfie.jpg'), ('f9000000-0000-0000-0000-000000000013', 'cnh', '13/cnh.jpg'),
+  ('f9000000-0000-0000-0000-000000000013', 'crlv', '13/crlv.jpg'),
+  ('f9000000-0000-0000-0000-000000000014', 'selfie', '14/selfie.jpg'), ('f9000000-0000-0000-0000-000000000014', 'cnh', '14/cnh.jpg');
+set local session_replication_role = origin;
+set role authenticated; select pg_temp.como('f9000000-0000-0000-0000-0000000000d1');
+select set_config('teste.f96', pg_temp.cf('{}')::text, false);
+select pg_temp.ok('V1 contagens.veic traz os 6 veículos da 96 (médio 1, Iveco/Master 1) e a soma bate com quem tem veículo',
+  (select array_agg(k order by k) from jsonb_object_keys(r#>'{contagens,veic}') k)
+      = array['caminhao','carro','furgao','moto','utilitario','utilitario_medio']
+  and (r#>>'{contagens,veic,utilitario_medio}')::int = 1 and (r#>>'{contagens,veic,furgao}')::int = 1
+  and (select sum(v::int) from jsonb_each_text(r#>'{contagens,veic}') e(k, v))
+      = (select count(*) from jsonb_array_elements(r->'linhas') l where l->>'veiculo' is not null),
+  (r#>'{contagens,veic}')::text) from (select current_setting('teste.f96')::jsonb r) x;
+select pg_temp.ok('V2 filtro por veículo: Iveco/Master = 1, médio OU Iveco/Master = 2, e cada chip de veículo = total ao clicar',
+  pg_temp.nomes(pg_temp.cf('{"v":["furgao"]}')) = 'Furgao Completo'
+  and (pg_temp.cf('{"v":["utilitario_medio","furgao"]}')->>'total')::int = 2
+  and not exists (select 1 from jsonb_each_text(r#>'{contagens,veic}') e(k, v)
+                  where (pg_temp.cf(format('{"v":["%s"]}', k))->>'total')::int <> v::int))
+  from (select current_setting('teste.f96')::jsonb r) x;
+select pg_temp.ok('V3 tipo "motorista" inclui médio e Iveco/Master (não são moto)',
+  (pg_temp.v($q$select public.adm_cadastros(null, 'motorista', '{"v":["utilitario_medio","furgao"]}', 50, 0)$q$)->>'total')::int = 2
+  and (pg_temp.v($q$select public.adm_cadastros(null, 'motoboy', '{"v":["utilitario_medio","furgao"]}', 50, 0)$q$)->>'total')::int = 0);
+select pg_temp.ok('V4 documentos: Iveco/Master e médio pedem selfie, CNH e documento do veículo (ANTT só caminhão), igual ao app',
+  (pg_temp.lin(r, 'Furgao Completo')->>'ndocs_nec')::int = 3 and (pg_temp.lin(r, 'Furgao Completo')->>'ndocs_ok')::int = 3
+  and pg_temp.lin(r, 'Furgao Completo')->'falta' = '[]'::jsonb
+  and (pg_temp.lin(r, 'Medio Sem Crlv')->>'ndocs_nec')::int = 3 and (pg_temp.lin(r, 'Medio Sem Crlv')->>'ndocs_ok')::int = 2
+  and pg_temp.lin(r, 'Medio Sem Crlv')->'docs_falta' = '["Documento do veículo"]'::jsonb,
+  (pg_temp.lin(r, 'Medio Sem Crlv'))::text) from (select current_setting('teste.f96')::jsonb r) x;
+select pg_temp.ok('V5 contadores com os novos continuam somando o total (14)',
+  (k->>'pendente')::int + (k->>'aprovado_ok')::int + (k->>'aprovado_pend')::int + (k->>'recusado')::int + (k->>'bloqueado')::int = (k->>'todos')::int
+  and (k->>'todos')::int = 14, k::text) from (select current_setting('teste.f96')::jsonb->'kpis' k) x;
 
 -- ------------------------------------------------------------------ admin (config: pode bloquear, NÃO pode excluir)
 select pg_temp.como('f9000000-0000-0000-0000-0000000000a1');

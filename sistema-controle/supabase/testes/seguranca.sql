@@ -82,10 +82,10 @@ select pg_temp.ok('F1 nenhuma função interna "_" executável por anon/authenti
                 and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))),
   (select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname like '\_%' and has_function_privilege('authenticated', p.oid, 'execute')));
-select pg_temp.ok('F1 anônimo executa SÓ as 13 funções públicas (rastreio, convite, tabela, Android; rastreio_rota desde a 90)',
+select pg_temp.ok('F1 anônimo executa SÓ as 14 funções públicas (rastreio, convite, tabela, Android; rastreio_rota desde a 90; cfg_publico desde a 97)',
   (select array_agg(distinct p.proname order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute'))
-  = array['avisos_ping','disp_ping','rastreio_abrir','rastreio_cliente','rastreio_finalizar','rastreio_posicao','rastreio_rota','rastreio_varios',
+  = array['avisos_ping','cfg_publico','disp_ping','rastreio_abrir','rastreio_cliente','rastreio_finalizar','rastreio_posicao','rastreio_rota','rastreio_varios',
           'rastreio_ver','servico_previsao_publica','tabela_oficial','veiculos_liberados','verificar_convite']::name[],
   (select string_agg(distinct p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')));

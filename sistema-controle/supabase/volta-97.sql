@@ -1,8 +1,9 @@
--- volta-97.sql — desfaz a 97-painel-dono.sql (volta ao estado da 93; não mexe na 98).
+-- volta-97.sql — desfaz a 97-painel-dono.sql (volta ao estado de 84..93 + 95 + 96; não mexe na 98).
 -- ATENÇÃO: apaga cfg_parametros e cfg_historico (os valores do painel e o histórico se perdem). Se precisar guardar,
 -- exporte antes:  select * from public.cfg_parametros;  select * from public.cfg_historico;
 -- As regras voltam aos valores fixos de antes (taxa de deslocamento = creditos.taxa_desloc ou 15, 48 h, 1/3/7 dias, …).
--- Os corpos das funções abaixo são os da produção + 84..93 (lidos do espelho esc_modelo com pg_get_functiondef).
+-- Os corpos das funções abaixo são os da produção + 84..93 + 95 + 96 (lidos do espelho vei_modelo com pg_get_functiondef):
+-- cfg_salvar com veículos novos e veic_tab, servico_soltar com retorno e ajudante, servico_candidatar e adm_alertas_pagamento da 96.
 -- Reaplicável.
 begin;
 
@@ -113,6 +114,7 @@ CREATE OR REPLACE FUNCTION public.servico_soltar(p jsonb)
  SET search_path TO 'public'
 AS $function$
 declare me public.perfis := public._perfil_ativo(); novo uuid; ag timestamptz; km numeric; extra numeric; viag boolean; ref timestamptz; prazo timestamptz; enc boolean; base numeric; np int; mins int;
+        ret boolean; km_ida numeric; rv numeric; aj numeric := 0; pi jsonb; ul jsonb;
 begin
   if me.user_id is null then raise exception 'Seu cadastro precisa estar aprovado'; end if;
   if not public._pix_completo(me) then raise exception 'Cadastre seu PIX completo (chave, nome do titular e banco) em "Meu PIX" para continuar.'; end if;
@@ -145,11 +147,34 @@ begin
   else
     base := public._preco_tabela(km, np, p->>'veiculo');
   end if;
+  -- 96: retorno com regra do veículo = frete de ida + retorno_pct% (mínimo: a mínima do veículo). Sem regra (moto): como antes.
+  ret := coalesce(nullif(p->>'retorno','')::boolean, false);
+  if ret and not viag and np >= 2 and public._veic_regra(p->>'veiculo','retorno_pct') is not null then
+    ul := p->'paradas'->(np-1);
+    if public._dist_km(public._num(ul->>'la')::float8, public._num(ul->>'lo')::float8,
+                       public._num(p->'retirada'->>'la')::float8, public._num(p->'retirada'->>'lo')::float8) > 0.5 then
+      raise exception 'No retorno, o último endereço precisa ser o da retirada'; end if;
+    pi := jsonb_set(p, '{paradas}', (p->'paradas') - (np-1));
+    begin km_ida := nullif(p->>'km_ida','')::numeric; exception when others then km_ida := null; end;
+    if km_ida is null or km_ida <= 0 or km_ida > km then raise exception 'Distância de ida inválida. Calcule a rota de novo.'; end if;
+    km_ida := greatest(km_ida, public._km_reta(pi));
+    base := public._preco_tabela(km_ida, np - 1, p->>'veiculo');
+    rv := public._retorno_valor(p->>'veiculo', base);
+    base := base + rv;
+  else
+    ret := ret and np >= 2;
+  end if;
+  -- 96: ajudante (só veículo com valor de ajudante)
+  if coalesce(nullif(p->>'ajudante','')::boolean, false) then
+    aj := public._veic_regra(p->>'veiculo','ajudante');
+    if aj is null then raise exception 'Ajudante não está disponível para esse veículo'; end if;
+    base := base + aj;
+  end if;
   begin
-    insert into public.servicos (criado_por, retirada, paradas, km, minutos, veiculo, valor, extra_frete, agendado_para, obs, forma_pag, aceita_encaixe, viagem, prazo_ate)
+    insert into public.servicos (criado_por, retirada, paradas, km, minutos, veiculo, valor, extra_frete, agendado_para, obs, forma_pag, aceita_encaixe, viagem, prazo_ate, retorno, ajudante)
     values (auth.uid(), p->'retirada', p->'paradas', km, mins, p->>'veiculo',
-            base + extra, extra, ag, nullif(trim(p->>'obs'),''),
-            case when p->>'forma_pag' = 'dinheiro' then 'dinheiro' else 'pix' end, enc, viag, prazo)
+            base + extra, extra, ag, left(nullif(concat_ws(' · ', case when aj > 0 then '👷 Precisa de ajudante (R$ '||replace(to_char(aj,'FM9990.00'),'.',',')||' no valor)' end, nullif(trim(p->>'obs'),'')),''), 500),
+            case when p->>'forma_pag' = 'dinheiro' then 'dinheiro' else 'pix' end, enc, viag, prazo, coalesce(ret,false), coalesce(aj,0))
     returning id into novo;
   exception when check_violation then
     raise exception 'Não deu para soltar: algum dado ficou fora do permitido (valor, distância ou observação muito longa). Confira e tente de novo.';
@@ -284,6 +309,143 @@ end $function$
 
 ;
 
+-- servico_candidatar(uuid)
+CREATE OR REPLACE FUNCTION public.servico_candidatar(p_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me public.perfis := public._perfil_ativo(); s public.servicos; cfg jsonb; maxc int; n int; loc public.localizacoes; dist numeric;
+        r0 numeric; rmax numeric; amp int; todos int; rtodos numeric; passo int;
+begin
+  if public._baixas_pendentes(auth.uid()) > 0 then raise exception 'Você tem serviço concluído há mais de 48 horas sem baixa do pagamento. Toque em "Recebi o pagamento" ou "Não recebi" para voltar a receber serviços.'; end if;
+  if me.user_id is null then raise exception 'Seu cadastro precisa estar aprovado'; end if;
+  if not public._pix_completo(me) then raise exception 'Cadastre seu PIX completo (chave, nome do titular e banco) em "Meu PIX" para continuar.'; end if;
+  if not me.recebe then raise exception 'Seu cadastro não está marcado para receber serviços'; end if;
+  if not me.disponivel then raise exception 'Ligue o botão Disponível para receber serviços'; end if;
+  for passo in 1..2 loop
+    if passo = 1 then select * into s from public.servicos where id = p_id;
+    else select * into s from public.servicos where id = p_id for update; end if;
+    if s.id is null or s.status <> 'aberto' then raise exception 'Este serviço não está mais aberto'; end if;
+    if s.criado_por = auth.uid() then raise exception 'Você não pode pegar o próprio serviço'; end if;
+    if not (s.veiculo = any(public._veic_compat(me.veiculo))) then
+      raise exception 'Este serviço é para outro tipo de veículo'; end if;
+    if passo = 1 then
+      select c.valor into cfg from public.config_sistema c where c.chave = 'distribuicao';
+      maxc := coalesce((cfg->>'max_candidatos')::int, 3);
+      amp := coalesce((cfg->>'minutos_ate_ampliar')::int, 5);
+      todos := coalesce((cfg->>'minutos_para_todos')::int, 10);
+      rtodos := case when public._num(cfg->>'raio_todos_km') > 0 then public._num(cfg->>'raio_todos_km')::numeric end;
+      select * into loc from public.localizacoes where user_id = auth.uid();
+    end if;
+    r0 := public._raio_v(cfg, s.veiculo, 'raio_inicial_km', coalesce((cfg->>'raio_inicial_km')::numeric, 3));
+    rmax := public._raio_v(cfg, s.veiculo, 'raio_maximo_km', coalesce((cfg->>'raio_maximo_km')::numeric, 10));
+    if loc.user_id is null or loc.atualizado_em < now() - interval '10 minutes' then raise exception 'Libere sua localização para se candidatar'; end if;
+    if passo = 2 then perform pg_advisory_xact_lock(hashtextextended('sp-prestador:' || auth.uid()::text, 0)); end if;   -- fila com servico_escolher
+    if not public._encaixe_ok(auth.uid(), s, loc.lat, loc.lon) then raise exception 'Você está com um serviço em andamento. Só dá para pegar outro se os dois aceitarem encaixe e forem no mesmo sentido.'; end if;
+    dist := round(public._dist_km(loc.lat, loc.lon, (s.retirada->>'la')::double precision, (s.retirada->>'lo')::double precision)::numeric, 1);
+    -- mesma regra da lista: raio inicial, depois de "amp" min o raio máximo, depois de "todos" min qualquer distância
+    -- (ou até raio_todos_km, se preenchido); agendado: todos (ou até raio_todos_km)
+    if s.agendado_para is null and not (dist <= r0
+          or (s.criado_em <= now() - make_interval(mins => amp) and dist <= rmax)
+          or (s.criado_em <= now() - make_interval(mins => todos) and (rtodos is null or dist <= rtodos)))
+       or s.agendado_para is not null and rtodos is not null and not (dist <= rtodos) then
+      raise exception 'Você está longe demais da retirada'; end if;
+    if exists (select 1 from public.candidaturas where servico_id = p_id and prestador_id = auth.uid() and status = 'ativa') then return 'ja'; end if;
+    select count(*) into n from public.candidaturas where servico_id = p_id and status = 'ativa';
+    if n >= maxc then raise exception 'Este serviço já tem % candidatos', maxc; end if;
+  end loop;
+  insert into public.candidaturas (servico_id, prestador_id, distancia_km) values (p_id, auth.uid(), dist)
+  on conflict (servico_id, prestador_id) do update set status = 'ativa', distancia_km = excluded.distancia_km, criado_em = now();
+  if s.agendado_para is not null then
+    update public.servicos set status = 'aceito', pego_por = auth.uid(), atualizado_em = now() where id = p_id;
+    update public.candidaturas set status = case when prestador_id = auth.uid() then 'escolhida' else 'recusada' end
+    where servico_id = p_id and status = 'ativa';
+    perform public._rastreio_preparar(p_id);   -- igual ao escolhido: rastreio desde o aceito (76)
+    insert into public.mensagens (servico_id, autor, texto)
+    values (p_id, auth.uid(), 'Aceitei o serviço agendado. Combine os detalhes da retirada por aqui.');
+    return 'aceito';
+  end if;
+  return 'ok';
+end $function$
+
+;
+
+-- servicos_proximos(double precision,double precision)
+CREATE OR REPLACE FUNCTION public.servicos_proximos(p_lat double precision, p_lon double precision)
+ RETURNS TABLE(id uuid, numero bigint, retirada jsonb, paradas jsonb, km numeric, minutos integer, veiculo text, valor numeric, agendado_para timestamp with time zone, obs text, criado_em timestamp with time zone, distancia_km numeric, candidatos integer, max_candidatos integer, eu_candidato boolean, valor_inicial numeric, aumentado_em timestamp with time zone, forma_pag text, quem_envia text, extra_frete numeric, viagem boolean, prazo_ate timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me public.perfis := public._perfil_ativo(); uid uuid := auth.uid();
+begin
+  if public._baixas_pendentes(uid) > 0 then raise exception 'Você tem serviço concluído há mais de 48 horas sem baixa do pagamento. Toque em "Recebi o pagamento" ou "Não recebi" para voltar a receber serviços.'; end if;
+  if me.user_id is null then raise exception 'Seu cadastro precisa estar aprovado'; end if;
+  if not me.recebe then raise exception 'Seu cadastro não está marcado para receber serviços'; end if;
+  if not me.disponivel then raise exception 'Ligue o botão Disponível para receber serviços'; end if;
+  if p_lat is null or p_lon is null or p_lat not between -34 and 6 or p_lon not between -75 and -28 then raise exception 'Localização inválida'; end if;
+  perform public._pos_gravar(uid, p_lat, p_lon);
+  return query
+    select s.id, s.numero, s.retirada, s.paradas, s.km, s.minutos, s.veiculo, s.valor, s.agendado_para, s.obs, s.criado_em,
+           l.distancia_km, l.candidatos, l.max_candidatos, l.eu_candidato, s.valor_inicial, s.aumentado_em, s.forma_pag,
+           (select coalesce(nullif(pe.marca_nome,''), pe.nome) from public.perfis pe where pe.user_id = s.criado_por),
+           s.extra_frete, s.viagem, s.prazo_ate
+    from public._proximos_lista(uid, me, p_lat, p_lon) l
+    join public.servicos s on s.id = l.id
+    order by l.ord;
+end $function$
+
+;
+
+-- minha_disponibilidade(boolean)
+CREATE OR REPLACE FUNCTION public.minha_disponibilidade(p_ligar boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me public.perfis := public._perfil_ativo();
+begin
+  if p_ligar and public._baixas_pendentes(auth.uid()) > 0 then raise exception 'Você tem serviço concluído há mais de 48 horas sem baixa do pagamento. Toque em "Recebi o pagamento" ou "Não recebi" para voltar a receber serviços.'; end if;
+  if me.user_id is null then raise exception 'Seu cadastro precisa estar aprovado'; end if;
+  if not me.recebe then raise exception 'Seu cadastro não está marcado para receber serviços'; end if;
+  update public.perfis set disponivel = coalesce(p_ligar,false), disponivel_em = now() where user_id = auth.uid();
+  if not coalesce(p_ligar,false) then
+    delete from public.localizacoes where user_id = auth.uid();
+    delete from public.disp_tokens where user_id = auth.uid();
+    perform 1 from public.servicos s
+     where s.id in (select c.servico_id from public.candidaturas c where c.prestador_id = auth.uid() and c.status = 'ativa')
+     order by s.id for update;
+    update public.candidaturas set status = 'desistiu' where prestador_id = auth.uid() and status = 'ativa';
+  end if;
+  return coalesce(p_ligar,false);
+end $function$
+
+;
+
+-- adm_alertas_pagamento()
+CREATE OR REPLACE FUNCTION public.adm_alertas_pagamento()
+ RETURNS TABLE(id uuid, numero bigint, tipo text, quem_enviou text, quem_pegou text, tel_enviou text, tel_pegou text, valor numeric, concluido_em timestamp with time zone, pago_em timestamp with time zone, pag_comprovante text, nao_recebi_em timestamp with time zone, nao_recebi_obs text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public.is_admin() then raise exception 'Apenas administradores'; end if;
+  return query
+    select s.id, s.numero, case when s.nao_recebi_em is not null then 'nao_recebi' else 'sem_baixa' end,
+           pe.nome, pp.nome, pe.telefone, pp.telefone, s.valor + coalesce(s.espera_valor,0) + public._multa_de(s), s.concluido_em, s.pago_em,
+           s.pag_comprovante, s.nao_recebi_em, s.nao_recebi_obs
+    from public.servicos s left join public.perfis pe on pe.user_id = s.criado_por left join public.perfis pp on pp.user_id = s.pego_por
+    where s.status = 'concluido' and s.recebido_em is null
+      and (s.nao_recebi_em is not null or s.concluido_em < now() - interval '48 hours')
+    order by (s.nao_recebi_em is not null) desc, s.concluido_em;
+end $function$
+
+;
+
 -- cfg_salvar(text,jsonb)
 CREATE OR REPLACE FUNCTION public.cfg_salvar(p_chave text, p_valor jsonb)
  RETURNS text
@@ -324,9 +486,12 @@ begin
                             'cobrar',coalesce((p_valor->>'cobrar')::boolean,(select (c.valor->>'cobrar')::boolean from public.config_sistema c where c.chave='creditos'),false),
                             'boas_vindas',greatest(coalesce((p_valor->>'boas_vindas')::numeric,(select (c.valor->>'boas_vindas')::numeric from public.config_sistema c where c.chave='creditos'),0),0));
   elsif p_chave = 'veiculos' then
-    v := jsonb_build_object('moto',coalesce((p_valor->>'moto')::boolean,false),'carro',coalesce((p_valor->>'carro')::boolean,false),
-                            'utilitario',coalesce((p_valor->>'utilitario')::boolean,false),'caminhao',coalesce((p_valor->>'caminhao')::boolean,false));
-    if not (v->>'moto')::boolean and not (v->>'carro')::boolean and not (v->>'utilitario')::boolean and not (v->>'caminhao')::boolean then
+    -- 96: todos os veículos da lista; o que não veio na tela fica como estava (app antigo não desliga os novos)
+    select jsonb_object_agg(k, coalesce((p_valor->>k)::boolean,
+             case when k in ('moto','carro','utilitario','caminhao') then false
+                  else coalesce((select (c.valor->>k)::boolean from public.config_sistema c where c.chave='veiculos'), false) end))
+      into v from unnest(public._veic_lista()) k;
+    if not exists (select 1 from jsonb_each_text(v) e where e.value::boolean) then
       raise exception 'Libere pelo menos um tipo de veículo'; end if;
   elsif p_chave = 'tabela_oficial' then
     if (p_valor->>'faixa1_km')::numeric not between 1 and 50
@@ -345,7 +510,7 @@ begin
                             'faixa2_km',(p_valor->>'faixa2_km')::numeric,'faixa2_valor',(p_valor->>'faixa2_valor')::numeric,
                             'por_km_acima',(p_valor->>'por_km_acima')::numeric,'ponto_extra',(p_valor->>'ponto_extra')::numeric,
                             'fator',jsonb_build_object('carro',(p_valor->'fator'->>'carro')::numeric,'utilitario',(p_valor->'fator'->>'utilitario')::numeric,
-                                                       'caminhao',(p_valor->'fator'->>'caminhao')::numeric)) || public._carro_tab(p_valor);
+                                                       'caminhao',(p_valor->'fator'->>'caminhao')::numeric)) || public._carro_tab(p_valor) || public._veic_tab(p_valor);
   else
     raise exception 'Configuração desconhecida';
   end if;

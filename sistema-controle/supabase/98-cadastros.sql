@@ -1,5 +1,8 @@
 -- 98-cadastros.sql — tela "Motoboys e motoristas › Cadastros" do admin (painel-cad, 26/12/2026)
--- Aplicar DEPOIS da 93 (e da 97, se existir; não depende dela). Reaplicável (pode rodar 2×): só create or replace.
+-- Ordem: 84..93 → 95 → 96 → 97 → 98. Não depende da 97 (pode vir antes ou depois dela). Reaplicável (pode rodar 2×):
+-- só create or replace. Veículos da 96: utilitario_medio e furgao entram nas contagens; "motorista" (_cad_tipo_tem) já é
+-- todo veículo que não é moto; documentos: a 96 não mudou o que é exigido (ANTT só para caminhão, igual a _cad_falta e
+-- a cadDocsNecessarios() no navegador).
 -- Não muda regra de negócio (quem pode pegar frete continua igual). Só acrescenta ao jsonb de adm_cadastros —
 -- todas as chaves antigas continuam lá com o mesmo significado (o app antigo usa ndocs/ndocs_nec/falta/kpis).
 --
@@ -23,13 +26,14 @@
 --   5. (2ª rodada) Filtros combinados, sem mudar a assinatura (o teste admin.sql confere a assinatura da 89):
 --      p_filtro pode ser um texto simples (como antes) OU um objeto JSON (texto começando com "{"):
 --        {"s": situação (mesmos valores de antes), "f": ["selfie","cnh","veiculo","validade","pix","dados","cnpj"] (o que falta),
---         "v": ["moto","carro","utilitario","caminhao"], "c": ["São Paulo", ...] (cidade, sem diferença de maiúscula/espaços),
+--         "v": ["moto","carro","utilitario","utilitario_medio","furgao","caminhao"] (os da 96; qualquer valor de perfis.veiculo),
+--         "c": ["São Paulo", ...] (cidade, sem diferença de maiúscula/espaços),
 --         "d": 7 | 30 (cadastrados nos últimos N dias), "o": "novos" | "antigos" | "nome" | "pend" (ordem)}
 --      Dentro de um grupo vale QUALQUER um (ou); entre grupos, TODOS (e). Uma chave que não existe = sem filtro.
 --      Com o banco ainda na 89 um p_filtro JSON não casa com nada (total 0) — o site só manda JSON depois de ver "contagens".
 --      Resposta ganha "contagens" (cada grupo contado com TODOS os outros filtros aplicados, menos o dele mesmo):
 --        sit {todos, pendente, aprovado_ok, aprovado_pend, recusado, bloqueado, aprovado, faltando, sem_docs},
---        falta {selfie, cnh, veiculo, validade, pix, dados, cnpj}, veic {moto, carro, utilitario, caminhao},
+--        falta {selfie, cnh, veiculo, validade, pix, dados, cnpj}, veic {moto, carro, utilitario, utilitario_medio, furgao, caminhao},
 --        cid [{c, n}] (até 40 cidades, mais cadastros primeiro), tipos {'' , motoboy, ...}, periodo {"7", "30", "tudo"}
 --      e "filtros" (o que o banco entendeu). kpis/tipos antigos continuam sobre a base inteira, como antes.
 begin;
@@ -150,7 +154,9 @@ begin
           'dados', count(*) filter (where fa_dados), 'cnpj', count(*) filter (where fa_cnpj))
         from m where m_tipo and m_sit and m_q and m_veic and m_cid and m_dias),
       'veic', (select jsonb_build_object('moto', count(*) filter (where veiculo = 'moto'), 'carro', count(*) filter (where veiculo = 'carro'),
-          'utilitario', count(*) filter (where veiculo = 'utilitario'), 'caminhao', count(*) filter (where veiculo = 'caminhao'))
+          'utilitario', count(*) filter (where veiculo = 'utilitario'),
+          'utilitario_medio', count(*) filter (where veiculo = 'utilitario_medio'), 'furgao', count(*) filter (where veiculo = 'furgao'),
+          'caminhao', count(*) filter (where veiculo = 'caminhao'))
         from m where m_tipo and m_sit and m_q and m_falta and m_cid and m_dias),
       'cid', coalesce((select jsonb_agg(jsonb_build_object('c', c, 'n', n) order by n desc, c) from (
           -- nome mais usado de cada cidade (sem diferença de maiúscula/espaços); as escolhidas entram mesmo fora das 40
