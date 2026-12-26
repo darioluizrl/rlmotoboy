@@ -67,7 +67,7 @@ begin
   if to_regprocedure('public.saude()') is not null then
     perform pg_temp.ok('saude() executável por anon', has_function_privilege('anon', 'public.saude()', 'execute'));
     execute 'select public.saude()' into r;
-    perform pg_temp.ok('saude() = ok + agora + migracao 92, sem mais nada', (r->>'ok')::boolean and r ? 'agora' and (r->>'migracao') = '92'
+    perform pg_temp.ok('saude() = ok + agora + migracao 93, sem mais nada', (r->>'ok')::boolean and r ? 'agora' and (r->>'migracao') = '93'
                        and (select array_agg(k order by k) from jsonb_object_keys(r) k) = array['agora','migracao','ok'], r::text);
   end if;
   foreach f in array array['public._proximos_lista(uuid,public.perfis,double precision,double precision)', 'public._pos_gravar(uuid,double precision,double precision)',

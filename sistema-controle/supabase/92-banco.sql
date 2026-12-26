@@ -579,7 +579,7 @@ language sql
 stable
 set search_path to ''
 as $function$
-  select jsonb_build_object('ok', true, 'agora', now(), 'migracao', 92);
+  select jsonb_build_object('ok', true, 'agora', now(), 'migracao', 93);
 $function$;
 revoke all on function public.saude() from public;
 grant execute on function public.saude() to anon, authenticated, service_role;

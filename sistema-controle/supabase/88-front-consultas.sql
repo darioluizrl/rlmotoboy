@@ -15,6 +15,9 @@
 -- índice pequeno (só aprovados) para achar o aprovado mais recente sem varrer a tabela: a busca vai do mais novo
 -- para o mais velho e para no primeiro que vale para mim (o "todos" já é o primeiro).
 create index if not exists comunicados_aprovados_dec_idx on public.comunicados (decidido_em desc) where status = 'aprovado';
+-- fiscal1: índice por destino (e destinatário) para o carimbo não varrer as mensagens diretas dos OUTROS usuários
+-- (com 5.000 mensagens diretas aprovadas para outros, a busca "até achar uma minha" custava ~19 ms por chamada no espelho)
+create index if not exists comunicados_aprovados_dest_idx on public.comunicados (destino, destino_user, decidido_em desc) where status = 'aprovado';
 
 create or replace function public.avisos_novos(p_depois bigint default 0)
  returns jsonb
@@ -25,11 +28,16 @@ as $function$
 declare uid uuid := auth.uid(); u bigint; cm bigint;
 begin
   if uid is null then return jsonb_build_object('ult', 0, 'itens', '[]'::jsonb); end if;
-  select coalesce((extract(epoch from c.decidido_em) * 1000)::bigint, 0) into cm
-    from public.comunicados c
-   where c.status = 'aprovado' and c.decidido_em is not null and public._alvo(c, uid)
-   order by c.decidido_em desc limit 1;
-  cm := coalesce(cm, 0);
+  -- = o decidido_em mais recente entre os aprovados em que public._alvo(c, uid) é verdadeiro, sem varrer os dos outros:
+  --   'todos' sempre; 'usuario' só o meu; 'envia'/'recebe' conforme o meu perfil (a mesma conta do _alvo)
+  select coalesce((extract(epoch from greatest(
+      (select max(c.decidido_em) from public.comunicados c where c.status = 'aprovado' and c.destino = 'todos'),
+      (select max(c.decidido_em) from public.comunicados c where c.status = 'aprovado' and c.destino = 'usuario' and c.destino_user = uid),
+      (select max(c.decidido_em) from public.comunicados c where c.status = 'aprovado' and c.destino = 'envia'
+         and exists (select 1 from public.perfis p where p.user_id = uid and coalesce(p.envia, p.tipo = 'contratante'))),
+      (select max(c.decidido_em) from public.comunicados c where c.status = 'aprovado' and c.destino = 'recebe'
+         and exists (select 1 from public.perfis p where p.user_id = uid and coalesce(p.recebe, p.tipo = 'prestador')))
+    )) * 1000)::bigint, 0) into cm;
   if coalesce(p_depois,0) < 0 then
     select coalesce(max(id),0) into u from public.avisos where user_id = uid;
     return jsonb_build_object('ult', u, 'itens', '[]'::jsonb, 'cm', cm);

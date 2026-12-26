@@ -1658,6 +1658,10 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 window.addEventListener("online",()=>lcAcordar(true));
 window.addEventListener("offline",()=>Object.values(LC).forEach(L=>lcAgendar(L,null)));
 function loadScriptT(src,ms){ return Promise.race([loadScript(src), new Promise((_,f)=>setTimeout(()=>f(new Error("tempo")),ms))]); }
+/* fiscal1: vigia do agendador — se o aviso de "voltou a ficar visível" ou "voltou a internet" se perder (WebView antiga,
+   aparelho que dormiu), nenhum laço fica parado para sempre: a cada 30 s religa o que está ligado, sem pedido no ar e sem relógio. */
+setInterval(()=>{ if(document.visibilityState!=="visible"||navigator.onLine===false) return;
+  Object.values(LC).forEach(L=>{ if(L.on&&!L.t&&!L.rod&&lcBase(L)) lcProximo(L); }); },30000);
 /* evita ficar preso no "Carregando..." pra sempre: se o pedido ao servidor não voltar em ms,
    desiste (rejeita) em vez de deixar o await pendurado indefinidamente numa conexão ruim */
 function pz(promise,ms){ return Promise.race([promise, new Promise((_,f)=>setTimeout(()=>f(new Error("tempo")),ms))]); }
@@ -1677,7 +1681,8 @@ async function initSupabase(){
   if(!window.supabase||!window.supabase.createClient){ telaCarregando(true); return null; }
   sbc=window.supabase.createClient(SB.url, SB.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}, global:{fetch:sbFetch}});
   if(window.RL_DEMO){ window.DEMO_SBC=sbc; window.DEMO_MM=MM; }
-  sbc.auth.onAuthStateChange((ev)=>{ if(ev==="PASSWORD_RECOVERY") telaLogin("nova");
+  sbc.auth.onAuthStateChange((ev)=>{ if(ev==="SIGNED_OUT") urlaLimpar();   /* fiscal1 */
+  if(ev==="PASSWORD_RECOVERY") telaLogin("nova");
     /* sessão que acabou sozinha (renovação recusada, saiu em outro aparelho): antes o app seguia aberto e tudo dava erro sem explicar */
     else if(ev==="SIGNED_OUT" && !window.RL_SAINDO && ((typeof S!=="undefined"&&S.uid)||(typeof PT!=="undefined"&&PT.uid)))
       faixaAviso("rlSessao","🔒 Sua sessão terminou. Toque aqui para entrar de novo.",()=>location.reload()); });
@@ -1781,7 +1786,7 @@ function emailCadastrar(){
     delete $("#ov").dataset.travado; closeModal(); toast("E-mail cadastrado ✅ Da próxima vez entre com "+a);
     const ub=$("#userBar span"); if(ub) ub.textContent="👤 "+a; };
 }
-async function sbSair(){ if(typeof ptEmServico==="function"&&ptEmServico()&&!PT.adm){ toast(PT_MSG_SERVICO); return; } lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} window.RL_SAINDO=true; try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
+async function sbSair(){ if(typeof ptEmServico==="function"&&ptEmServico()&&!PT.adm){ toast(PT_MSG_SERVICO); return; } lsSet("rl_modo_moto",""); try{ if(window.SPNativo){ SPNativo.desligar(); await sbc.rpc("disp_token_apagar"); } }catch(e){} window.RL_SAINDO=true; urlaLimpar(); try{ await sbc.auth.signOut(); }catch(e){} location.hash=""; location.reload(); }
 function telaLogin(modo, email){
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="400px";
   const CT_=!!window.RL_CENTRAL;
@@ -2180,6 +2185,8 @@ function urlaGuardar(k,u){ const x={u,exp:Date.now()+URLA.prazo*1000}; URLA.mem.
   try{ const t=JSON.parse(sessionStorage.getItem(URLA.chave)||"{}"), ag=Date.now(); for(const kk in t) if(!t[kk]||t[kk].exp<ag) delete t[kk];
     t[k]=x; const ks=Object.keys(t); if(ks.length>300) ks.sort((a,b)=>t[a].exp-t[b].exp).slice(0,ks.length-300).forEach(z=>delete t[z]);
     sessionStorage.setItem(URLA.chave,JSON.stringify(t)); }catch(e){} }
+/* fiscal1: ao sair da conta (ou a sessão acabar) apaga as URLs guardadas: quem entrar depois nesta aba não acha endereço de documento de outra pessoa */
+function urlaLimpar(){ try{ URLA.mem.clear(); URLA.sem.clear(); sessionStorage.removeItem(URLA.chave); }catch(e){} }
 /* {caminho: url} para os que deu certo; caminho que não existe/sem acesso fica de fora (e não é pedido de novo por 10 min) */
 async function urlsAssinadas(bucket, caminhos){
   const out={}, falta=[], uid=urlaUid(), ag=Date.now();
@@ -2452,7 +2459,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 document.addEventListener("click",()=>{ try{ if("Notification" in window && Notification.permission==="default" && !AV.pediu){ AV.pediu=true; Notification.requestPermission(); } }catch(e){} },{once:true});
 /* avisos: 8 s → 20 s com a tela à vista. Escondido: no app Android para (o serviço nativo avisa quem está Disponível e
    a WebView não mostra notificação); no navegador segue a cada 60 s (era 30 s) para a notificação do computador. */
-laco("avisos",avBuscar,{ms:20000,oculto:()=>window.SPNativo?0:60000,ini:()=>2000+Math.random()*3000,
+laco("avisos",avBuscar,{ms:20000,oculto:()=>{ try{ return window.SPNativo&&SPNativo.ligado&&SPNativo.ligado()?0:60000; }catch(e){ return 60000; } },ini:()=>2000+Math.random()*3000,
   depois:(L,ok)=>{ if(ok) faixaAviso("rlLento",""); else if(L.falhas>=2&&navigator.onLine!==false&&AV.uid) faixaAviso("rlLento","⏳ O servidor está demorando para responder. O app tenta de novo sozinho."); }});
 
 /* ---------- Ocorrências: histórico e score de cada usuário (só administradores) ----------
@@ -4666,10 +4673,15 @@ async function mmBuscarMotoboys(){
   else {
     const naoLivre=new Set(), novos=[];
     D.l.forEach(a=>{ const x=MM.byId.get(a[0]); if(a[4]!==2) naoLivre.add(a[0]); if(x) mmDeLinha(a,x); else novos.push(a[0]); });
-    MM.byId.forEach((x,id)=>{ if(x.situacao!=="livre"&&!naoLivre.has(id)){ x.situacao="livre"; x.servico_numero=x.servico_id=x.rastreio_ver=null; } });
+    /* fiscal1: quem estava em serviço/escolhido e não veio = o frete terminou, foi cancelado ou ele desistiu. A linha nova dele
+       (posição de localizacoes, livre) ou a saída do mapa (não estava Disponível) vem pelo mesmo pedido dos que ele não conhecia. */
+    const acabou=[]; MM.byId.forEach((x,id)=>{ if(x.situacao!=="livre"&&!naoLivre.has(id)) acabou.push(id); });
     (D.saiu||[]).forEach(id=>MM.byId.delete(id));
-    if(novos.length){ const n=await sbc.rpc("adm_motoboys_v2",{p_desde:MM.desde,p_ids:novos.slice(0,500)});
-      if(!n.error&&n.data&&Array.isArray(n.data.l)) n.data.l.forEach(a=>MM.byId.set(a[0],mmDeLinha(a))); }
+    const pedir=[...novos,...acabou.filter(id=>MM.byId.has(id))].slice(0,500);
+    if(pedir.length){ const n=await sbc.rpc("adm_motoboys_v2",{p_desde:MM.desde,p_ids:pedir});
+      if(!n.error&&n.data&&Array.isArray(n.data.l)){ const veio=new Set(); n.data.l.forEach(a=>{ veio.add(a[0]); MM.byId.set(a[0],mmDeLinha(a)); });
+        acabou.forEach(id=>{ if(!veio.has(id)) MM.byId.delete(id); }); }
+      else acabou.forEach(id=>{ const x=MM.byId.get(id); if(x){ x.situacao="livre"; x.servico_numero=x.servico_id=x.rastreio_ver=null; } }); }
   }
   /* lista cortada no limite: quem entra e sai do corte não dá para acompanhar só pelo que mudou — próxima vez, inteira */
   MM.desde=D.cortado?null:D.agora; MM.agora=new Date(D.agora); MM.tot=D; return {};
