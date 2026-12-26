@@ -1,50 +1,97 @@
--- 95 · Tabela própria do utilitário leve (Fiorino, picapes e similares, até 550 kg)
--- Pedido do Dário em 26/12/2026:
---   até 30 km R$ 150; acima de 30 km + R$ 3 por km que passar (60 km = 150 + 30 × 3 = R$ 240);
---   parada extra R$ 10 a partir do segundo endereço de entrega (3º endereço contando a retirada).
--- Como fica: tabela_oficial ganha "veic_tab", uma tabela por veículo { ate_km, valor, por_km, ponto_extra }.
--- Quem tem tabela própria em veic_tab deixa de usar o multiplicador (fator) da moto.
--- O carro continua com carro_tab (conta diferente: km total × valor/km). Nada muda para moto, carro e caminhão.
--- Não grava nada em config_sistema: o valor do utilitário vem do padrão abaixo até o dono salvar a tela da tabela.
--- Não libera o utilitário: isso continua na chave "veiculos" (utilitario: false).
+-- 95 · Tabela própria por veículo: utilitário leve, utilitário médio e Iveco/Master baú (pedido do Dário, 26/12/2026)
+--   Utilitário leve (Fiorino, picapes, até 550 kg): até 30 km R$ 150; acima, + R$ 3 por km que passar; parada extra R$ 10.
+--     Exemplo dele: 60 km = 150 + 30 × 3 = R$ 240.
+--   Utilitário médio (HR, Bongo, van, até 1.500 kg): até 30 km R$ 220; acima, + R$ 4 por km; parada extra R$ 25.
+--   Iveco, Master baú (até 1.800/2.000 kg): até 30 km R$ 320; acima, + R$ 5 por km; parada extra R$ 25.
+--   Parada extra = cada entrega depois da primeira (do 3º endereço em diante contando a retirada), como no carro.
+-- Como fica: tabela_oficial ganha "veic_tab", um bloco por veículo com a tabela, o nome, a descrição e as regras (as regras
+-- são usadas pela 96). Quem tem tabela própria (ate_km e valor) deixa de usar o multiplicador (fator) da moto.
+-- Moto e carro: preço igual ao de hoje (o carro continua com carro_tab: km total × R$ 3). Caminhão: a combinar, sem tabela.
+-- Não grava nada em config_sistema: os valores vêm do padrão abaixo até o dono salvar a tela da tabela.
+-- Não libera veículo nenhum: isso continua na chave "veiculos".
 
--- padrão do servidor (igual ao SP_VEIC_PADRAO do app)
+-- padrão do servidor (igual ao SP_VEIC_PADRAO do app). Cada veículo: o padrão por baixo e o que o dono salvou por cima.
+create or replace function public._veic_padrao()
+ returns jsonb language sql immutable set search_path to 'public'
+as $function$
+  select jsonb_build_object(
+    'carro', jsonb_build_object('nome','Carro de passeio','espera_min',20,'espera_valor',0.4,'taxa_cancel',30,'multa_atraso',20,
+                                'retorno_pct',50,'ajudante',70),
+    'utilitario', jsonb_build_object('nome','Utilitário leve','descricao','Fiorino, picapes e similares · até 550 kg',
+                                'ate_km',30,'valor',150,'por_km',3,'ponto_extra',10,'espera_min',30,'espera_valor',0.5,
+                                'taxa_cancel',40,'multa_atraso',30,'retorno_pct',50,'ajudante',70),
+    'utilitario_medio', jsonb_build_object('nome','Utilitário médio','descricao','HR, Bongo, van e similares · até 1.500 kg',
+                                'ate_km',30,'valor',220,'por_km',4,'ponto_extra',25,'espera_min',30,'espera_valor',0.5,
+                                'taxa_cancel',50,'multa_atraso',50,'retorno_pct',50,'ajudante',70),
+    'furgao', jsonb_build_object('nome','Iveco, Master baú','descricao','Específico · até 1.800/2.000 kg',
+                                'ate_km',30,'valor',320,'por_km',5,'ponto_extra',25,'espera_min',30,'espera_valor',0.5,
+                                'taxa_cancel',50,'multa_atraso',50,'retorno_pct',50,'ajudante',70),
+    'caminhao', jsonb_build_object('nome','Caminhão','descricao','3/4, truck, carretas · valor a combinar entre as partes',
+                                'multa_atraso',50));
+$function$;
+revoke all on function public._veic_padrao() from public, anon, authenticated;
+
 create or replace function public._tab_oficial()
  returns jsonb language sql stable security definer set search_path to 'public'
 as $function$
+  with c as (select valor from public.config_sistema where chave = 'tabela_oficial'),
+       vt as (select case when jsonb_typeof((select valor->'veic_tab' from c)) = 'object' then (select valor->'veic_tab' from c)
+                          else '{}'::jsonb end as g)
   select jsonb_build_object('faixa1_km',6,'faixa1_valor',20,'faixa2_km',16,'faixa2_valor',25,'por_km_acima',1.5,'ponto_extra',2,
            'fator', jsonb_build_object('moto',1,'carro',1.8,'utilitario',2.5,'caminhao',4))
-         || coalesce((select valor - 'fator' - 'veic_tab' from public.config_sistema where chave = 'tabela_oficial'), '{}'::jsonb)
+         || coalesce((select valor - 'fator' - 'veic_tab' from c), '{}'::jsonb)
          || jsonb_build_object('fator', jsonb_build_object('moto',1,'carro',1.8,'utilitario',2.5,'caminhao',4)
-              || coalesce((select valor->'fator' from public.config_sistema where chave = 'tabela_oficial'), '{}'::jsonb))
-         || jsonb_build_object('veic_tab', jsonb_build_object('utilitario', jsonb_build_object('ate_km',30,'valor',150,'por_km',3,'ponto_extra',10))
-              || coalesce((select valor->'veic_tab' from public.config_sistema where chave = 'tabela_oficial'
-                            and jsonb_typeof(valor->'veic_tab') = 'object'), '{}'::jsonb));
+              || coalesce((select valor->'fator' from c), '{}'::jsonb))
+         || jsonb_build_object('veic_tab', (
+              select coalesce(jsonb_object_agg(k, coalesce(public._veic_padrao()->k, '{}'::jsonb)
+                                  || case when jsonb_typeof(vt.g->k) = 'object' then vt.g->k else '{}'::jsonb end), '{}'::jsonb)
+              from vt, (select jsonb_object_keys(public._veic_padrao()) k union select jsonb_object_keys(vt.g) from vt) ks));
 $function$;
 
--- valida o que a tela manda; sem "veic_tab" no que chegou, mantém o que já estava gravado (app antigo não apaga)
+-- valida o que a tela manda. Veículo que não veio fica como estava; sem "veic_tab", mantém tudo (app antigo não apaga).
+-- Campo com null volta ao padrão.
 create or replace function public._veic_tab(p jsonb)
  returns jsonb language plpgsql security definer set search_path to 'public'
 as $function$
-declare r jsonb := '{}'::jsonb; k text; c jsonb;
+declare r jsonb; k text; c jsonb; f text; x numeric; e jsonb; tem_tab boolean;
 begin
-  if p ? 'veic_tab' then
-    if jsonb_typeof(p->'veic_tab') <> 'object' then raise exception 'Tabela por veículo inválida.'; end if;
-    for k, c in select * from jsonb_each(p->'veic_tab') loop
-      if k not in ('utilitario','caminhao') then raise exception 'Veículo sem tabela própria: %', k; end if;
-      if jsonb_typeof(c) <> 'object'
-         or coalesce((c->>'ate_km')::numeric, -1) not between 1 and 200
-         or coalesce((c->>'valor')::numeric, -1) not between 1 and 5000
-         or coalesce((c->>'por_km')::numeric, -1) not between 0 and 100
-         or coalesce((c->>'ponto_extra')::numeric, -1) not between 0 and 500 then
-        raise exception 'Valores da tabela do utilitário inválidos. Confira km, valor, valor por km e parada extra.'; end if;
-      r := r || jsonb_build_object(k, jsonb_build_object('ate_km',(c->>'ate_km')::numeric,'valor',(c->>'valor')::numeric,
-                                                         'por_km',(c->>'por_km')::numeric,'ponto_extra',(c->>'ponto_extra')::numeric));
-    end loop;
-    return jsonb_build_object('veic_tab', r);
+  r := coalesce((select case when jsonb_typeof(valor->'veic_tab') = 'object' then valor->'veic_tab' end
+                 from public.config_sistema where chave='tabela_oficial'), '{}'::jsonb);
+  if not (p ? 'veic_tab') then
+    return case when r = '{}'::jsonb then '{}'::jsonb else jsonb_build_object('veic_tab', r) end;
   end if;
-  return coalesce((select jsonb_build_object('veic_tab', valor->'veic_tab') from public.config_sistema
-                    where chave='tabela_oficial' and valor ? 'veic_tab'), '{}'::jsonb);
+  if jsonb_typeof(p->'veic_tab') <> 'object' then raise exception 'Tabela por veículo inválida.'; end if;
+  for k, c in select * from jsonb_each(p->'veic_tab') loop
+    if k not in ('carro','utilitario','utilitario_medio','furgao','caminhao') then raise exception 'Veículo sem tabela própria: %', k; end if;
+    if jsonb_typeof(c) <> 'object' then raise exception 'Tabela do veículo % inválida.', k; end if;
+    e := '{}'::jsonb;
+    foreach f in array array['ate_km','valor','por_km','ponto_extra','espera_min','espera_valor','taxa_cancel','multa_atraso','retorno_pct','ajudante'] loop
+      if c ? f and jsonb_typeof(c->f) <> 'null' then
+        begin x := (c->>f)::numeric; exception when others then x := null; end;
+        if x is null
+           or f = 'ate_km' and x not between 1 and 200 or f = 'valor' and x not between 1 and 5000
+           or f = 'por_km' and x not between 0 and 100 or f = 'ponto_extra' and x not between 0 and 500
+           or f = 'espera_min' and (x not between 0 and 240 or x <> trunc(x)) or f = 'espera_valor' and x not between 0 and 50
+           or f in ('taxa_cancel','multa_atraso','ajudante') and x not between 0 and 1000 or f = 'retorno_pct' and x not between 0 and 100 then
+          raise exception 'Valor inválido na tabela de % (%).', coalesce(public._veic_padrao()->k->>'nome', k), f; end if;
+        e := e || jsonb_build_object(f, x);
+      end if;
+    end loop;
+    foreach f in array array['nome','descricao'] loop
+      if c ? f and jsonb_typeof(c->f) = 'string' and btrim(c->>f) <> '' then
+        x := case f when 'nome' then 40 else 120 end;
+        if length(btrim(c->>f)) > x then raise exception 'Texto muito longo na tabela de %.', k; end if;
+        e := e || jsonb_build_object(f, btrim(c->>f));
+      end if;
+    end loop;
+    tem_tab := e ? 'ate_km' or e ? 'valor' or e ? 'por_km' or e ? 'ponto_extra';
+    if k in ('carro','caminhao') and tem_tab then
+      raise exception 'O preço de % não é por esta tabela.', k; end if;
+    if k not in ('carro','caminhao') and not (e ? 'ate_km' and e ? 'valor' and e ? 'por_km' and e ? 'ponto_extra') then
+      raise exception 'Preencha km, valor, valor por km e parada extra de %.', coalesce(public._veic_padrao()->k->>'nome', k); end if;
+    r := r || jsonb_build_object(k, e);
+  end loop;
+  return jsonb_build_object('veic_tab', r);
 end $function$;
 revoke all on function public._veic_tab(jsonb) from public, anon, authenticated;
 
@@ -59,8 +106,8 @@ begin
                  else greatest((ct->>'valor')::numeric, kc * (ct->>'por_km')::numeric) end;
     return ceil(base) + (ct->>'ponto_extra')::numeric * greatest(coalesce(p_paradas,1) - 1, 0);
   end if;
-  -- tabela própria (utilitário): valor fixo até ate_km; acima, + por_km por km que passar
-  if jsonb_typeof(vt) = 'object' then
+  -- tabela própria (utilitários, Iveco/Master): valor fixo até ate_km; acima, + por_km por km que passar
+  if vt ? 'ate_km' and vt ? 'valor' then
     base := (vt->>'valor')::numeric + greatest(kc - (vt->>'ate_km')::numeric, 0) * (vt->>'por_km')::numeric;
     return ceil(base) + (vt->>'ponto_extra')::numeric * greatest(coalesce(p_paradas,1) - 1, 0);
   end if;
