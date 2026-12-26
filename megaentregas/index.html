@@ -1142,15 +1142,10 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
             <div><span class="l">🚗 Acima disso</span><span>R$</span><input type="number" step="0.01" id="stCKm"><span class="muted small">por km rodado (conta do 1º ao último km)</span></div>
             <div><span class="l">📍 Parada extra</span><span>+ R$</span><input type="number" step="0.01" id="stCPonto"><span class="muted small">por parada, a partir do 3º endereço</span></div>
           </div>
-          <div style="font-weight:700;margin:14px 0 6px">🚐 Utilitário leve <span class="muted small" style="font-weight:500">— Fiorino, picapes e similares, até 550 kg · tabela própria</span></div>
-          <div class="sp-tabcfg">
-            <div><span class="l">🚐 Até</span><input type="number" step="0.1" id="stUAte"><span>km →</span><span>R$</span><input type="number" step="0.01" id="stUVal"></div>
-            <div><span class="l">🚐 Acima disso</span><span>+ R$</span><input type="number" step="0.01" id="stUKm"><span class="muted small">por km que passar</span></div>
-            <div><span class="l">📍 Parada extra</span><span>+ R$</span><input type="number" step="0.01" id="stUPonto"><span class="muted small">por parada, a partir do 3º endereço</span></div>
-          </div>
-          <div style="font-weight:700;margin:14px 0 6px">Outros veículos <span class="muted small" style="font-weight:500">— valor da moto multiplicado</span></div>
+          <div id="stVeic"></div>
+          <div style="font-weight:700;margin:14px 0 6px">🚛 Caminhão <span class="muted small" style="font-weight:500">— 3/4, truck, carretas: valor a combinar. Continua desligado, porque o app ainda só trabalha com preço fixo.</span></div>
           <div class="sp-fatores">
-            <label>🚚 Caminhão ×<input type="number" step="0.1" id="stFCam"></label>
+            <label>🚛 Caminhão × moto (enquanto não tem tabela)<input type="number" step="0.1" id="stFCam"></label>
           </div>
           <div style="font-weight:700;margin:14px 0 6px">Como fica <span class="muted small" style="font-weight:500">— 1 entrega</span></div>
           <div class="tbl-wrap"><table id="stEx" class="sp-ex"></table></div>
@@ -1922,10 +1917,10 @@ function cadTipoTem(p,k){
   if(k==="ambos")    return ptEnvia(p) && ptRecebe(p);
   return true;
 }
-const CAD_VEIC={moto:"Moto", carro:"Carro", utilitario:"Utilitário", caminhao:"Caminhão"};
-const VEIC_ICO={moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"};
+const CAD_VEIC={moto:"Moto", carro:"Carro", utilitario:"Utilitário leve", utilitario_medio:"Utilitário médio", furgao:"Iveco/Master baú", caminhao:"Caminhão"};
+const VEIC_ICO={moto:"🏍",carro:"🚗",utilitario:"🛻",utilitario_medio:"🚐",furgao:"🚚",caminhao:"🚛"};
 /* que tipos de serviço cada veículo atende (igual ao banco) */
-const VEIC_COMPAT={moto:["moto"],carro:["carro"],utilitario:["carro","utilitario"],caminhao:["utilitario","caminhao"]};
+const VEIC_COMPAT={moto:["moto"],carro:["carro"],utilitario:["carro","utilitario"],utilitario_medio:["utilitario","utilitario_medio"],furgao:["utilitario_medio","furgao"],caminhao:["furgao","caminhao"]};
 /* veículos liberados pelo dono (começa só com moto) */
 let VEICL=null;
 async function veicLib(forcar){ if(VEICL&&!forcar) return VEICL; try{ const r=await sbc.rpc("veiculos_liberados"); VEICL=r.data||{moto:true}; }catch(e){ VEICL=VEICL||{moto:true}; } return VEICL; }
@@ -2027,7 +2022,7 @@ async function verComoMotoboy(){
   await portal(data.session);
 }
 /* equipe (dono/admin) solta e pega serviço sem o cadastro de motoboy: só escolhe o veículo */
-const EQ_VEIC=[["moto","🏍️ Moto"],["carro","🚗 Carro"],["utilitario","🚐 Utilitário"],["caminhao","🚚 Caminhão"]];
+const EQ_VEIC=[["moto","🏍️ Moto"],["carro","🚗 Carro"],["utilitario","🛻 Utilitário leve"],["utilitario_medio","🚐 Utilitário médio"],["furgao","🚚 Iveco/Master baú"],["caminhao","🚛 Caminhão"]];
 function equipeVeiculo(primeira){
   const atual=(PT.p&&PT.p.veiculo)||"moto";
   openModal(`<div class="modal-h">${primeira?"Soltar e pegar serviço":"Meu veículo"}</div><div class="modal-b" style="grid-template-columns:1fr">
@@ -2688,7 +2683,7 @@ const PT_ICO={enviar:PT_SVG('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l
   receber:PT_SVG('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),cadastro:PT_SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')};
 async function ptApp(){
   const box=$("#loginBox"); box.style.maxWidth="980px";
-  try{ const r=await (PTA.cfgP||sbc.from("config_sistema").select("chave,valor")); PTA.cfgP=null; (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="mapa") mapaCfgGuardar(x.valor); if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial") PTA.tab=x.valor; if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
+  try{ const r=await (PTA.cfgP||sbc.from("config_sistema").select("chave,valor")); PTA.cfgP=null; (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="mapa") mapaCfgGuardar(x.valor); if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial"){ PTA.tab=x.valor; spNomesVeic(); } if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
   const p=PT.p, abas=[]; if(ptEnvia(p)) abas.push(["enviar","Enviar serviço","Enviar"]); if(ptEnvia(p)&&p.gestao) abas.push(["gestao","Gestão","Gestão"]); if(ptRecebe(p)) abas.push(["receber","Serviços perto de mim","Serviços"]); abas.push(["cadastro","Meu cadastro","Cadastro"]);
   if(!PTA.aba || !abas.some(a=>a[0]===PTA.aba)) PTA.aba=abas[0][0];
   box.innerHTML=`<div class="pt-fixo">`+portalTopo()+`<div class="pt-abas">${abas.map(([k,l,c])=>`<button class="pt-aba${PTA.aba===k?" on":""}" data-a="${k}" onclick="ptAba('${k}')"><span class="pt-ic">${PT_ICO[k]}</span><span class="lb-l">${l}</span><span class="lb-s">${c}</span></button>`).join("")}</div></div><div id="ptConteudo"></div>`;
@@ -2780,7 +2775,7 @@ function gsCSV(){
 function ptEnviarTela(){
   const c=$("#ptConteudo"); PTA.rota=null; PTA.foco=null; clearTimeout(PTA.tAuto);
   setTimeout(ptBloqCarregar,0);
-  const ICV={moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}, CV={moto:"Moto",carro:"Carro",utilitario:"Utilit.",caminhao:"Caminhão"};
+  const ICV=VEIC_ICO, CV={moto:"Moto",carro:"Carro",utilitario:"Leve",utilitario_medio:"Médio",furgao:"Iveco/Master",caminhao:"Caminhão"};
   c.innerHTML=`<div class="pt-env pt-env2">
     <div id="peBloq"></div>
     <div id="peAgora"></div>
@@ -2802,7 +2797,9 @@ function ptEnviarTela(){
       <input type="datetime-local" class="pt-in" id="peAg" style="display:${PTA.quando==="agendar"?"":"none"};margin-top:2px" onchange="ptSujo()">
       <p class="muted small" id="peAgDica" style="display:${PTA.quando==="agendar"?"":"none"};margin:0">📅 Agendado: o <b>primeiro motoboy que aceitar</b> já fica com o serviço. Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
       <div class="pt-tog"><div class="pt-enc"><span>🔁 Retorno</span><button type="button" id="peRetT" class="pt-sw ${PTA.retorno?"on":""}" role="switch" aria-checked="${!!PTA.retorno}" onclick="ptRetSet(!PTA.retorno)"></button></div><div class="pt-enc"><span>⚡ Encaixe</span><button type="button" id="peEncT" class="pt-sw ${PTA.encaixeEsc?"on":""}" role="switch" aria-checked="${!!PTA.encaixeEsc}" onclick="ptEncSet(!PTA.encaixeEsc)"></button></div></div>
-      <div class="muted small pt-togh ${PTA.retorno?"on":""}" id="peRetH">No final, volta para o <b>mesmo endereço da retirada</b>.</div>
+      <div class="muted small pt-togh ${PTA.retorno?"on":""}" id="peRetH">No final, volta para o <b>mesmo endereço da retirada</b>.<span id="peRetP"></span></div>
+      <div class="pt-tog" id="peAjBox"><div class="pt-enc"><span>👷 Precisa de ajudante</span><button type="button" id="peAjT" class="pt-sw ${PTA.ajudante?"on":""}" role="switch" aria-checked="${!!PTA.ajudante}" onclick="ptAjSet(!PTA.ajudante)"></button></div></div>
+      <div class="muted small" id="peVeiNota"></div>
       <div class="muted small pt-togh ${PTA.encaixeEsc?"on":""}" id="peEncH">${PTA.encaixeEsc?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido.":"Só motoboys livres veem este serviço."}</div>
       <details class="pt-obs"><summary>Observação para o motoboy (opcional)</summary><textarea id="peObs" maxlength="500" rows="2" class="pt-in" placeholder="Ex.: caixa pequena, falar com a recepção"></textarea></details>
       <p class="small" id="peErr" style="color:#ff8a80;margin:0"></p>
@@ -2811,7 +2808,7 @@ function ptEnviarTela(){
   </div>
   <div class="pt-veu" id="peVeu" onclick="ptDet(false)"></div>
   <div class="pt-bar" id="peBar"><div class="pt-bar-i" onclick="ptDet(true)"><small id="peBarK">Informe retirada e entrega</small><b id="peBarV">R$ —</b></div><button type="button" class="btn pt-go" id="peSoltar" onclick="ptSoltar()">Soltar serviço</button></div>`;
-  ptAddParada(); ptMeus(); ptBar(); try{ spSalvCarregar(); }catch(e){}
+  ptAddParada(); ptMeus(); ptBar(); ptVeicNota(); try{ spSalvCarregar(); }catch(e){}
 }
 
 /* ---------- Favoritos: serviços (O.S.) salvos para repetir com um toque ---------- */
@@ -2974,32 +2971,54 @@ function ptManual(){ const n=ptRows().length-1; if(n>=2&&PTA.otim!==false){ PTA.
 function ptMover(btn,d){ const rows=ptRows(), i=rows.findIndex(r=>r.ext===btn.closest(".pt-ext")), j=i+d; if(i<0||j<0||j>=rows.length) return;
   const a=ptLerRow(rows[i]), b=ptLerRow(rows[j]); ptEscRow(rows[i],b); ptEscRow(rows[j],a); ptManual(); const f=rows[j].inp; if(f&&f.scrollIntoView) f.scrollIntoView({block:"nearest",behavior:"smooth"}); }
 function ptInverter(){ const rows=ptRows(); if(rows.length<2) return; const v=rows.map(ptLerRow).reverse(); rows.forEach((r,i)=>ptEscRow(r,v[i])); ptManual(); toast("Endereços invertidos"); }
-function ptVeic(v){ PTA.veic=v; document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota){ ptMostrarRes(); PTA.extra=0; setTimeout(()=>ptAuto(false),50); } }
+function ptVeic(v){ PTA.veic=v; ptVeicNota(); document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota){ ptMostrarRes(); PTA.extra=0; setTimeout(()=>ptAuto(false),50); } }
 function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; const d=$("#peAgDica"); if(d) d.style.display=q==="agendar"?"":"none"; }
 function ptSujo(){ { const fv=$("#peFav"); if(fv&&fv.classList.contains("on")){ fv.classList.remove("on"); fv.textContent="☆ Favoritar"; } const R=ptRows(); const semMv=R.length<=2; R.forEach((r,i)=>{ r.ext.classList.toggle("sem-mv",semMv); const bs=r.ext.querySelectorAll(".pt-mv"); if(bs[0]) bs[0].disabled=i===0; if(bs[1]) bs[1].disabled=i===R.length-1; }); } const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
   ptLinhas(); ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ r.classList.remove("aberto"); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } const v=$("#peVeu"); if(v) v.classList.remove("on"); ptBar(); }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
 const SP_CARRO_PADRAO={ate_km:23,valor:70,por_km:3,ponto_extra:5};
 /* veículos com tabela própria: valor fixo até N km; acima, + valor por km que passar; parada extra própria */
-const SP_VEIC_PADRAO={utilitario:{ate_km:30,valor:150,por_km:3,ponto_extra:10}};
+const SP_VEIC_PADRAO={
+  carro:{nome:"Carro de passeio",espera_min:20,espera_valor:0.4,taxa_cancel:30,multa_atraso:20,retorno_pct:50,ajudante:70},
+  utilitario:{nome:"Utilitário leve",descricao:"Fiorino, picapes e similares · até 550 kg",ate_km:30,valor:150,por_km:3,ponto_extra:10,espera_min:30,espera_valor:0.5,taxa_cancel:40,multa_atraso:30,retorno_pct:50,ajudante:70},
+  utilitario_medio:{nome:"Utilitário médio",descricao:"HR, Bongo, van e similares · até 1.500 kg",ate_km:30,valor:220,por_km:4,ponto_extra:25,espera_min:30,espera_valor:0.5,taxa_cancel:50,multa_atraso:50,retorno_pct:50,ajudante:70},
+  furgao:{nome:"Iveco, Master baú",descricao:"Específico · até 1.800/2.000 kg",ate_km:30,valor:320,por_km:5,ponto_extra:25,espera_min:30,espera_valor:0.5,taxa_cancel:50,multa_atraso:50,retorno_pct:50,ajudante:70},
+  caminhao:{nome:"Caminhão",descricao:"3/4, truck, carretas · valor a combinar entre as partes",multa_atraso:50}};
 const SP_TAB_PADRAO={carro_tab:SP_CARRO_PADRAO,veic_tab:SP_VEIC_PADRAO,faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{moto:1,carro:1.8,utilitario:2.5,caminhao:4}};
-function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_TAB_PADRAO,...t,carro_tab:{...SP_CARRO_PADRAO,...(t.carro_tab||{})},veic_tab:{...SP_VEIC_PADRAO,...(t.veic_tab||{})},fator:{...SP_TAB_PADRAO.fator,...(t.fator||{}),moto:1}}; }
+/* nome que o dono deu a cada veículo na tabela */
+function spNomesVeic(){ try{ const VT=spTab().veic_tab; Object.keys(VT).forEach(k=>{ if(CAD_VEIC[k]&&VT[k].nome&&k!=="carro") CAD_VEIC[k]=VT[k].nome; }); }catch(e){} }
+function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_TAB_PADRAO,...t,carro_tab:{...SP_CARRO_PADRAO,...(t.carro_tab||{})},veic_tab:Object.fromEntries([...new Set([...Object.keys(SP_VEIC_PADRAO),...Object.keys(t.veic_tab||{})])].map(k=>[k,{...(SP_VEIC_PADRAO[k]||{}),...((t.veic_tab||{})[k]||{})}])),fator:{...SP_TAB_PADRAO.fator,...(t.fator||{}),moto:1}}; }
 /* carro de passeio tem tabela própria: valor fixo até N km; acima, km total × valor/km; parada extra própria */
 function spBaseCarro(kc,C){ return kc<=C.ate_km?C.valor:Math.max(C.valor,kc*C.por_km); }
 function spBaseVeic(kc,V){ return V.valor+Math.max(kc-V.ate_km,0)*V.por_km; }
 function spBase(kc,T){ return kc<=T.faixa1_km?T.faixa1_valor:kc<=T.faixa2_km?T.faixa2_valor:Math.max(T.faixa2_valor,kc*T.por_km_acima); }
 const SP_VIAGEM_KM=90, SP_VIAGEM_VALOR_KM=1;
-function spPreco(km,nParadas,v,t,enc){ const T=spTab(t), kc=kmCobrado(km); if(enc===true&&Number(km)>SP_VIAGEM_KM) return kc*SP_VIAGEM_VALOR_KM; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); const V=T.veic_tab[v]; if(V) return Math.ceil(spBaseVeic(kc,V))+V.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
+function spPrecoBase(km,nParadas,v,T){ const kc=kmCobrado(km); if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); const V=T.veic_tab[v]; if(V&&V.ate_km!=null&&V.valor!=null) return Math.ceil(spBaseVeic(kc,V))+V.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
+/* retorno: X% do frete de ida, nunca menos que a mínima do veículo (só veículo com retorno_pct; moto: o km da volta entra no km) */
+function spRetorno(v,ida,T){ const V=T.veic_tab[v]||{}; if(V.retorno_pct==null) return null; const min=v==="carro"?T.carro_tab.valor:(V.valor||0); return Math.max(Math.ceil(ida*V.retorno_pct/100),min); }
+const spTemRet=(v,T)=>!!(T.veic_tab[v]&&T.veic_tab[v].retorno_pct!=null), spAjud=(v,T)=>(T.veic_tab[v]&&T.veic_tab[v].ajudante!=null)?Number(T.veic_tab[v].ajudante):null;
+/* x = {ret, kmIda, aj}: com retorno, nParadas conta a volta como última parada */
+function spPreco(km,nParadas,v,t,enc,x){ const T=spTab(t); x=x||{}; let b;
+  if(enc===true&&Number(km)>SP_VIAGEM_KM) b=kmCobrado(km)*SP_VIAGEM_VALOR_KM;
+  else if(x.ret&&(nParadas||1)>=2&&spTemRet(v,T)&&x.kmIda>0){ const ida=spPrecoBase(x.kmIda,nParadas-1,v,T); b=ida+spRetorno(v,ida,T); }
+  else b=spPrecoBase(km,nParadas,v,T);
+  if(x.aj&&spAjud(v,T)!=null) b+=spAjud(v,T);
+  return b; }
 const brN=n=>String(n).replace(".",",");
-function spDetalhe(km,nParadas,v,enc){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
+function spDetalhe(km,nParadas,v,enc,x){ x=x||{}; const T0=spTab(), aj=x.aj&&spAjud(v,T0)!=null?[["👷 Ajudante",spAjud(v,T0)]]:[];
+  if(!(enc===true&&Number(km)>SP_VIAGEM_KM)&&x.ret&&(nParadas||1)>=2&&spTemRet(v,T0)&&x.kmIda>0){ const ida=spPrecoBase(x.kmIda,nParadas-1,v,T0), V=T0.veic_tab[v];
+    return [...spDetalhe1(x.kmIda,nParadas-1,v,false), [`🔁 Retorno à retirada (${brN(V.retorno_pct)}% do frete, mínimo ${brl(v==="carro"?T0.carro_tab.valor:V.valor)})`, spRetorno(v,ida,T0)], ...aj]; }
+  return [...spDetalhe1(km,nParadas,v,enc), ...aj]; }
+function spDetalhe1(km,nParadas,v,enc){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
   if(enc===true&&Number(km)>SP_VIAGEM_KM) return [[`Viagem (acima de ${SP_VIAGEM_KM} km) · ${kc} km × ${brl(SP_VIAGEM_VALOR_KM)}`, kc*SP_VIAGEM_VALOR_KM]];
   if(v==="carro"){ const C=T.carro_tab; return [[`Distância ${kc<=C.ate_km?`até ${brN(C.ate_km)} km`:`${kc} km × ${brl(C.por_km)}`} · carro`, Math.ceil(spBaseCarro(kc,C))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(C.ponto_extra)}`, C.ponto_extra*ext]]:[])]; }
-  const V=T.veic_tab[v]; if(V) return [[`Distância ${kc<=V.ate_km?`até ${brN(V.ate_km)} km`:`até ${brN(V.ate_km)} km + ${brN(kc-V.ate_km)} km × ${brl(V.por_km)}`} · ${PT_NOME_V[v]||v}`, Math.ceil(spBaseVeic(kc,V))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(V.ponto_extra)}`, V.ponto_extra*ext]]:[])];
+  const V=T.veic_tab[v]; if(V&&V.ate_km!=null&&V.valor!=null) return [[`Distância ${kc<=V.ate_km?`até ${brN(V.ate_km)} km`:`até ${brN(V.ate_km)} km + ${brN(kc-V.ate_km)} km × ${brl(V.por_km)}`} · ${PT_NOME_V[v]||v}`, Math.ceil(spBaseVeic(kc,V))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(V.ponto_extra)}`, V.ponto_extra*ext]]:[])];
   const base=spBase(kc,T), f=T.fator[v]||1;
   const faixa=kc<=T.faixa1_km?`até ${brN(T.faixa1_km)} km`:kc<=T.faixa2_km?`de ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km`:`${kc} km × ${brl(T.por_km_acima)}`;
   return [[`Distância ${faixa}`+(f!==1?` · ${PT_NOME_V[v]||v} (×${brN(f)})`:""), Math.ceil(base*f)], ...(ext?[[`${ext} ponto${ext>1?"s":""} extra${ext>1?"s":""} (do C em diante) × ${brl(T.ponto_extra)}`, T.ponto_extra*ext]]:[])]; }
-const PT_NOME_V={moto:"moto",carro:"carro",utilitario:"utilitário",caminhao:"caminhão"};
+const PT_NOME_V={moto:"moto",carro:"carro",utilitario:"utilitário leve",utilitario_medio:"utilitário médio",furgao:"Iveco/Master",caminhao:"caminhão"};
 const ptSugestao=(km,v,n)=>spPreco(km,n||1,v);
+const ptOpc=R=>({ret:!!(R&&R.retorno), kmIda:R&&R.kmIda, aj:!!PTA.ajudante&&spAjud(PTA.veic,spTab())!=null});
 async function ptCalcular(abrir){
   if(PTA.calc) return; const err=$("#peErr"); err.textContent="";
   const L0=ptLerEnd($("#peRet"),$("#peRetX")), LD=[...document.querySelectorAll("#peParadas .pt-par")].map(p=>ptLerEnd(p.querySelector(".pt-in"),p.querySelector(".pt-ext"))).filter(x=>x.q);
@@ -3029,19 +3048,19 @@ async function ptCalcular(abrir){
        a ordem das entregas nem se foi invertido — por isso é adicionado só aqui no final */
     const tipos=TD.slice();
     if(PTA.retorno){ pts=[...pts, pts[0]]; nomes=[...nomes, nomes[0]+" (retorno à retirada)"]; tipos.push("entrega"); }
-    let km=0,min=0; const geos=[]; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; geos.push(r.geo||null); }
-    km=Math.round(km*10)/10;
+    let km=0,min=0,kmIda=0; const geos=[]; for(let i=0;i<pts.length-1;i++){ const r=await route(pts[i],pts[i+1]); km+=r.km; min+=r.min; geos.push(r.geo||null); if(!(PTA.retorno&&i===pts.length-2)) kmIda+=r.km; }
+    km=Math.round(km*10)/10; kmIda=Math.round(kmIda*10)/10;
     /* linha da rota para os mapas (guardada no frete depois de solto; não muda km nem preço) */
     let geo=null; try{ geo=rotaJuntar(geos,pts); }catch(e){}
     const url=`https://www.google.com/maps/dir/?api=1&origin=${pts[0].lat},${pts[0].lon}&destination=${pts[pts.length-1].lat},${pts[pts.length-1].lon}${pts.length>2?"&waypoints="+pts.slice(1,-1).map(p=>p.lat+","+p.lon).join("|"):""}&travelmode=${PTA.veic==="moto"?"two-wheeler":"driving"}`;
-    PTA.extra=0; PTA.rota={pts, nomes, tipos, km, min, url, valor:null, otim, retorno:!!PTA.retorno, manual:TD.includes("retirada")&&dests.length>=2, geo};
+    PTA.extra=0; PTA.rota={pts, nomes, tipos, km, kmIda, min, url, valor:null, otim, retorno:!!PTA.retorno, manual:TD.includes("retirada")&&dests.length>=2, geo};
     ptMostrarRes(); if(abrir) ptDet(true);
     if(vagos.length) err.innerHTML=`<span style="color:var(--warn)">⚠ Não achei o número exato em: <b>${esc(vagos.join(", "))}</b>. O ponto ficou no meio da rua e o km pode sair errado — confira o número, o bairro e a cidade.</span>`;
   }catch(e){ err.textContent=mapboxErr(e)||"Não consegui calcular a rota."; ptBar(); }
   PTA.calc=false; spModoVeic("moto");
 }
 function ptMostrarRes(){
-  const R=PTA.rota, nP=R.pts.length-1, ex=PTA.extra||0; PTA.encaixe=ptEncBloq(R)?false:!!PTA.encaixeEsc; const sug=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe); R.base=sug; R.valor=sug+ex; R._veic=PTA.veic;
+  const R=PTA.rota, nP=R.pts.length-1, ex=PTA.extra||0; PTA.encaixe=ptEncBloq(R)?false:!!PTA.encaixeEsc; const sug=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe,ptOpc(R)); R.base=sug; R.valor=sug+ex; R._veic=PTA.veic;
   const cr=PTA.cred, taxa=(cr.creditos_envia||0)*(cr.valor_credito||0);
   $("#peRes").innerHTML=`
     <div class="pt-sheet-h"><b>Detalhes do serviço</b><button type="button" class="btn sm sec" onclick="ptDet(false)">Fechar ✕</button></div>
@@ -3058,8 +3077,8 @@ function ptMostrarRes(){
       <button type="button" class="pt-stp-b mais" aria-label="Aumentar R$ 1,00" onpointerdown="ptExtraHold(1,event)" onpointerup="ptExtraSolta()" onpointerleave="ptExtraSolta()" onpointercancel="ptExtraSolta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ptExtraPasso(1)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <div class="pt-stp-n"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b93c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>A tabela oficial é o <b>mínimo</b>. Você pode oferecer mais para chamar mais motoboys, nunca menos. <b>Toque no valor e digite</b> quanto quer pagar, ou use o − e o + (segure para ir mais rápido).</span></div>
-    <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}<div id="peExtraL" class="sp-ex"><span>Extra que você oferece</span><b></b></div></div>
-    ${(T=>{ const C=PTA.veic==="carro"?T.carro_tab:T.veic_tab[PTA.veic]; if(C) return `<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(C.ate_km)} km</span><b>${brl(C.valor)}</b></div><div><span>Acima de ${brN(C.ate_km)} km</span><b>${PTA.veic==="carro"?`${brl(C.por_km)} por km (conta o km total)`:`+ ${brl(C.por_km)} por km a mais`}</b></div><div><span>Do 3º endereço em diante</span><b>+ ${brl(C.ponto_extra)} cada</b></div></div></details>`; return `<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`; })(spTab())}
+    <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic,PTA.encaixe,ptOpc(R)).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}<div id="peExtraL" class="sp-ex"><span>Extra que você oferece</span><b></b></div></div>
+    ${(T=>{ const C=PTA.veic==="carro"?T.carro_tab:T.veic_tab[PTA.veic]; if(C&&C.ate_km!=null) return `<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(C.ate_km)} km</span><b>${brl(C.valor)}</b></div><div><span>Acima de ${brN(C.ate_km)} km</span><b>${PTA.veic==="carro"?`${brl(C.por_km)} por km (conta o km total)`:`+ ${brl(C.por_km)} por km a mais`}</b></div><div><span>Do 3º endereço em diante</span><b>+ ${brl(C.ponto_extra)} cada</b></div></div></details>`; return `<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`; })(spTab())}
     ${(d=>{ const gr=!!(d&&(d.isento||!(d.cfg&&d.cfg.cobrar))); return `<div class="pt-taxa"><span>Taxa Soltou, Pegou<small>${gr?"Sua conta não paga taxa.":"Sai do seu saldo de créditos quando a carga é retirada."} O frete você paga direto ao ${PTA.veic==="moto"?"motoboy":"motorista"}.</small></span><b>${gr?"Grátis":brl(taxa)+" por serviço"}</b></div>`; })(typeof SPC!=="undefined"&&SPC.d)}
     <div class="pt-total" id="peTotal"></div>
     <p class="muted small" style="margin:6px 0 0;text-align:center">Confira e toque em <b>Soltar serviço</b>. Os motoboys perto da retirada veem na hora.</p>`;
@@ -3100,7 +3119,7 @@ async function ptSoltar(){
   const b=$("#peSoltar"); b.disabled=true; b.textContent="Soltando…";
   PTA.ultSnap=ptSnap();
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
-  const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:(R.tipos&&R.tipos[i])==="retirada"?"retirada":"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe}});
+  const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:(R.tipos&&R.tipos[i])==="retirada"?"retirada":"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe, retorno:!!R.retorno, km_ida:R.retorno?R.kmIda:null, ajudante:ptOpc(R).aj}});
   if(r.error){ b.disabled=false; b.textContent="Soltar serviço"; toast(r.error.message); return; }
   if(R.geo&&r.data) sbc.rpc("servico_rota_guardar",{p_id:r.data,p_rota:R.geo}).then(()=>{},()=>{});   /* só para desenhar o mapa; se falhar, o mapa usa linha reta */
   try{ mbxFrete(); }catch(e){}
@@ -3228,12 +3247,19 @@ function ptViagBanner(R){ if(!R||!(R.km>SP_VIAGEM_KM)) return ""; if(ptEncBloq(R
   const d=ptPrazoViagem(ref), dia=d.toDateString()===new Date().toDateString()?"hoje":"no dia "+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   return PTA.encaixe?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem com encaixe</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>18:00</b> ${dia}.</div>`
     :`<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km). Valor pela tabela normal. Se você aceitar <b>encaixe</b> (abaixo), o valor vira <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e o motoboy pode entregar até as 18:00.</div>`; }
-function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length-1; R.base=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe); const c=document.querySelector("#peRes .sp-conta"); if(c){ const ex=c.querySelector("#peExtraL"); c.querySelectorAll("div:not(#peExtraL)").forEach(d=>d.remove()); spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).forEach(([t,v])=>{ const d=document.createElement("div"); d.innerHTML=`<span>${t}</span><b>${brl(v)}</b>`; c.insertBefore(d,ex); }); } const b=$("#peViag"); if(b) b.innerHTML=ptViagBanner(R); ptExtraAtual(); }
+function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length-1; R.base=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe,ptOpc(R)); const c=document.querySelector("#peRes .sp-conta"); if(c){ const ex=c.querySelector("#peExtraL"); c.querySelectorAll("div:not(#peExtraL)").forEach(d=>d.remove()); spDetalhe(R.km,nP,PTA.veic,PTA.encaixe,ptOpc(R)).forEach(([t,v])=>{ const d=document.createElement("div"); d.innerHTML=`<span>${t}</span><b>${brl(v)}</b>`; c.insertBefore(d,ex); }); } const b=$("#peViag"); if(b) b.innerHTML=ptViagBanner(R); ptExtraAtual(); }
 /* viagem = acima de 90 km: entrega até as 18:00 do dia (do agendamento, se houver; se já passou das 17:30, no dia seguinte) */
 function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(18,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
 function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
 function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; const sw=$("#peEncT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.classList.toggle("on",!!v); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
 function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
+/* ajudante, retorno e pedágio de cada veículo (tabela do dono) */
+function ptVeicNota(){ const T=spTab(), v=PTA.veic, aj=spAjud(v,T), V=T.veic_tab[v]||{}, b=$("#peAjBox"), n=$("#peVeiNota"), rp=$("#peRetP");
+  if(b) b.style.display=aj!=null?"":"none"; if(aj==null) PTA.ajudante=false;
+  const lb=b&&b.querySelector(".pt-enc span"); if(lb&&aj!=null) lb.textContent=`👷 Precisa de ajudante (+ ${brl(aj)})`;
+  if(rp) rp.textContent=spTemRet(v,T)?` Cobra ${brN(V.retorno_pct)}% do frete de ida, nunca menos que ${brl(v==="carro"?T.carro_tab.valor:V.valor)}.`:"";
+  if(n) n.innerHTML=v!=="moto"?`${V.descricao?esc(V.descricao)+" · ":""}🛣️ Pedágio por conta de quem solta o frete.`:""; }
+function ptAjSet(v){ PTA.ajudante=!!v; const sw=$("#peAjT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); }
 function ptRetSet(v){ PTA.retorno=!!v; { const h=$("#peRetH"); if(h) h.classList.toggle("on",!!v); } const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
@@ -3247,13 +3273,13 @@ async function ptPagCarregar(id){
   if(r.error){ box.innerHTML=`<p class="small" style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
   const x=r.data||{}, quem=esc(x.quem||"");
   if(x.forma_pag==="dinheiro"){ box.innerHTML=`<div class="pg-box"><b>💵 Pagamento em dinheiro para ${quem}</b>
-    <div style="font-size:24px;font-weight:800">${brl(x.valor)}</div>${Number(x.espera)>0?`<div class="muted small">frete ${brl(x.frete)} + espera ${brl(x.espera)}</div>`:""}
+    <div style="font-size:24px;font-weight:800">${brl(x.valor)}</div>${Number(x.espera)>0||Number(x.multa)>0?`<div class="muted small">frete ${brl(x.frete)}${Number(x.espera)>0?" + espera "+brl(x.espera):""}${Number(x.multa)>0?" + multa por atraso "+brl(x.multa):""}</div>`:""}
     ${x.recebido_em?`<div class="tag ok" style="justify-self:start">✅ ${quem} confirmou o recebimento em ${new Date(x.recebido_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</div>`
       :x.pago_em?`<div class="small">✔ Você informou o pagamento em dinheiro em ${new Date(x.pago_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}. Aguardando ${quem} confirmar.</div>`
       :`<div class="muted small">Pague em dinheiro direto ao ${quem} e toque no botão abaixo.</div><button class="btn" style="justify-self:start" onclick="ptPagSemComp('${id}','dinheiro')">💵 Já paguei em dinheiro</button>`}
   </div>`; return; }
   box.innerHTML=`<div class="pg-box"><b>💸 Pagamento para ${quem}</b>
-    <div style="font-size:24px;font-weight:800">${brl(x.valor)}</div>${Number(x.espera)>0?`<div class="muted small">frete ${brl(x.frete)} + espera ${brl(x.espera)}</div>`:""}
+    <div style="font-size:24px;font-weight:800">${brl(x.valor)}</div>${Number(x.espera)>0||Number(x.multa)>0?`<div class="muted small">frete ${brl(x.frete)}${Number(x.espera)>0?" + espera "+brl(x.espera):""}${Number(x.multa)>0?" + multa por atraso "+brl(x.multa):""}</div>`:""}
     ${x.pix_chave?`<div class="muted small">Chave PIX (${esc(pixTipoTxt(x.pix_tipo))})</div>
       <div class="pg-chave"><span>${esc(pixFmt(x.pix_tipo,x.pix_chave))}</span><button class="btn sm" onclick="copiarTxt('${esc(String(x.pix_chave).replace(/['\\]/g,""))}','Chave PIX copiada')">Copiar</button></div>
       <div class="small">Titular: <b>${esc(x.pix_nome||"")}</b> · Banco: <b>${esc(x.pix_banco||"")}</b></div>
@@ -3463,7 +3489,7 @@ function ptMeuAbrir(id){
       `:""}
     </div>
     <div class="modal-f" style="flex-wrap:wrap;gap:8px">
-      ${["aberto","aceito","em_andamento"].includes(s.status)?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${s.id}','${s.status}',${s.numero})">Cancelar serviço</button>`:""}${s.status==="aberto"?`${n?`<button class="btn in" onclick="closeModal();ptCandidatos('${s.id}',${s.numero})">🙋 Ver ${n} interessado${n>1?"s":""} e escolher</button>`:""}`:""}
+      ${["aberto","aceito","em_andamento"].includes(s.status)?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${s.id}','${s.status}',${s.numero},'${s.veiculo}')">Cancelar serviço</button>`:""}${s.status==="aberto"?`${n?`<button class="btn in" onclick="closeModal();ptCandidatos('${s.id}',${s.numero})">🙋 Ver ${n} interessado${n>1?"s":""} e escolher</button>`:""}`:""}
       ${s.status==="em_andamento"&&s.rastreio_ver?`<a class="btn in" target="_blank" rel="noopener" href="${RAST_BASE}?v=${esc(s.rastreio_ver)}">📍 Ao vivo</a>`:""}
       ${["em_andamento","concluido"].includes(s.status)&&s.rastreio_ver?`<button class="btn sec" onclick="closeModal();ptLinksCliente('${s.id}')">📲 Link para o cliente</button>`:""}
       ${s.status==="concluido"?`<button class="btn sec" onclick="closeModal();ptComprovante('${s.id}')">🧾 Comprovante de entrega</button>`:""}
@@ -3487,7 +3513,7 @@ function ptAcompanhar(s){
     conc?{txt:"🧾 Comprovante de entrega",on:`closeModal();ptComprovante('${s.id}')`}:null,
     {txt:"🧾 Recibo para o cliente",on:`closeModal();ptRecibo('${s.id}')`},
     rota?{txt:"🗺 Rota no Maps",href:rota}:null,
-    !conc?{txt:"Cancelar serviço",on:`closeModal();ptCancelar('${s.id}','${s.status}',${s.numero})`,perigo:true}:null]);
+    !conc?{txt:"Cancelar serviço",on:`closeModal();ptCancelar('${s.id}','${s.status}',${s.numero},'${s.veiculo}')`,perigo:true}:null]);
   const chat=svIb("chat","Conversar",`ptChat('${s.id}','Serviço #${s.numero}')`);
   const pri=s.status==="em_andamento"&&s.rastreio_ver?`<button class="btn sv-pri" onclick="closeModal();ptLinksCliente('${s.id}')">📲 Mandar link ao cliente</button>`
     :conc?`<button class="btn sec sv-pri" onclick="closeModal()">Fechar</button>`
@@ -3537,7 +3563,7 @@ async function ptCandCarregar(id){
 function ptAbertoTela(s){
   const pts=svPontos(s), rota=ptRotaUrl(s.veiculo,pts,false), passos=[5,10,20,50];
   const mais=svMais([{txt:"🧾 Recibo para o cliente",on:`closeModal();ptRecibo('${s.id}')`},rota?{txt:"🗺 Rota no Maps",href:rota}:null,
-    {txt:"Cancelar serviço",on:`closeModal();ptCancelar('${s.id}','aberto',${s.numero})`,perigo:true}]);
+    {txt:"Cancelar serviço",on:`closeModal();ptCancelar('${s.id}','aberto',${s.numero},'${s.veiculo}')`,perigo:true}]);
   svAbrir(svTopo({volta:"closeModal()",titulo:`#${s.numero} · Procurando motoboy`,sub:`${esc(CAD_VEIC[s.veiculo]||"")} · ${s.forma_pag==="dinheiro"?"dinheiro":"PIX"}${s.km?" · "+fmtKm(s.km):""} · ${ptFase(s).replace(/^\S+\s/,"")}`,valor:brl(s.valor)})
     +`<div class="sv-corpo">
       <div class="sv-card"><div class="sv-rot"><span>Interessados <span id="pcN"></span></span></div><div id="pcBox" style="display:flex;flex-direction:column;gap:10px"><p class="sv-nota" style="margin:0">Carregando…</p></div></div>
@@ -3602,13 +3628,13 @@ function ptFase(s){
   if(m>=Number(d.minutos_ate_ampliar??5)) return `📡 até ${String(pv.raio_maximo_km??d.raio_maximo_km??10).replace(".",",")} km`;
   return `📡 até ${String(pv.raio_inicial_km??d.raio_inicial_km??3).replace(".",",")} km`;
 }
-function ptCancelar(id,status,num){
+function ptCancelar(id,status,num,veic){ const tx=(spTab().veic_tab[veic]||{}).taxa_cancel, txt=tx!=null?`taxa de cancelamento de ${brl(tx)}`:"taxa de deslocamento de R$ 15,00", quem=veic&&veic!=="moto"?"motorista":"motoboy"; PTA.cancTxt=txt;
   const aviso=status==="em_andamento"?"O motoboy já saiu para a entrega. Ele será avisado do cancelamento.":status==="aceito"?"O motoboy escolhido será avisado do cancelamento.":"Ninguém foi escolhido ainda.";
-  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>${status==="aberto"?"":`<p class="sm" style="margin:8px 0 0;color:var(--bad)"><b>Atenção:</b> se o motoboy já estiver no local de retirada ou já tiver retirado a carga, será cobrada a <b>taxa de deslocamento de R$ 15,00</b> (paga ao motoboy) e os créditos de quem enviou e de quem pegou serão descontados.</p>`}
+  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>${status==="aberto"?"":`<p class="sm" style="margin:8px 0 0;color:var(--bad)"><b>Atenção:</b> se o motoboy já estiver no local de retirada ou já tiver retirado a carga, será cobrada a <b>${txt}</b> (paga ao ${quem}) e os créditos de quem enviou e de quem pegou serão descontados.</p>`}
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: cliente desistiu"></textarea></div></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Não cancelar</button><button class="btn" style="background:var(--bad)" onclick="ptCancelar2('${id}')">Sim, cancelar serviço</button></div>`);
 }
-async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast(r.data==="taxa"?"Serviço cancelado · taxa de deslocamento de R$ 15,00 aplicada":"Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
+async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast(r.data==="taxa"?"Serviço cancelado · "+(PTA.cancTxt||"taxa de deslocamento de R$ 15,00")+" aplicada":"Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
 function ptDesistirAceito(id,num){
   openModal(`<div class="modal-h">Desistir do serviço #${num}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">O serviço volta para a lista e quem enviou será avisado.</p>
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: problema com a moto"></textarea></div></div>
@@ -3878,7 +3904,7 @@ async function ptIniciar(id){
   const r=await sbc.rpc("servico_iniciar",{p_id:id}); if(r.error){ toast(r.error.message); return; }
   toast("Serviço iniciado. O rastreio ao vivo está ligado."); await ptTrabalhos(); ptExec(id);
 }
-const PT_ESP=()=>({g:Number((PTA.esp||{}).minutos_gratis??15), v:Number((PTA.esp||{}).valor_minuto??0.5)});
+const PT_ESP=(veic)=>{ const V=(spTab().veic_tab||{})[veic||PTA.execVeic]||{}; return {g:Number(V.espera_min??(PTA.esp||{}).minutos_gratis??15), v:Number(V.espera_valor??(PTA.esp||{}).valor_minuto??0.5)}; };
 /* ===================== TELA DO SERVIÇO: peças reaproveitáveis (sv) =====================
    Usadas pelo motoboy (ptExec, card em "Meus trabalhos") e por quem soltou (ptAcompanhar).
    Cada peça devolve HTML; o estilo delas está no bloco CSS "TELA DO SERVIÇO (sv-)". */
@@ -3989,7 +4015,7 @@ function ptInfo(id){ ptExec(id,"info"); }
 function ptExecInfo(t){
   const dh=x=>x?new Date(x).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
   const st={aceito:"✅ Aceito — ainda não iniciado",em_andamento:"🚦 Em andamento",concluido:"🏁 Concluído"}[t.status]||t.status;
-  const din=t.forma_pag==="dinheiro", {g,v}=PT_ESP(), n=t.paradas.length;
+  const din=t.forma_pag==="dinheiro", {g,v}=PT_ESP(t.veiculo), n=t.paradas.length;
   const pts=[{...t.retirada,_i:0,_tipo:"🏁 Retirada"},...t.paradas.map((p,i)=>({...p,_i:i+1,_tipo:"📦 "+(n>1?"Entrega "+(i+1):"Entrega")}))];
   const lin=(a,b)=>`<div class="ex-if"><span>${a}</span><b>${b}</b></div>`;
   return `<div class="ex-info">
@@ -4047,7 +4073,7 @@ function ptWppBtn(tel, quem, numero, classe){
 }
 /* o que o motoboy preenche na parada da vez. Devolve os campos (vão no card) e o botão (vai no rodapé).
    Os ids (exChegou, exNome, exRg, exFoto, exSemFoto, chFoto, retFoto) são os que ptChegou/ptRetirei/ptEntreguei leem. */
-function ptExecAcoes(t,p){
+function ptExecAcoes(t,p){ PTA.execVeic=t.veiculo;
   const foto=(id,txt,opc,onch,cap)=>`<input type="file" id="${id}" accept="image/*"${cap?' capture="environment"':""} style="display:none" onchange="${onch}(this)">
     <button class="sv-foto" type="button" onclick="document.getElementById('${id}').click()">${SV_ICO.foto}<span>${txt}${opc?` <small>(opcional)</small>`:""}</span></button>`;
   if(!p.chegou_em) return {
@@ -4318,7 +4344,7 @@ function ptMostrarOcultos(){ ptOcultosSet({}); ptDesenharLista(); toast("Serviç
 function ptServDetalhe(id){
   const s=PTA.lista.find(x=>x.id===id); if(!s) return; const ult=s.paradas[s.paradas.length-1]||{};
   const url=`https://www.google.com/maps/dir/?api=1&origin=${s.retirada.la},${s.retirada.lo}&destination=${ult.la},${ult.lo}${s.paradas.length>1?"&waypoints="+s.paradas.slice(0,-1).map(p=>p.la+","+p.lo).join("|"):""}&travelmode=two-wheeler`;
-  const vv={moto:28,carro:22,utilitario:20,caminhao:18}[s.veiculo]||22, che=Math.round(Number(s.distancia_km||0)*1.35/vv*60+3), dur=Number(s.minutos||Math.round(Number(s.km||0)*1.35/vv*60));
+  const vv={moto:28,carro:22,utilitario:20,utilitario_medio:20,furgao:18,caminhao:18}[s.veiculo]||22, che=Math.round(Number(s.distancia_km||0)*1.35/vv*60+3), dur=Number(s.minutos||Math.round(Number(s.km||0)*1.35/vv*60));
   const lin=(k,v)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #eef0f3"><span class="muted">${k}</span><b style="text-align:right">${v}</b></div>`;
   openModal(`<div class="modal-h" style="display:flex;align-items:center;gap:10px">Serviço #${s.numero} <span style="margin-left:auto;font-size:24px;font-weight:800">${brl(s.valor)}</span></div>
     <div class="modal-b" style="grid-template-columns:1fr;gap:12px">
@@ -4358,7 +4384,7 @@ function ptDesenharLista(){
   l.innerHTML=avisoEnc+`<div class="muted small">${lista.length} ${lista.length===1?"serviço":"serviços"} ${ocup?"de encaixe":"perto de você"} · até ${lista[0].max_candidatos||3} interessados por serviço; quem enviou escolhe</div>`+lista.map(s=>{
     const ult=s.paradas[s.paradas.length-1]||{};
     const url=`https://www.google.com/maps/dir/?api=1&origin=${s.retirada.la},${s.retirada.lo}&destination=${ult.la},${ult.lo}${s.paradas.length>1?"&waypoints="+s.paradas.slice(0,-1).map(p=>p.la+","+p.lo).join("|"):""}&travelmode=two-wheeler`;
-    const vv={moto:28,carro:22,utilitario:20,caminhao:18}[s.veiculo]||22, che=Math.round(Number(s.distancia_km||0)*1.35/vv*60+3), dur=Number(s.minutos||Math.round(Number(s.km||0)*1.35/vv*60));
+    const vv={moto:28,carro:22,utilitario:20,utilitario_medio:20,furgao:18,caminhao:18}[s.veiculo]||22, che=Math.round(Number(s.distancia_km||0)*1.35/vv*60+3), dur=Number(s.minutos||Math.round(Number(s.km||0)*1.35/vv*60));
     const prev=s.agendado_para?`📅 retirada ${new Date(s.agendado_para).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}`:`chega na retirada ~${che} min · entrega ~${hhmm(Date.now()+(che+5+dur)*60000)}`;
     const ret=(e)=>esc(String(e||"").replace(/, Brasil$/,"").split(" - ").slice(0,2).join(" · "));
     return `<div class="ps pt-serv" role="button" tabindex="0" aria-label="Ver detalhes do serviço de ${brl(s.valor)}" onclick="if(!event.target.closest('button,a'))ptServDetalhe('${s.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)ptServDetalhe('${s.id}')" style="cursor:pointer">
@@ -4729,7 +4755,7 @@ function mmItens(){
 }
 const MM_SIT={livre:["Livre","#0c8048"], escolhido:["Escolhido — indo iniciar","#2563eb"], em_servico:["Em serviço","#c2410c"],
   os_sem_sinal:["Em serviço · sem sinal","#b45309"], os_aguardando:["Aguardando liberar o rastreio","#9ca3af"]};
-function mmIconeIt(x){ const [,cor]=MM_SIT[x.sit]||MM_SIT.livre; const em=x.tipo==="o"?"🏍":({moto:"🏍",carro:"🚗",utilitario:"🚐",caminhao:"🚚"}[x.m.veiculo]||"🏍");
+function mmIconeIt(x){ const [,cor]=MM_SIT[x.sit]||MM_SIT.livre; const em=x.tipo==="o"?"🏍":(VEIC_ICO[x.m.veiculo]||"🏍");
   return L.divIcon({className:"",iconSize:[38,38],iconAnchor:[19,19],html:`<div class="mm-pin" style="border-color:${cor}${x.velho?';opacity:.45;filter:grayscale(1)':''}">${em}<i style="background:${cor}"></i>${x.tipo==="o"?`<em>O.S.</em>`:""}</div>`}); }
 const MM_LISTA_MAX=200;   /* a lista do lado mostra no máximo 200 (em serviço primeiro); o mapa mostra todos, agrupados */
 function mmDesenhar(){
@@ -4802,7 +4828,7 @@ async function ctAbrir(id){
       ${x.status==="concluido"?`<div class="pg-box"><b>💸 Pagamento</b><div class="small">${x.recebido_em?"✅ Baixa feita "+ptHa(x.recebido_em):x.nao_recebi_em?"⚠️ Motoboy/motorista informou que NÃO recebeu "+ptHa(x.nao_recebi_em)+(x.nao_recebi_obs?` — “${esc(x.nao_recebi_obs)}”`:""):x.pago_em?"⏳ Empresa informou pagamento "+ptHa(x.pago_em)+", sem baixa ainda":"💸 Empresa ainda não informou pagamento"}</div>
         <div class="row" style="gap:8px;flex-wrap:wrap">${x.pag_comprovante?`<button class="btn sm sec" onclick="pagVerComp('${esc(x.pag_comprovante)}')">🧾 Ver comprovante</button>`:""}${x.recebido_em?"":`<button class="btn sm" onclick="ctPagConfirmar('${x.id}',${x.numero})">✅ Confirmar pagamento (admin)</button>`}</div></div>`:""}
       <div><b>Interessados</b><div id="ctCands" class="small muted">Carregando…</div></div></div>
-    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button>${["aberto","aceito","em_andamento"].includes(x.status)?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${x.id}','${x.status}',${x.numero})">Cancelar serviço</button>`:""}${x.quem_pegou?`<button class="btn" onclick="ptChat('${x.id}','Serviço #${x.numero} — conversa')">💬 Ver conversa</button>`:""}</div>`);
+    <div class="modal-f"><button class="btn sec" onclick="closeModal()">Fechar</button>${["aberto","aceito","em_andamento"].includes(x.status)?`<button class="btn sec" style="color:var(--bad)" onclick="closeModal();ptCancelar('${x.id}','${x.status}',${x.numero},'${x.veiculo}')">Cancelar serviço</button>`:""}${x.quem_pegou?`<button class="btn" onclick="ptChat('${x.id}','Serviço #${x.numero} — conversa')">💬 Ver conversa</button>`:""}</div>`);
   if(["aceito","em_andamento","concluido"].includes(x.status)) mpCarregar(x.id);
   if(x.status!=="cancelado") prvCarregar([x.id]);
   const r=await sbc.rpc("servico_candidatos",{p_id:id}); const b=$("#ctCands"); if(!b) return;
@@ -5645,7 +5671,7 @@ function parseGeo(r){
 let MOTO_Q="alternatives=true&max_width=1&max_height=1.5";
 let MOTO_ARGS={alternatives:true, max_width:1, max_height:1.5};
 /* a rota é calculada no módulo do veículo escolhido (largura/altura que o veículo passa) */
-const SP_ROTA_VEIC={moto:{max_width:1,max_height:1.5},carro:{max_width:1.9,max_height:1.6},utilitario:{max_width:2.1,max_height:2.6},caminhao:{max_width:2.5,max_height:4}};
+const SP_ROTA_VEIC={moto:{max_width:1,max_height:1.5},carro:{max_width:1.9,max_height:1.6},utilitario:{max_width:2.1,max_height:2.6},utilitario_medio:{max_width:2.2,max_height:3},furgao:{max_width:2.4,max_height:3.3},caminhao:{max_width:2.5,max_height:4}};
 function spModoVeic(v){ const d=SP_ROTA_VEIC[v]||SP_ROTA_VEIC.moto; MOTO_ARGS={alternatives:true,...d}; MOTO_Q="alternatives=true&max_width="+d.max_width+"&max_height="+d.max_height; }
 const menorRota = routes => (routes||[]).filter(r=>r&&r.distance!=null).sort((x,y)=>x.distance-y.distance)[0] || null;
 async function routeREST(a,b){
@@ -5894,14 +5920,31 @@ async function spTabCarregar(){
   let t=null; try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","tabela_oficial").maybeSingle(); t=r.data&&r.data.valor; }catch(e){}
   const T=spTab(t||{}); SPTC.T=T;
   $("#stF1Km").value=T.faixa1_km; $("#stF1V").value=T.faixa1_valor; $("#stF2Km").value=T.faixa2_km; $("#stF2V").value=T.faixa2_valor;
-  $("#stKm").value=T.por_km_acima; $("#stPonto").value=T.ponto_extra; $("#stCAte").value=T.carro_tab.ate_km; $("#stCVal").value=T.carro_tab.valor; $("#stCKm").value=T.carro_tab.por_km; $("#stCPonto").value=T.carro_tab.ponto_extra; const U=T.veic_tab.utilitario; $("#stUAte").value=U.ate_km; $("#stUVal").value=U.valor; $("#stUKm").value=U.por_km; $("#stUPonto").value=U.ponto_extra; $("#stFCam").value=T.fator.caminhao;
+  $("#stKm").value=T.por_km_acima; $("#stPonto").value=T.ponto_extra; $("#stCAte").value=T.carro_tab.ate_km; $("#stCVal").value=T.carro_tab.valor; $("#stCKm").value=T.carro_tab.por_km; $("#stCPonto").value=T.carro_tab.ponto_extra; spVeicForm(T); $("#stFCam").value=T.fator.caminhao;
   if(!SPTC.ouvindo){ SPTC.ouvindo=true; $("#spTabCard").addEventListener("input",spTabEx); }
   spTabEx();
 }
 const SPTC={};
+/* tabela e regras de cada veículo (carro: só as regras; o preço dele fica no bloco do carro) */
+const SP_VEIC_FORM=["carro","utilitario","utilitario_medio","furgao"];
+const SP_CAMPOS_PRECO=[["ate_km","Até (km)",0.1],["valor","Valor até lá (R$)",0.01],["por_km","Acima: + R$ por km que passar",0.01],["ponto_extra","Parada extra, do 3º endereço (R$)",0.01]];
+const SP_CAMPOS_REGRA=[["espera_min","Espera grátis (min)",1],["espera_valor","Depois: R$ por minuto",0.01],["taxa_cancel","Cancelamento no local (R$)",0.01],["multa_atraso","Multa se pagar depois das 23:59 (R$)",0.01],["retorno_pct","Retorno: % do frete de ida",1],["ajudante","Ajudante (R$)",0.01]];
+function spVeicForm(T){ const b=$("#stVeic"); if(!b) return;
+  b.innerHTML=SP_VEIC_FORM.map(k=>{ const V=T.veic_tab[k]||{}, car=k==="carro";
+    const inp=([f,l,st])=>`<label class="small">${l}<input type="number" step="${st}" min="0" id="stV_${k}_${f}" value="${V[f]??""}"></label>`;
+    return `<div style="font-weight:700;margin:14px 0 6px">${VEIC_ICO[k]} ${esc(car?"Carro de passeio — regras":(V.nome||CAD_VEIC[k]))} <span class="muted small" style="font-weight:500">${car?"— espera, cancelamento, multa, retorno e ajudante":"— tabela própria"}</span></div>
+      ${car?"":`<div class="grid2" style="gap:8px"><label class="small">Nome<input type="text" maxlength="40" id="stV_${k}_nome" value="${esc(V.nome||"")}"></label><label class="small">Descrição (modelos e carga)<input type="text" maxlength="120" id="stV_${k}_descricao" value="${esc(V.descricao||"")}"></label></div>
+      <div class="sp-fatores" style="flex-wrap:wrap">${SP_CAMPOS_PRECO.map(inp).join("")}</div>`}
+      <div class="sp-fatores" style="flex-wrap:wrap">${SP_CAMPOS_REGRA.map(inp).join("")}</div>`; }).join("")
+    + `<div class="grid2" style="gap:8px;margin-top:8px"><label class="small">🚛 Caminhão: descrição<input type="text" maxlength="120" id="stV_caminhao_descricao" value="${esc((T.veic_tab.caminhao||{}).descricao||"")}"></label><label class="small">🚛 Caminhão: multa se pagar depois das 23:59 (R$)<input type="number" step="0.01" min="0" id="stV_caminhao_multa_atraso" value="${(T.veic_tab.caminhao||{}).multa_atraso??""}"></label></div>`; }
+function spVeicLer(){ const o={}, num=id=>{ const e=$("#"+id); if(!e||String(e.value).trim()==="") return null; return Number(String(e.value).replace(",",".")); }, txt=id=>{ const e=$("#"+id); return e?e.value.trim():""; };
+  for(const k of SP_VEIC_FORM){ const V={}; [...(k==="carro"?[]:SP_CAMPOS_PRECO),...SP_CAMPOS_REGRA].forEach(([f])=>{ const x=num(`stV_${k}_${f}`); if(x!=null) V[f]=x; });
+    if(k!=="carro"){ const nm=txt(`stV_${k}_nome`), ds=txt(`stV_${k}_descricao`); if(nm) V.nome=nm; if(ds) V.descricao=ds; } o[k]=V; }
+  const cm={nome:"Caminhão"}, cd=txt("stV_caminhao_descricao"), cmu=num("stV_caminhao_multa_atraso"); if(cd) cm.descricao=cd; if(cmu!=null) cm.multa_atraso=cmu; o.caminhao=cm;
+  return o; }
 function spTabLer(){ const n=id=>Number(String($("#"+id).value).replace(",","."))||0;
-  return {faixa1_km:n("stF1Km"),faixa1_valor:n("stF1V"),faixa2_km:n("stF2Km"),faixa2_valor:n("stF2V"),por_km_acima:n("stKm"),ponto_extra:n("stPonto"),carro_tab:{ate_km:n("stCAte"),valor:n("stCVal"),por_km:n("stCKm"),ponto_extra:n("stCPonto")},veic_tab:{...((SPTC.T&&SPTC.T.veic_tab)||{}),utilitario:{ate_km:n("stUAte"),valor:n("stUVal"),por_km:n("stUKm"),ponto_extra:n("stUPonto")}},fator:{carro:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.carro)||1.8,utilitario:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.utilitario)||2.5,caminhao:n("stFCam")}}; }
-function spTabEx(){ const t=spTabLer(), kms=[3,6,10,16,20,30,50,60], vs=[["moto","🏍️ Moto"],["carro","🚗 Carro"],["utilitario","🚐 Utilitário leve"],["caminhao","🚚 Caminhão"]];
+  return {faixa1_km:n("stF1Km"),faixa1_valor:n("stF1V"),faixa2_km:n("stF2Km"),faixa2_valor:n("stF2V"),por_km_acima:n("stKm"),ponto_extra:n("stPonto"),carro_tab:{ate_km:n("stCAte"),valor:n("stCVal"),por_km:n("stCKm"),ponto_extra:n("stCPonto")},veic_tab:spVeicLer(),fator:{carro:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.carro)||1.8,utilitario:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.utilitario)||2.5,caminhao:n("stFCam")}}; }
+function spTabEx(){ const t=spTabLer(), kms=[3,6,10,16,20,30,50,60], vs=Object.keys(CAD_VEIC).filter(k=>k!=="caminhao").map(k=>[k,VEIC_ICO[k]+" "+esc(CAD_VEIC[k])]);
   $("#stEx").innerHTML=`<thead><tr><th></th>${kms.map(k=>`<th>${k} km</th>`).join("")}</tr></thead><tbody>${vs.map(([v,l])=>`<tr><td><b>${l}</b></td>${kms.map(k=>`<td>${brl(spPreco(k,1,v,t))}</td>`).join("")}</tr>`).join("")}</tbody>`; }
 async function spTabSalvar(){
   const t=spTabLer();
@@ -7230,7 +7273,7 @@ function spDashDesenhar(){
   const st=[["concluido","Concluídos"],["em_andamento","Em rota"],["aceito","Aceitos"],["aberto","Sem motoboy"],["cancelado","Cancelados"]], tot=C.total||0;
   $("#spDsSit").innerHTML=tot?`<div class="sp-barra">${st.map(([k])=>C[k]?`<span title="${C[k]}" style="width:${C[k]*100/tot}%;background:${SP_COR[k]}"></span>`:"").join("")}</div>
     <div class="sp-leg">${st.map(([k,l])=>`<span><i style="background:${SP_COR[k]}"></i>${l}: <b>${C[k]||0}</b> (${pct(C[k],tot)})</span>`).join("")}</div>
-    <div class="sp-leg" style="margin-top:6px">${Object.entries(C.por_veiculo||{}).map(([v,n])=>`<span>${({moto:"🏍️",carro:"🚗",utilitario:"🚐",caminhao:"🚚"})[v]||""} ${esc(PT_NOME_V[v]||v)}: <b>${n}</b></span>`).join("")}</div>`:`<p class="muted" style="margin:0">Nenhum serviço neste período.</p>`;
+    <div class="sp-leg" style="margin-top:6px">${Object.entries(C.por_veiculo||{}).map(([v,n])=>`<span>${VEIC_ICO[v]||""} ${esc(PT_NOME_V[v]||v)}: <b>${n}</b></span>`).join("")}</div>`:`<p class="muted" style="margin:0">Nenhum serviço neste período.</p>`;
   $("#spDsPrazo").innerHTML=medidos?`<div class="sp-barra"><span style="width:${C.no_prazo*100/medidos}%;background:#2f9e44"></span><span style="width:${C.atrasado*100/medidos}%;background:#e03131"></span></div>
     <div class="sp-leg"><span><i style="background:#2f9e44"></i>No prazo: <b>${C.no_prazo}</b> (${pct(C.no_prazo,medidos)})</span><span><i style="background:#e03131"></i>Atrasadas: <b>${C.atrasado}</b> (${pct(C.atrasado,medidos)})</span>${C.sem_tempo?`<span class="muted">${C.sem_tempo} sem horário de início</span>`:""}</div>`
     :`<p class="muted" style="margin:0">Ainda não há entregas concluídas com horário para medir.</p>`;

@@ -179,6 +179,7 @@ select tst.ret('carro', 60, 30) as r3 \gset
 select tst.ok((select valor from public.servicos where id = :'r3') = 160, 'D7 carro 30 km com retorno = 90 + 50% (45, mínimo 70) = R$ 160');
 select tst.ret('furgao', 40, 20, true) as r4 \gset
 select tst.ok((select valor from public.servicos where id = :'r4') = 710 and (select ajudante from public.servicos where id = :'r4') = 70, 'D8 Iveco/Master 20 km com retorno e ajudante = 320 + 320 + 70 = R$ 710');
+select tst.ok((select obs from public.servicos where id = :'r4') like '👷 Precisa de ajudante (R$ 70,00 no valor)%', 'D8b motorista vê na observação que precisa de ajudante');
 select tst.ret('moto', 8.4, 4.2) as r5 \gset
 select tst.ok((select valor from public.servicos where id = :'r5') = 27, 'D9 moto com retorno igual a antes (km total 9 km = R$ 25 + R$ 2 do ponto extra)');
 select tst.falha($$select tst.ret('utilitario', 120, 60, false, tst.p('Outro lugar', -23.70,-46.70))$$, 'último endereço', 'D10 retorno com o último endereço longe da retirada dá erro');

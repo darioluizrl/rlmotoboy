@@ -664,7 +664,7 @@ begin
   begin
     insert into public.servicos (criado_por, retirada, paradas, km, minutos, veiculo, valor, extra_frete, agendado_para, obs, forma_pag, aceita_encaixe, viagem, prazo_ate, retorno, ajudante)
     values (auth.uid(), p->'retirada', p->'paradas', km, mins, p->>'veiculo',
-            base + extra, extra, ag, nullif(trim(p->>'obs'),''),
+            base + extra, extra, ag, left(nullif(concat_ws(' · ', case when aj > 0 then '👷 Precisa de ajudante (R$ '||replace(to_char(aj,'FM9990.00'),'.',',')||' no valor)' end, nullif(trim(p->>'obs'),'')),''), 500),
             case when p->>'forma_pag' = 'dinheiro' then 'dinheiro' else 'pix' end, enc, viag, prazo, coalesce(ret,false), coalesce(aj,0))
     returning id into novo;
   exception when check_violation then
