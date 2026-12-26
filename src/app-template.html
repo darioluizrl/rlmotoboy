@@ -1695,7 +1695,7 @@ async function sbIniciarSessao(session){
   else { const np=$("#navPerm"); if(np) np.remove(); }   /* admins (e o dono no "ver como adm") não veem a aba de permissões */
   navMobileBuild();
   try{ await sbCarregar(); }catch(e){ notice("Não foi possível carregar os dados: "+e.message); return null; }
-  if(window.RL_CENTRAL && !mbToken()){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor&&r.data.valor.token) window.RL_MAPBOX_TOKEN=r.data.valor.token; }catch(e){} }
+  if(window.RL_CENTRAL){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor){ if(r.data.valor.token&&!mbToken()) window.RL_MAPBOX_TOKEN=r.data.valor.token; mapaCfgGuardar(r.data.valor); } }catch(e){} }
   sbc.channel("docs-rt").on("postgres_changes",{event:"*",schema:"public",table:"docs"},pl=>{
     const r=(pl.new&&pl.new.colecao)?pl.new:pl.old; if(!r||!r.colecao) return;
     const m=(SBC.cache[r.colecao]=SBC.cache[r.colecao]||new Map());
@@ -1999,7 +1999,7 @@ async function portal(session){
   PT.p=p;
   if(!p){ await portalForm(null); return null; }
   const {data:docs}=await sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em");
-  PT.docs=docs||[];
+  PT.docs=docs||[]; setTimeout(ptMiniSelfie,8000);
   if(p.status==="aprovado"){ await ptApp(); return null; }
   portalTela(); return null;
 }
@@ -2082,28 +2082,82 @@ async function ptMarcaSalvar(logo){
   PT.logoNovo=null; PT.p.marca_nome=nome||null; if(lg!==null) PT.p.marca_logo=lg||null;
   toast("Marca salva — ela já aparece nos seus comprovantes"); portalTela();
 }
-async function comprimirImg(file){
-  if(!file.type.startsWith("image/")) return file;
+/* ---------- fotos e documentos: menores antes de enviar (cota de arquivos e 4G do motoboy) ----------
+   foto comum (selfie, entrega, suporte): até 1280 px no lado maior, JPEG 0,72 (~70–150 KB)
+   documento que precisa ser lido (CNH, CRLV, ANTT, CNPJ, comprovante): até 1600 px, JPEG 0,78
+   PDF não é mexido. Se a imagem já era JPEG pequena e menor que a reduzida, vai a original. */
+const FOTO_TAM={foto:[1280,0.72], doc:[1600,0.78]};
+async function comprimirImg(file, tipo){
+  if(!file||!file.type||!file.type.startsWith("image/")) return file;
+  const [m,q]=FOTO_TAM[tipo]||FOTO_TAM.doc;
   try{
-    const img=await createImageBitmap(file); const s=Math.min(1,1600/Math.max(img.width,img.height));
-    const c=document.createElement("canvas"); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
+    const img=await createImageBitmap(file); const s=Math.min(1,m/Math.max(img.width,img.height));
+    const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s));
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    return await new Promise(r=>c.toBlob(b=>r(b||file),"image/jpeg",0.82));
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",q)); try{ img.close&&img.close(); }catch(e){}
+    if(!b) return file;
+    return (s===1&&file.type==="image/jpeg"&&file.size<=b.size)?file:b;
   }catch(e){ return file; }
 }
+/* miniatura quadrada (recorte do centro) para o círculo pequeno da lista de interessados: 96 px, ~3–5 KB */
+async function fotoMiniatura(blob){
+  const img=await createImageBitmap(blob); const l=Math.min(img.width,img.height), t=96;
+  const c=document.createElement("canvas"); c.width=t; c.height=t;
+  c.getContext("2d").drawImage(img,(img.width-l)/2,(img.height-l)/2,l,l,0,0,t,t); try{ img.close&&img.close(); }catch(e){}
+  return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),"image/jpeg",0.7));
+}
+const miniDe = caminho => caminho+".mini.jpg";   /* a miniatura mora ao lado da selfie (mesma pasta, mesmas regras) */
+/* selfie enviada antes da miniatura existir: o próprio motoboy gera a dele uma vez (lê a própria selfie, que ele pode ver) */
+async function ptMiniSelfie(){
+  try{
+    if(!PT.p||!ptRecebe(PT.p)) return;   /* só quem recebe serviço aparece em lista de interessados */
+    const d=(PT.docs||[]).filter(x=>x.tipo==="selfie"&&!/\.pdf$/i.test(x.caminho)).pop(); if(!d) return;
+    const k="rl_mini_ok"; if(localStorage.getItem(k)===d.caminho) return;
+    const r=await sbc.storage.from("documentos").download(d.caminho); if(r.error||!r.data) return;
+    const up=await sbc.storage.from("documentos").upload(miniDe(d.caminho), await fotoMiniatura(r.data), {contentType:"image/jpeg",upsert:false});
+    if(!up.error||/exist|duplicate/i.test(up.error.message||"")) localStorage.setItem(k,d.caminho);
+  }catch(e){}
+}
+/* ---------- URLs assinadas: validade de 1 h e guardadas por caminho (memória + sessionStorage desta aba) ----------
+   Pedir a URL de novo gera outro endereço e o navegador baixa a foto de novo; guardando, ele reaproveita o que já tem.
+   Nunca em localStorage (é endereço de documento pessoal); a chave leva o usuário, então outra conta na mesma aba não usa. */
+const URLA={mem:new Map(), sem:new Map(), prazo:3600, chave:"rl_urla_v1"};
+const urlaUid = () => (typeof PT!=="undefined"&&PT.uid)||(typeof S!=="undefined"&&S.uid)||"";
+function urlaLer(k){
+  let x=URLA.mem.get(k);
+  if(!x){ try{ const t=JSON.parse(sessionStorage.getItem(URLA.chave)||"{}"); x=t[k]; if(x) URLA.mem.set(k,x); }catch(e){} }
+  return x&&x.exp-Date.now()>5*60e3?x.u:null; }   /* sobra menos de 5 min: pede outra */
+function urlaGuardar(k,u){ const x={u,exp:Date.now()+URLA.prazo*1000}; URLA.mem.set(k,x);
+  try{ const t=JSON.parse(sessionStorage.getItem(URLA.chave)||"{}"), ag=Date.now(); for(const kk in t) if(!t[kk]||t[kk].exp<ag) delete t[kk];
+    t[k]=x; const ks=Object.keys(t); if(ks.length>300) ks.sort((a,b)=>t[a].exp-t[b].exp).slice(0,ks.length-300).forEach(z=>delete t[z]);
+    sessionStorage.setItem(URLA.chave,JSON.stringify(t)); }catch(e){} }
+/* {caminho: url} para os que deu certo; caminho que não existe/sem acesso fica de fora (e não é pedido de novo por 10 min) */
+async function urlsAssinadas(bucket, caminhos){
+  const out={}, falta=[], uid=urlaUid(), ag=Date.now();
+  [...new Set((caminhos||[]).filter(Boolean))].forEach(c=>{ const k=uid+"|"+bucket+"|"+c, u=urlaLer(k);
+    if(u) out[c]=u; else if(!(URLA.sem.get(k)>ag)) falta.push(c); });
+  if(falta.length){ try{ const r=await sbc.storage.from(bucket).createSignedUrls(falta,URLA.prazo);
+    (r.data||[]).forEach((x,i)=>{ const c=(x&&x.path)||falta[i], k=uid+"|"+bucket+"|"+c;
+      if(x&&x.signedUrl&&!x.error){ out[c]=x.signedUrl; urlaGuardar(k,x.signedUrl); } else URLA.sem.set(k,ag+10*60e3); }); }catch(e){} }
+  return out; }
+async function urlAssinada(bucket,c){ return (await urlsAssinadas(bucket,[c]))[c]||null; }
+/* foto de quem se candidatou (círculo de 28 px): só a miniatura; sem miniatura (ou sem acesso), a inicial do nome */
+async function fotosMini(caminhos){ const fotos={}, cs=(caminhos||[]).filter(c=>c&&!/\.pdf$/i.test(c));
+  const u=await urlsAssinadas("documentos",cs.map(miniDe)); cs.forEach(c=>{ if(u[miniDe(c)]) fotos[c]=u[miniDe(c)]; }); return fotos; }
 async function portalUpload(tipo, inp){
   const f=inp.files&&inp.files[0]; if(!f) return; const msg=$("#ptMsg");
   if(!/^image\/|application\/pdf/.test(f.type)){ msg.style.color="var(--bad)"; msg.textContent="Envie uma foto ou um PDF."; return; }
   msg.style.color="var(--muted)"; msg.textContent="Enviando…";
-  const blob=await comprimirImg(f); const pdf=f.type==="application/pdf";
+  const blob=await comprimirImg(f, tipo==="selfie"?"foto":"doc"); const pdf=f.type==="application/pdf";
   if(blob.size>8*1024*1024){ msg.style.color="var(--bad)"; msg.textContent="Arquivo maior que 8 MB."; return; }
   const caminho=`${PT.uid}/${tipo}-${Date.now()}.${pdf?"pdf":"jpg"}`;
   const up=await sbc.storage.from("documentos").upload(caminho, blob, {contentType:pdf?"application/pdf":"image/jpeg", upsert:false});
   if(up.error){ msg.style.color="var(--bad)"; msg.textContent="Não foi possível enviar: "+up.error.message; return; }
   const ins=await sbc.from("documentos").insert({tipo, caminho});
   if(ins.error){ await sbc.storage.from("documentos").remove([caminho]); msg.style.color="var(--bad)"; msg.textContent="Não foi possível registrar: "+ins.error.message; return; }
+  if(tipo==="selfie"&&!pdf){ try{ await sbc.storage.from("documentos").upload(miniDe(caminho), await fotoMiniatura(blob), {contentType:"image/jpeg",upsert:false}); localStorage.setItem("rl_mini_ok",caminho); }catch(e){} }
   const antigos=PT.docs.filter(d=>d.tipo===tipo);
-  if(antigos.length){ await sbc.storage.from("documentos").remove(antigos.map(d=>d.caminho)); await sbc.from("documentos").delete().in("id",antigos.map(d=>d.id)); }
+  if(antigos.length){ await sbc.storage.from("documentos").remove(antigos.map(d=>d.caminho).concat(tipo==="selfie"?antigos.map(d=>miniDe(d.caminho)):[])); await sbc.from("documentos").delete().in("id",antigos.map(d=>d.id)); }
   const {data:docs}=await sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em"); PT.docs=docs||[];
   portalTela(); toast("Documento enviado");
 }
@@ -2245,7 +2299,7 @@ function supMsgHtml(m,meuAdmin){ const meu=!!m.de_admin===meuAdmin; const h=new 
     :esc(m.texto).replace(/\n/g,"<br>");
   return `<div class="chat-b ${meu?"eu":""}${m.de_admin?" rl":""}"><div class="chat-n">${nome}</div>${corpo}<div class="chat-h">${h}</div></div>`; }
 const SUPM={c:{},rec:null};
-async function supUrl(p){ if(SUPM.c[p]) return SUPM.c[p]; const r=await sbc.storage.from("suporte").createSignedUrl(p,3600); if(r.error||!r.data) return null; return (SUPM.c[p]=r.data.signedUrl); }
+async function supUrl(p){ return urlAssinada("suporte",p); }
 async function supMidia(box){ if(!box) return; for(const el of box.querySelectorAll("[data-mp]:not([data-ok])")){ el.dataset.ok="1"; const u=await supUrl(el.dataset.mp); if(u){ el.src=u; } else if(el.tagName==="IMG"){ el.alt="Não foi possível abrir a imagem"; } } }
 function supCtx(c){ return c==="a"?{box:$("#supMsgs"),user:SUP.uid,adm:true}:{box:$("#supMsgsU"),user:null,adm:false}; }
 async function supEnviarArq(c,blob,tipo,ext){ const x=supCtx(c); if(c==="a"&&!SUP.uid){ toast("Escolha uma conversa"); return; }
@@ -2255,7 +2309,7 @@ async function supEnviarArq(c,blob,tipo,ext){ const x=supCtx(c); if(c==="a"&&!SU
   const up=await sbc.storage.from("suporte").upload(path,blob,{contentType:blob.type||undefined}); if(up.error){ toast("Não consegui enviar: "+up.error.message); return; }
   const r=await sbc.rpc("suporte_enviar",{p_texto:"",p_user:x.user,p_tipo:tipo,p_midia:path}); if(r.error){ toast(r.error.message); return; }
   supCarregar(x.user,x.box,x.adm); }
-function supReduz(file){ return new Promise(res=>{ const im=new Image(), u=URL.createObjectURL(file); im.onload=()=>{ const m=1600, k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>res(b||file),"image/jpeg",.82); }; im.onerror=()=>{ URL.revokeObjectURL(u); res(file); }; im.src=u; }); }
+function supReduz(file){ return new Promise(res=>{ const im=new Image(), u=URL.createObjectURL(file); im.onload=()=>{ const m=FOTO_TAM.foto[0], k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>res(b||file),"image/jpeg",FOTO_TAM.foto[1]); }; im.onerror=()=>{ URL.revokeObjectURL(u); res(file); }; im.src=u; }); }
 function supAnexar(c){ const inp=document.createElement("input"); inp.type="file"; inp.accept="image/*"; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(!f) return; if(!/^image\//.test(f.type)){ toast("Escolha uma imagem"); return; } const b=await supReduz(f); await supEnviarArq(c,b,"imagem","jpg"); }; inp.click(); }
 async function supGravar(c){
   const btn=document.getElementById(c==="a"?"supMicA":"supMicU");
@@ -2332,7 +2386,7 @@ async function avBuscar(){
   if(AV.uid!==uid){ AV.uid=uid; AV.ult=null; }
   try{
     const r=await sbc.rpc("avisos_novos",{p_depois:AV.ult===null?-1:AV.ult}); if(r.error||!r.data) return;
-    const first=AV.ult===null; AV.ult=Math.max(AV.ult||0,Number(r.data.ult)||0); if(first) return;
+    const first=AV.ult===null; AV.ult=Math.max(AV.ult||0,Number(r.data.ult)||0); spNativoAvisos(AV.ult); if(first) return;
     const L=r.data.itens||[]; if(!L.length) return;
     const chatAberto=a=>a.tipo==="chat"&&document.querySelector("#chatMsgs")&&document.visibilityState==="visible";
     const supAberto=a=>a.tipo==="suporte"&&document.visibilityState==="visible"&&(document.querySelector("#supMsgsU")||document.querySelector("#v-suporte.on"));
@@ -2550,7 +2604,7 @@ const PT_ICO={enviar:PT_SVG('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l
   receber:PT_SVG('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),cadastro:PT_SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')};
 async function ptApp(){
   const box=$("#loginBox"); box.style.maxWidth="980px";
-  try{ const r=await sbc.from("config_sistema").select("chave,valor"); (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial") PTA.tab=x.valor; if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
+  try{ const r=await sbc.from("config_sistema").select("chave,valor"); (r.data||[]).forEach(x=>{ if(x.chave==="mapa"&&x.valor&&x.valor.token) window.RL_MAPBOX_TOKEN=x.valor.token; if(x.chave==="mapa") mapaCfgGuardar(x.valor); if(x.chave==="creditos") PTA.cred={...PTA.cred,...x.valor}; if(x.chave==="tabela_oficial") PTA.tab=x.valor; if(x.chave==="espera") PTA.esp=x.valor; if(x.chave==="distribuicao") PTA.dist=x.valor; }); }catch(e){}
   const p=PT.p, abas=[]; if(ptEnvia(p)) abas.push(["enviar","Enviar serviço","Enviar"]); if(ptEnvia(p)&&p.gestao) abas.push(["gestao","Gestão","Gestão"]); if(ptRecebe(p)) abas.push(["receber","Serviços perto de mim","Serviços"]); abas.push(["cadastro","Meu cadastro","Cadastro"]);
   if(!PTA.aba || !abas.some(a=>a[0]===PTA.aba)) PTA.aba=abas[0][0];
   box.innerHTML=`<div class="pt-fixo">`+portalTopo()+`<div class="pt-abas">${abas.map(([k,l,c])=>`<button class="pt-aba${PTA.aba===k?" on":""}" data-a="${k}" onclick="ptAba('${k}')"><span class="pt-ic">${PT_ICO[k]}</span><span class="lb-l">${l}</span><span class="lb-s">${c}</span></button>`).join("")}</div></div><div id="ptConteudo"></div>`;
@@ -2958,6 +3012,7 @@ async function ptSoltar(){
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
   const r=await sbc.rpc("servico_soltar",{p:{retirada:pt(0), paradas:R.nomes.slice(1).map((_,i)=>({...pt(i+1),t:(R.tipos&&R.tipos[i])==="retirada"?"retirada":"entrega"})), km:R.km, minutos:R.min, veiculo:PTA.veic, valor:R.valor, extra:PTA.extra||0, agendado_para:ag, obs:val("peObs"), forma_pag:PTA.fpag==="dinheiro"?"dinheiro":"pix", encaixe:!!PTA.encaixe}});
   if(r.error){ b.disabled=false; b.textContent="Soltar serviço"; toast(r.error.message); return; }
+  try{ mbxFrete(); }catch(e){}
   toast("Serviço solto! Os motoboys perto já estão vendo.");
   $("#peRes").innerHTML=`<div class="pt-ok">✅<b>Serviço solto!</b><span>Os ${PTA.veic==="moto"?"motoboys":"motoristas"} perto da retirada já estão vendo.</span><button class="btn sec" id="ssPosBtn" onclick="ssAposSoltar()">⭐ Salvar este serviço nos favoritos</button><button class="btn sec" onclick="ptEnviarTela()">Soltar outro serviço</button></div>`;
   PTA.rota=null; PTA.extra=0; b.disabled=false; b.textContent="Soltar serviço"; ptBar(); ptDet(true); ptMeus();
@@ -3134,19 +3189,22 @@ async function spCompAnexar(id){
     const ext=mime==="application/pdf"?"pdf":(mime.split("/")[1]||"jpg").replace(/[^a-z0-9]/gi,"").slice(0,4)||"jpg";
     toast("Enviando comprovante…");
     const caminho=`${id}/${Date.now()}.${ext}`;
-    const up=await sbc.storage.from("pagamentos").upload(caminho,new Blob([arr],{type:mime}),{contentType:mime,upsert:false});
+    let corpo=new Blob([arr],{type:mime}), tipoArq=mime, cam=caminho;
+    if(/^image\//.test(mime)){ const z=await comprimirImg(corpo,"doc"); if(z!==corpo){ corpo=z; tipoArq="image/jpeg"; cam=caminho.replace(/\.[a-z0-9]+$/i,"")+".jpg"; } }
+    const up=await sbc.storage.from("pagamentos").upload(cam,corpo,{contentType:tipoArq,upsert:false});
     if(up.error){ toast("Não foi possível enviar: "+up.error.message); return; }
-    const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:caminho}); if(r.error){ toast(r.error.message); return; }
+    const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:cam}); if(r.error){ toast(r.error.message); return; }
     try{ SPNativo.comprovanteLimpar(); }catch(e){} PTA.compAberto=false; closeModal();
     toast("Comprovante enviado. O motoboy foi avisado."); if(typeof ptMeus==="function") ptMeus();
   }catch(e){ toast("Não consegui enviar o comprovante"); }
 }
 async function ptPagEnviar(id, inp){
-  const f=inp.files&&inp.files[0]; if(!f) return;
+  const f0=inp.files&&inp.files[0]; if(!f0) return;
+  const f=/^image\//.test(f0.type)?await comprimirImg(f0,"doc"):f0;
   if(f.size>8*1024*1024){ toast("Arquivo muito grande (máx. 8 MB)"); return; }
-  const ext=(f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5)||"jpg";
+  const ext=f!==f0?"jpg":(f0.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5)||"jpg";
   const caminho=`${id}/${Date.now()}.${ext}`; toast("Enviando comprovante…");
-  const up=await sbc.storage.from("pagamentos").upload(caminho, f, {contentType:f.type||"application/octet-stream", upsert:false});
+  const up=await sbc.storage.from("pagamentos").upload(caminho, f, {contentType:f!==f0?"image/jpeg":(f0.type||"application/octet-stream"), upsert:false});
   if(up.error){ toast("Não foi possível enviar: "+up.error.message); return; }
   const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:caminho}); if(r.error){ toast(r.error.message); return; }
   toast("Comprovante enviado. O motoboy foi avisado."); ptMeus(); ptPagCarregar(id);
@@ -3159,10 +3217,31 @@ function ptPagSemComp(id,din){
 async function ptPagSemComp2(id){ const r=await sbc.rpc("servico_paguei",{p_id:id,p_comprovante:null}); if(r.error){ toast(r.error.message); return; }
   closeModal(); toast("Pagamento informado. O motoboy foi avisado."); await ptMeus(); ptMeuAbrir(id); }
 async function pagVerComp(caminho){
-  const r=await sbc.storage.from("pagamentos").createSignedUrl(caminho, 600);
-  if(r.error||!r.data){ toast("Não foi possível abrir o comprovante"); return; }
-  window.open(r.data.signedUrl,"_blank","noopener");
+  const u=await urlAssinada("pagamentos",caminho);
+  if(!u){ toast("Não foi possível abrir o comprovante"); return; }
+  window.open(u,"_blank","noopener");
 }
+/* ---------- imagem de fundo dos mapas (tiles): o endereço vem de config_sistema 'mapa' ----------
+   Campos opcionais em config_sistema.valor da chave 'mapa' (o "token" do Mapbox continua lá, igual):
+     tiles_url       https://… com {z} {x} {y} (e {s} / {r} se quiser)   ex. Stadia: https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png
+     atribuicao      texto que o provedor exige (ex.: "© Stadia Maps © OpenMapTiles © OpenStreetMap")
+     atribuicao_url  link da atribuição (https)       max_zoom (1–22)    subdominios (ex. "abc")
+     tile_size 256|512 e zoom_offset 0|-1 (tiles de 512 px do Mapbox = 1/4 dos pedidos)
+   Sem nada lá = OpenStreetMap, como hoje. Só leitura: quem pode ler config_sistema são os membros logados (regra config_ler);
+   não ponha segredo aí — o que vai na URL de tile é sempre visível no navegador. A atribuição aparece em TODOS os mapas. */
+const MAPA_PADRAO={tiles_url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", atribuicao:"© OpenStreetMap", atribuicao_url:"https://www.openstreetmap.org/copyright", max_zoom:19, subdominios:"abc", tile_size:256, zoom_offset:0};
+function mapaCfgGuardar(v){
+  if(!v||typeof v!=="object"||!v.tiles_url){ window.RL_MAPA=null; return; }
+  const u=String(v.tiles_url||"");
+  if(!/^https:\/\/[a-z0-9.{}-]+\/[^\s"'<>`]*\{z\}[^\s"'<>`]*\{x\}[^\s"'<>`]*\{y\}[^\s"'<>`]*$/i.test(u)){ window.RL_MAPA=null; return; }   /* inválida: fica o padrão */
+  const au=String(v.atribuicao_url||""), mz=Math.round(Number(v.max_zoom)), ts=Number(v.tile_size)===512?512:256;
+  window.RL_MAPA={tiles_url:u, atribuicao:String(v.atribuicao||"").slice(0,200)||"© OpenStreetMap", atribuicao_url:/^https:\/\/[^\s"'<>`]+$/.test(au)?au:"",
+    max_zoom:mz>=1&&mz<=22?mz:19, subdominios:String(v.subdominios||"abc").replace(/[^a-z0-9]/gi,"").slice(0,8)||"abc", tile_size:ts, zoom_offset:Number(v.zoom_offset)===-1?-1:0};
+}
+function mapaCamada(){ const c=window.RL_MAPA||MAPA_PADRAO;
+  const at=c.atribuicao_url?`<a href="${esc(c.atribuicao_url)}" target="_blank" rel="noopener">${esc(c.atribuicao)}</a>`:esc(c.atribuicao);
+  return L.tileLayer(c.tiles_url,{maxZoom:c.max_zoom, subdomains:c.subdominios, tileSize:c.tile_size, zoomOffset:c.zoom_offset, attribution:at}); }
+function mapaTiles(map){ if(!map.attributionControl) L.control.attribution().addTo(map); return mapaCamada().addTo(map); }
 /* ---------- mapa do serviço para quem enviou: rota, deslocamento do motoboy e o que falta ---------- */
 const MP={map:null,id:null,t:null,rota:{},fit:false};
 async function rotaLinha(pts){   /* desenha o caminho pelas ruas (só para mostrar; preço e km seguem a tabela oficial) */
@@ -3179,8 +3258,8 @@ async function mpCarregar(id){
   try{ await mmLeaflet(); }catch(e){ box.innerHTML=""; mpSoQuem(id); return; }
   if(!$("#mpMapa")) return;
   if(MP.map){ try{ MP.map.remove(); }catch(e){} }
-  MP.map=L.map("mpMapa",{zoomControl:true,attributionControl:false}).setView([-23.55,-46.63],12);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(MP.map); MP.cam=L.layerGroup().addTo(MP.map);
+  MP.map=L.map("mpMapa",{zoomControl:true}).setView([-23.55,-46.63],12);   /* atribuição do mapa é obrigatória (antes estava escondida) */
+  mapaTiles(MP.map); MP.cam=L.layerGroup().addTo(MP.map);
   setTimeout(()=>MP.map&&MP.map.invalidateSize(),250);
   mpAtualizar();
 }
@@ -3312,8 +3391,7 @@ async function ptCandCarregar(id){
   if(r.error){ box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }
   const L=r.data||[], n=$("#pcN"); if(n) n.textContent=L.length?String(L.length):"";
   if(!L.length){ const s=(PTA.meus||[]).find(x=>x.id===id); box.innerHTML=`<p class="sv-nota" style="margin:0">Ninguém se candidatou ainda${s?" · "+ptFase(s):""}. Avisamos quando alguém aparecer.</p>`; return; }
-  const fotos={}; const caminhos=L.map(c=>c.foto).filter(Boolean);
-  if(caminhos.length){ try{ const u=await sbc.storage.from("documentos").createSignedUrls(caminhos,600); (u.data||[]).forEach((x,i)=>{ if(x&&x.signedUrl) fotos[caminhos[i]]=x.signedUrl; }); }catch(e){} }
+  const fotos=await fotosMini(L.map(c=>c.foto));
   if(!$("#pcBox")) return;
   box.innerHTML=L.map(c=>`<div class="sv-cand">
       ${c.foto&&fotos[c.foto]?`<img class="sv-av" src="${esc(fotos[c.foto])}" alt="Foto de ${esc(c.nome)}">`:`<div class="sv-av" aria-hidden="true">${esc((c.nome||"?").trim()[0]||"?")}</div>`}
@@ -3469,6 +3547,11 @@ async function spNativoLigar(){
   try{ const r=await sbc.rpc("disp_token_criar"); if(r.error||!r.data){ PTA.nativo=false; return; } SPNativo.ligar(SB.url, SB.key, r.data); }catch(e){ PTA.nativo=false; }
 }
 function spNativoDesligar(){ PTA.nativo=false; try{ if(window.SPNativo) SPNativo.desligar(); }catch(e){} }
+/* App Android (APK novo): a página conta ao nativo que ELA acabou de buscar a lista / os avisos. Com o app na frente o
+   nativo não repete disp_ping/avisos_ping, e ao minimizar não toca de novo pelo que a pessoa já viu na tela.
+   APK antigo não tem esses métodos: nada muda. */
+function spNativoServicos(l){ try{ if(window.SPNativo&&SPNativo.paginaServicos&&document.visibilityState==="visible") SPNativo.paginaServicos(JSON.stringify((l||[]).map(x=>x.id))); }catch(e){} }
+function spNativoAvisos(ult){ try{ if(window.SPNativo&&SPNativo.paginaAvisos&&document.visibilityState==="visible"&&ult!=null) SPNativo.paginaAvisos(String(ult)); }catch(e){} }
 function ptGpsLigar(){
   if(!PT.p.disponivel){ ptDispTela(); return; }
   spNativoLigar();
@@ -3502,7 +3585,7 @@ async function ptBuscar(){
   if(r.error){ if(/Disponível/.test(r.error.message)){ PT.p.disponivel=false; spNativoDesligar(); ptPararGps(); ptDispTela(); return; } const l=$("#prLista"); if(l) l.innerHTML=`<div class="pt-gps err">${esc(r.error.message)}</div>`; return; }
   const oc=ptOcultos(), nv=(r.data||[]).filter(x=>!x.eu_candidato&&!oc[x.id]&&!(PTA.vistos&&PTA.vistos.has(x.id)));
   if(PTA.vistos&&nv.length&&!ptOcupado()) ptSom();
-  PTA.vistos=new Set([...(PTA.vistos||[]),...(r.data||[]).map(x=>x.id)]);
+  PTA.vistos=new Set([...(PTA.vistos||[]),...(r.data||[]).map(x=>x.id)]); spNativoServicos(r.data);
   PTA.lista=r.data||[]; ptGpsTxt(); ptDesenharLista(); ptTrabalhos();
 }
 /* aviso sonoro (e vibração) quando aparece serviço novo ou quando o motoboy é escolhido, com o app aberto */
@@ -3928,14 +4011,14 @@ function comLimite(p,ms,msg){ return Promise.race([p, new Promise((_,no)=>setTim
 function msgFoto(e){ const m=(e&&e.message)||String(e||""); return /row-level security/i.test(m)?"Inicie o serviço primeiro (toque em “Iniciar serviço”) para poder enviar a foto.":m; }
 /* ===== foto do comprovante de entrega ===== */
 let EXFOTO=null;
-async function fotoReduzir(file){ /* JPEG de até 1280 px: leve para enviar pelo 4G */
+async function fotoReduzir(file){ /* JPEG de até 1280 px, qualidade 0,72: leve para enviar pelo 4G */
   const url=URL.createObjectURL(file);
   try{
     const img=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error("img")); i.src=url; });
-    const k=Math.min(1,1280/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    const k=Math.min(1,FOTO_TAM.foto[0]/Math.max(img.width,img.height)), c=document.createElement("canvas");
     c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),"image/jpeg",0.75));
+    return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),"image/jpeg",FOTO_TAM.foto[1]));
   } finally { URL.revokeObjectURL(url); }
 }
 function exFotoPrev(){ const pv=document.getElementById("exFotoPrev"); if(!pv) return;
@@ -3978,8 +4061,8 @@ async function ptEntreguei(id,i,ret){   /* ret: ponto de retirada no meio da rot
 async function fotoVer(id,i){
   const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[]),...(PTA.trab||[])].find(x=>x.id===id);
   const p=s&&(i===0?s.retirada:s.paradas&&s.paradas[i-1]); if(!p||!p.foto){ toast("Sem foto nesta parada"); return; }
-  const r=await sbc.storage.from("entregas").createSignedUrl(p.foto,600); if(r.error||!r.data){ toast("Não consegui abrir a foto"); return; }
-  window.open(r.data.signedUrl,"_blank","noopener");
+  const u=await urlAssinada("entregas",p.foto); if(!u){ toast("Não consegui abrir a foto"); return; }
+  window.open(u,"_blank","noopener");
 }
 async function compFotos(id){
   const s=[...(PTA.meus||[]),...(PTA.gest||[]),...(CT.lista||[])].find(x=>x.id===id); const box=document.getElementById("compFotos"); if(!s||!box) return;
@@ -3992,9 +4075,9 @@ async function compFotos(id){
     if(p.foto_chegada) L.push({f:p.foto_chegada,rot:"Chegada na "+nm,q:hora(p.chegou_em)});
     if(p.foto) L.push({f:p.foto,rot:nm.charAt(0).toUpperCase()+nm.slice(1),q:hora(p.feito_em)}); });
   if(!L.length) return;
-  const r=await sbc.storage.from("entregas").createSignedUrls(L.map(x=>x.f),900); if(r.error) return;
+  const U=await urlsAssinadas("entregas",L.map(x=>x.f)); if(!Object.keys(U).length) return;
   box.innerHTML=`<div class="small" style="font-weight:700;margin-top:6px">📷 Fotos do serviço</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">`+
-    (r.data||[]).map((u,k)=>u&&u.signedUrl?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(u.signedUrl)}" alt="${esc(L[k].rot)}" style="width:100%;border-radius:8px"><figcaption class="small muted">${esc(L[k].rot)}${L[k].q?" · "+L[k].q:""}</figcaption></figure>`:"").join("")+`</div>`;
+    L.map(x=>U[x.f]?`<figure style="margin:0;width:calc(50% - 4px)"><img src="${esc(U[x.f])}" alt="${esc(x.rot)}" loading="lazy" style="width:100%;border-radius:8px"><figcaption class="small muted">${esc(x.rot)}${x.q?" · "+x.q:""}</figcaption></figure>`:"").join("")+`</div>`;
 }
 /* link de acompanhamento do serviço: um só link, com todos os pontos e o status completo */
 let LNK=[];
@@ -4205,7 +4288,7 @@ async function cadBloqLista(uid,bloquear){ const p=(CAD.perfis||[]).find(x=>x.us
   if(r.error){ toast(r.error.message); return; } toast(bloquear?"Bloqueado":"Desbloqueado"); renderCadastros(); }
 async function cadExcluir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||{};
   if(!confirm(`EXCLUIR ${p.nome||"este cadastro"} para sempre?\n\nApaga o cadastro, os documentos enviados e o login da pessoa. Não dá para desfazer.\n\nSe ela já tem serviços ou conversas, o sistema não deixa excluir: nesse caso use Bloquear.`)) return;
-  const d=await sbc.from("documentos").select("caminho").eq("user_id",uid); const cams=(d.data||[]).map(x=>x.caminho);
+  const d=await sbc.from("documentos").select("caminho,tipo").eq("user_id",uid); const cams=(d.data||[]).flatMap(x=>x.tipo==="selfie"?[x.caminho,miniDe(x.caminho)]:[x.caminho]);
   const r=await sbc.rpc("excluir_cadastro",{p_user:uid}); if(r.error){ toast(r.error.message); return; }
   if(cams.length){ try{ await sbc.storage.from("documentos").remove(cams); }catch(e){} }
   toast("Cadastro excluído"); renderCadastros(); }
@@ -4281,7 +4364,7 @@ async function cadAbrir(uid){
   openModal(`<div class="modal-h">${esc(p.nome)}</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted">Carregando documentos…</p></div>`);
   $("#modal").style.maxWidth="760px";
   const {data:docs}=await sbc.from("documentos").select("*").eq("user_id",uid).order("criado_em");
-  let urls={}; if(docs&&docs.length){ const r=await sbc.storage.from("documentos").createSignedUrls(docs.map(d=>d.caminho),600); (r.data||[]).forEach((x,i)=>urls[docs[i].caminho]=x.signedUrl); }
+  const urls=docs&&docs.length?await urlsAssinadas("documentos",docs.map(d=>d.caminho)):{};
   const nomeDoc=t=>(cadDocsNecessarios(p).find(x=>x[0]===t)||[t,t])[1];
   const linhas=[["Tipo",tipoTxt(p)+(p.pessoa==="pj"?" · Empresa/MEI":"")],[p.pessoa==="pj"?"CNPJ":"CPF",fmtDoc(p.documento)],["WhatsApp",fmtTel(p.telefone)],["E-mail",p.email],["Cidade",p.cidade||"—"],["Convite",p.convite||"—"],["Cadastrado em",dataBR(p.criado_em)]];
   if(ptRecebe(p)) linhas.push(["Veículo",(CAD_VEIC[p.veiculo]||"")+(p.modelo?" · "+p.modelo:"")],["Placa",fmtPlaca(p.placa)],["Validade da CNH",dataBR(p.cnh_validade)+(p.cnh_validade&&new Date(p.cnh_validade)<new Date()?" ⚠️ vencida":"")]);
@@ -4399,7 +4482,7 @@ async function mmIniciar(){
   try{ await mmLeaflet(); }catch(e){ $("#mmMapa").innerHTML=`<p class="muted small" style="padding:14px">${esc(e.message)}</p>`; }
   if(window.L && !MM.map){
     MM.map=L.map("mmMapa",{zoomControl:true}).setView([-23.55,-46.63],11);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(MM.map);
+    mapaTiles(MM.map);
   }
   setTimeout(()=>MM.map&&MM.map.invalidateSize(),200);
   mmAtualizar();
@@ -4493,8 +4576,7 @@ async function ctAbrir(id){
   if(["aceito","em_andamento","concluido"].includes(x.status)) mpCarregar(x.id);
   if(x.status!=="cancelado") prvCarregar([x.id]);
   const r=await sbc.rpc("servico_candidatos",{p_id:id}); const b=$("#ctCands"); if(!b) return;
-  const fotos={}; const cam=(r.data||[]).map(c=>c.foto).filter(Boolean);
-  if(cam.length){ try{ const u=await sbc.storage.from("documentos").createSignedUrls(cam,600); (u.data||[]).forEach((x,i)=>{ if(x&&x.signedUrl) fotos[cam[i]]=x.signedUrl; }); }catch(e){} }
+  const fotos=await fotosMini((r.data||[]).map(c=>c.foto));
   b.innerHTML=r.error?esc(r.error.message):(r.data||[]).length?(r.data).map(c=>`${c.foto&&fotos[c.foto]?`<img src="${esc(fotos[c.foto])}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px">`:""}${c.status==="escolhida"?"✅":"🙋"} <b style="font-size:17px;font-weight:800">${esc(c.nome)}</b> · ${esc(CAD_VEIC[c.veiculo]||"")} ${esc(c.placa||"")} · a ${String(c.distancia_km??"?").replace(".",",")} km`).join("<br>"):"Ninguém se candidatou.";
 }
 
@@ -4567,7 +4649,7 @@ async function cfgCalorIniciar(){
   try{ await mmLeaflet(); await calorHeatLib(); }catch(e){ $("#calorMapa").innerHTML=`<p class="muted small" style="padding:14px">${esc(e.message)}</p>`; return; }
   if(window.L && !CALOR.map){
     CALOR.map=L.map("calorMapa",{zoomControl:true}).setView([-23.55,-46.63],10);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(CALOR.map);
+    mapaTiles(CALOR.map);
   }
   setTimeout(()=>CALOR.map&&CALOR.map.invalidateSize(),200);
   cfgCalorCarregar();
@@ -5345,26 +5427,48 @@ async function routeREST(a,b){
 const GEO_CACHE=new Map();
 /* ---- cache das buscas do Mapbox (endereços, rotas, matriz): guardado neste aparelho, vence sozinho.
    Mesma busca de novo = resposta na hora, sem gastar uma chamada do Mapbox. ---- */
-const MBC={key:"me_mapbox_cache_v1", max:800, mem:null, dias:{geo:30, rota:14, matriz:14}};
-function mbcLoad(){ if(MBC.mem) return MBC.mem; try{ MBC.mem=JSON.parse(localStorage.getItem(MBC.key)||"null"); }catch(e){} if(!MBC.mem||!MBC.mem.e) MBC.mem={e:{},hit:0,miss:0}; return MBC.mem; }
+/* Termos do Mapbox: resultado de Geocoding "temporário" (e Search Box) NÃO pode ser guardado. Por isso as buscas de
+   endereço ficam só na memória desta tela por 10 minutos (não vão para o aparelho); rota e matriz seguem no aparelho. */
+const MBC={key:"me_mapbox_cache_v1", max:800, mem:null, dias:{geo:30, rota:14, matriz:14}, geoMs:10*60e3, geo:new Map()};
+const mbcEhGeo = k => /^search\//.test(k);
+function mbcLoad(){ if(MBC.mem) return MBC.mem; try{ MBC.mem=JSON.parse(localStorage.getItem(MBC.key)||"null"); }catch(e){} if(!MBC.mem||!MBC.mem.e) MBC.mem={e:{},hit:0,miss:0};
+  const velhos=Object.keys(MBC.mem.e).filter(mbcEhGeo); if(velhos.length){ velhos.forEach(k=>delete MBC.mem.e[k]); setTimeout(mbcSave,0); }   /* apaga o cache de 30 dias antigo */
+  return MBC.mem; }
+/* contador de chamadas pagas ao Mapbox (só números, neste aparelho): total e por frete solto. Ver no console: mbxRelatorio() */
+const MBX={key:"rl_mbx_v1", d:null};
+function mbxLoad(){ if(MBX.d) return MBX.d; try{ MBX.d=JSON.parse(localStorage.getItem(MBX.key)||"null"); }catch(e){} if(!MBX.d||!MBX.d.t) MBX.d={desde:Date.now(),fretes:0,t:{},agora:{},ult:null}; return MBX.d; }
+function mbxConta(url){ const d=mbxLoad(), u=String(url);
+  const k=/geocode\/v6\/reverse/.test(u)?"geo_reverso":/geocode/.test(u)?"geocoding":/searchbox/.test(u)?"searchbox":/directions-matrix/.test(u)?"matriz":/directions/.test(u)?"rota":"outro";
+  d.t[k]=(d.t[k]||0)+1; d.agora[k]=(d.agora[k]||0)+1; try{ localStorage.setItem(MBX.key,JSON.stringify(d)); }catch(e){} }
+function mbxFrete(){ const d=mbxLoad(); d.fretes++; d.ult=d.agora; d.agora={}; try{ localStorage.setItem(MBX.key,JSON.stringify(d)); }catch(e){} }
+function mbxRelatorio(){ const d=mbxLoad(), por={}; Object.keys(d.t).forEach(k=>por[k]=d.fretes?Math.round(d.t[k]*10/d.fretes)/10:null);
+  return {desde:new Date(d.desde).toLocaleString("pt-BR"), fretes:d.fretes, chamadas:d.t, por_frete:por, ultimo_frete:d.ult, desde_o_ultimo:d.agora}; }
+window.mbxRelatorio=mbxRelatorio;
 function mbcSave(){ const c=MBC.mem; if(!c) return; const ks=Object.keys(c.e);
   if(ks.length>MBC.max) ks.sort((a,b)=>c.e[a].u-c.e[b].u).slice(0,ks.length-MBC.max).forEach(k=>delete c.e[k]);
   try{ localStorage.setItem(MBC.key,JSON.stringify(c)); }catch(e){ c.e={}; try{ localStorage.setItem(MBC.key,JSON.stringify(c)); }catch(e2){} } }
 const mbcChave = url => { const u=new URL(url); u.searchParams.delete("access_token"); return u.toString().replace("https://api.mapbox.com/",""); };
 /* fetch do Mapbox com cache: devolve o JSON (ou lança o mesmo erro que antes) */
 async function mbFetch(url, tipo){
-  const c=mbcLoad(), k=mbcChave(url), agora=Date.now(), x=c.e[k];
-  if(x && agora-x.t < MBC.dias[tipo]*864e5){ x.u=agora; c.hit++; clearTimeout(MBC.ts); MBC.ts=setTimeout(mbcSave,800); return x.j; }
-  let r; try{ r=await fetch(url); }catch(e){ throw {code:"server_unavailable"}; }
-  if(!r.ok) throw {code:"tool_error",message:"Mapbox respondeu "+r.status};
-  const j=await r.json(); c.miss++;
-  const vazio = (j.features&&!j.features.length) || (j.routes&&!j.routes.length);
-  if(!vazio){ c.e[k]={t:agora,u:agora,j}; clearTimeout(MBC.ts); mbcSave(); }
-  return j;
+  const c=mbcLoad(), k=mbcChave(url), agora=Date.now();
+  if(tipo==="geo"){ const g=MBC.geo.get(k); if(g&&agora-g.t<MBC.geoMs){ c.hit++; return g.j; } }
+  else { const x=c.e[k]; if(x && agora-x.t < MBC.dias[tipo]*864e5){ x.u=agora; c.hit++; clearTimeout(MBC.ts); MBC.ts=setTimeout(mbcSave,800); return x.j; } }
+  /* mesma busca já no ar (ex.: duas telas pedindo o mesmo endereço): espera a mesma resposta, não paga 2× */
+  MBC.voo=MBC.voo||new Map(); if(MBC.voo.has(k)) return MBC.voo.get(k);
+  const pr=(async()=>{
+    let r; try{ mbxConta(url); r=await fetch(url); }catch(e){ throw {code:"server_unavailable"}; }
+    if(!r.ok) throw {code:"tool_error",message:"Mapbox respondeu "+r.status};
+    const j=await r.json(); c.miss++;
+    const vazio = (j.features&&!j.features.length) || (j.routes&&!j.routes.length);
+    if(!vazio){ if(tipo==="geo"){ MBC.geo.set(k,{t:Date.now(),j}); if(MBC.geo.size>300) MBC.geo.delete(MBC.geo.keys().next().value); }
+      else { c.e[k]={t:agora,u:agora,j}; clearTimeout(MBC.ts); mbcSave(); } }
+    return j; })();
+  MBC.voo.set(k,pr); try{ return await pr; } finally{ MBC.voo.delete(k); }
 }
 function mbcInfo(){ const c=mbcLoad(); return {itens:Object.keys(c.e).length, hit:c.hit, miss:c.miss}; }
 function mbcMostrar(){ const el=document.getElementById("mbcInfo"); if(!el) return; const i=mbcInfo(), tot=i.hit+i.miss;
-  el.innerHTML=`<b>${i.itens}</b> buscas guardadas neste aparelho · <b>${i.hit}</b> reaproveitadas sem gastar Mapbox${tot?` (${Math.round(i.hit*100/tot)}% das buscas)`:""}`; }
+  const m=mbxRelatorio(), pf=Object.entries(m.por_frete).filter(([,v])=>v!=null).map(([k,v])=>k+" "+String(v).replace(".",",")).join(" · ");
+  el.innerHTML=`<b>${i.itens}</b> rotas guardadas neste aparelho · <b>${i.hit}</b> buscas reaproveitadas sem gastar Mapbox${tot?` (${Math.round(i.hit*100/tot)}% das buscas)`:""}${m.fretes?`<br>Chamadas pagas por frete solto neste aparelho (${m.fretes} fretes): ${esc(pf)}`:""}`; }
 function mbcLimpar(){ MBC.mem={e:{},hit:0,miss:0}; mbcSave(); }
 /* busca de endereços: só no estado de SP — primeiro a cidade de São Paulo e o ABC paulista, depois o resto do estado */
 const REGIAO={minLon:-46.83, minLat:-24.01, maxLon:-46.30, maxLat:-23.35};
@@ -5393,20 +5497,22 @@ function endNota(x, nAlvo){ const r=x.r; let n=x.c;
   if(nAlvo){ if(r.numero && String(r.numero)===nAlvo) n+=0.5; else if(r.tipo==="street") n-=0.35; }
   if(r.empresa) n+=0.1;
   return n; }
-async function buscaMapbox(q, limit, auto, regional){
+/* UMA busca por pausa na digitação (antes: Geocoding + Search Box sempre, e de novo no estado inteiro = 2 a 4 chamadas):
+   Geocoding v6 no estado de SP inteiro, puxando para perto da base (proximity) — menos quando o texto cita cidade de fora
+   da capital/ABC (aí a proximidade atrapalha). O Search Box (empresas/estabelecimentos) só é chamado se o Geocoding
+   não trouxer nenhum resultado que case com o que foi digitado (vazio ou "R hugo fornaciari 100" → "Rua Hugo"). */
+async function buscaMapbox(q, limit, auto, perto, caixa){
   q=expandeAbrev(q);
   const nAlvo=numPedido(q);
-  const px=proxBusca();
+  const px=perto&&perto.lat!=null?perto:proxBusca(), bx=caixa||ESTADO;
   if(REST_MAPS){
     if(!mbToken()) throw {code:"tool_error",message:"Chave do Mapbox não configurada nesta versão. Digite os km manualmente."};
     const u=new URL("https://api.mapbox.com/search/geocode/v6/forward");
     u.searchParams.set("q",q.slice(0,200)); u.searchParams.set("country","br"); u.searchParams.set("language","pt");
     u.searchParams.set("limit",String(limit)); u.searchParams.set("autocomplete",auto?"true":"false");
-    /* proximidade só ajuda na busca "regional" (perto da base); no estado inteiro ela empurra tudo pra perto da capital
-       e atrapalha endereços do interior/litoral, então nesse caso a gente deixa só a relevância do texto decidir */
-    if(regional) u.searchParams.set("proximity",px.lon+","+px.lat);
+    if(perto) u.searchParams.set("proximity",px.lon+","+px.lat);
     u.searchParams.set("access_token",mbToken());
-    const bx=regional?regiaoAtual():ESTADO; u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
+    u.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
     const j=await mbFetch(u.toString(),"geo");
     const mapa=f=>{ const p=f.properties||{}, c=f.geometry.coordinates;
       const cx=p.context||{}, bairro=(cx.neighborhood&&cx.neighborhood.name)||(cx.locality&&cx.locality.name)||"", cidade=(cx.place&&cx.place.name)||"";
@@ -5415,16 +5521,13 @@ async function buscaMapbox(q, limit, auto, regional){
       return {lon:+c[0], lat:+c[1], nome, titulo:p.name||"", sub:(bairro?"Bairro "+bairro+(cidade?" · "+cidade:""):(p.place_formatted||"")), bairro,
               tipo:p.feature_type||"", numero:String((cx.address&&cx.address.address_number)||"")}; };
     const ends=(j.features||[]).filter(f=>f.geometry&&f.geometry.coordinates).map(mapa);
-    /* só confia no resultado se ele casa com as palavras digitadas; senão (ex.: "R hugo fornaciari 100" virou "Rua Hugo"), consulta também o Search Box */
     const ruim = !ends.length || Math.max(...ends.map(e=>casaBusca(q,e.nome)))<0.6;
     let pois=[];
-    /* busca de empresa/estabelecimento (POI): tenta sempre, mesmo com número no texto (ex.: "Auto Peças 2000"),
-       pra não perder empresa nenhuma — só restringe o tipo quando o endereço já achou algo bom */
-    try{
+    if(ruim){ try{
       const v=new URL("https://api.mapbox.com/search/searchbox/v1/forward");
       v.searchParams.set("q",q.slice(0,200)); v.searchParams.set("country","br"); v.searchParams.set("language","pt");
-      v.searchParams.set("limit",String(Math.min(limit,5))); v.searchParams.set("types",ruim?"address,street,poi":"poi");
-      if(regional) v.searchParams.set("proximity",px.lon+","+px.lat);
+      v.searchParams.set("limit",String(Math.min(limit,5))); v.searchParams.set("types","address,street,poi");
+      if(perto) v.searchParams.set("proximity",px.lon+","+px.lat);
       v.searchParams.set("bbox",[bx.minLon,bx.minLat,bx.maxLon,bx.maxLat].join(","));
       v.searchParams.set("access_token",mbToken());
       const jp=await mbFetch(v.toString(),"geo");
@@ -5433,7 +5536,7 @@ async function buscaMapbox(q, limit, auto, regional){
         const end=p.full_address||[p.address,bairro,p.place_formatted].filter(Boolean).join(", "), emp=p.feature_type==="poi";
         return {lon:+c[0], lat:+c[1], nome:(emp&&p.name?p.name+" — ":"")+end, titulo:p.name||"", sub:(bairro?bairro+(cidade?" · "+cidade:""):(p.place_formatted||end)), bairro, empresa:emp,
                 tipo:p.feature_type||"", numero:String((cx.address&&cx.address.address_number)||p.address_number||"")}; });
-    }catch(e){}
+    }catch(e){} }
     const todos=pois.concat(ends).map(r=>({r,c:casaBusca(q,r.nome)}));
     const bom=todos.some(x=>x.c>=0.6);
     return todos.filter(x=>!bom||x.c>=0.4).sort((a,b)=>endNota(b,nAlvo)-endNota(a,nAlvo)).map(x=>x.r).slice(0,limit);
@@ -5441,22 +5544,17 @@ async function buscaMapbox(q, limit, auto, regional){
   const mcp=await getMcp(); if(!mcp) throw {code:"no_mcp"};
   const input={q:q.slice(0,200),country:["BR"],language:"pt",auto_complete:!!auto,types:["address","street","poi","place","neighborhood","postcode","locality"],
     proximity:{longitude:px.lon,latitude:px.lat}};
-  { const bx=regional?regiaoAtual():ESTADO; input.bbox={minLongitude:bx.minLon,minLatitude:bx.minLat,maxLongitude:bx.maxLon,maxLatitude:bx.maxLat}; }
+  input.bbox={minLongitude:bx.minLon,minLatitude:bx.minLat,maxLongitude:bx.maxLon,maxLatitude:bx.maxLat};
   const r=await mcp.callTool("Mapbox","search_and_geocode_tool",input,{cache:{staleTime:7*864e5,gcTime:7*864e5}});
   return parseGeo(r).map(g=>{ const [t,...rest]=(g.nome||"").split(","); return {...g, titulo:t, sub:rest.join(",").trim()}; });
 }
 async function buscarEnd(q, limit, auto){
   q=q.replace(/\s+/g," ").trim();
-  /* primeiro só na região (SP + ABC); o resto do estado só se a região não trouxer o suficiente: metade das chamadas */
-  const direto=CIDADES_FORA.test(q);
-  const reg= direto ? [] : await buscaMapbox(q,limit,auto,true).catch(e=>({erro:e}));
-  const nReg=Array.isArray(reg)?reg.filter(r=>naRegiao(r)&&casaBusca(q,r.nome)>=0.6).length:0;
-  const ger= (!direto && (nReg>=Math.min(limit,3) || (!auto && nReg>=1))) ? [] : await buscaMapbox(q,limit,auto,false).catch(e=>({erro:e}));
-  const R=Array.isArray(reg)?reg:[], G=Array.isArray(ger)?ger:[];
-  if(!R.length && !G.length && (reg.erro||ger.erro)) throw (reg.erro||ger.erro);
+  const fora=CIDADES_FORA.test(q);
+  const R=await buscaMapbox(q,limit,auto,!fora);
   const out=[], vistos=new Set();
   const add=p=>{ const k=(p.nome||"").toLowerCase()+"|"+p.lat.toFixed(4); if(!vistos.has(k)){ vistos.add(k); out.push(p); } };
-  R.filter(naRegiao).forEach(add); G.filter(naRegiao).forEach(add); G.filter(noEstado).forEach(add);
+  R.filter(naRegiao).forEach(add); R.filter(noEstado).forEach(add);   /* capital/ABC primeiro, depois o resto do estado */
   const nAlvo=numPedido(q), pt=out.map(r=>({r,c:casaBusca(q,r.nome)})), bom=pt.some(x=>x.c>=0.6);
   return pt.filter(x=>!bom||x.c>=0.4).sort((x,y)=>endNota(y,nAlvo)-endNota(x,nAlvo)).map(x=>x.r).slice(0,limit);
 }
@@ -5467,16 +5565,28 @@ async function geocode(q){
   if(!r.length) throw {code:"not_found",message:`Endereço não encontrado no estado de SP: “${q}”. Inclua número, bairro e cidade.`};
   GEO_CACHE.set(q,r[0]); return r[0];
 }
-/* O ponto que veio da lista é o da rua inteira. Com o número a gente procura o ponto exato;
-   se ele cair longe do que a pessoa escolheu, é outra rua de mesmo nome — aí vale o escolhido. */
+/* O ponto escolhido na lista já tem coordenadas: não busca de novo.
+   - empresa, endereço salvo, cliente, ponto marcado no mapa, ou endereço da lista que já tem ESSE número: usa o ponto (0 chamadas)
+   - escolheu a RUA (sem número) e digitou o número: UMA busca perto do ponto escolhido; se cair a mais de 3 km
+     (outra rua de mesmo nome), vale o escolhido. Sem nada escolhido na lista: busca normal (1 chamada). */
 async function geocodeFino(L){
   const anc=GEO_CACHE.get(L.q)||null;
   if(L.poi&&anc) return anc;
   if(!L.geo) throw {code:"not_found",message:"Endereço vazio."};
-  let p=null; try{ p=await geocode(L.geo); }catch(e){ if(!anc) throw e; }
-  if(!p) return anc;
-  if(anc && kmEntre(p,anc)>3) return anc;
+  if(!anc) return geocode(L.geo);
+  const n=String(L.num||numPedido(L.geo)||""), na=String(anc.numero||numPedido(anc.nome||"")||"");
+  if(anc.empresa||anc.tipo==="poi"||!n||na===n) return anc;
+  if(anc.tipo&&anc.tipo!=="street"&&anc.tipo!=="address") return anc;      /* bairro/cidade/CEP: fica o que foi escolhido */
+  let p=null; try{ p=await geocodeNumero(L.geo, anc); }catch(e){}
+  if(!p || kmEntre(p,anc)>3) return anc;
   return p;
+}
+/* rua + número, numa caixa de ~6 km em volta do ponto escolhido: 1 chamada (fica 10 min na memória) */
+async function geocodeNumero(q, anc){
+  if(GEO_CACHE.has(q)) return GEO_CACHE.get(q);
+  const cx={minLon:anc.lon-0.06, minLat:anc.lat-0.06, maxLon:anc.lon+0.06, maxLat:anc.lat+0.06};
+  const r=await buscaMapbox(q.replace(/\s+/g," ").trim(), 3, false, {lat:anc.lat,lon:anc.lon}, cx);
+  if(!r.length) return null; GEO_CACHE.set(q,r[0]); return r[0];
 }
 const kmEntre=(a,b)=>{ const r=x=>x*Math.PI/180, dl=r(b.lat-a.lat), dn=r(b.lon-a.lon); const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2; return 12742*Math.asin(Math.sqrt(h)); };
 async function route(a,b){
@@ -5600,7 +5710,7 @@ function acEscolher(i){
   const it=ACP.itens[i], el=ACP.el; if(!it||!el) return;
   el.value=it.nome;
   /* cliente cadastrado (sem lat/lon ainda): não grava no cache — deixa geocodificar o endereço normalmente */
-  if(it.lat!=null && it.lon!=null) GEO_CACHE.set(it.nome,{lat:it.lat,lon:it.lon,nome:it.nome,tipo:it.tipo,numero:it.numero});
+  if(it.lat!=null && it.lon!=null) GEO_CACHE.set(it.nome,{lat:it.lat,lon:it.lon,nome:it.nome,tipo:it.tipo,numero:it.numero,empresa:!!it.empresa});
   el.dataset.acPoi=it.empresa?"1":"";       /* empresa: o ponto é o dela, não procura de novo pelo número */
   acFechar(); el.dataset.acOk="1"; el.dispatchEvent(new Event("input",{bubbles:true}));
 }
@@ -5627,7 +5737,7 @@ document.addEventListener("input",e=>{
   if(q.length<4){ acFechar(); return; }
   ACP.t=setTimeout(async()=>{ if(document.activeElement!==el) return; const meu=++ACP.seq; acDesenhar('<div class="msg">Buscando endereços…</div>');
     try{ const r=await sugerirEnd(q); if(meu!==ACP.seq) return; if(ACP.el!==el||document.activeElement!==el){ acFechar(); return; } const fv=favLista(el,q); ACP.itens=fv.concat(r); ACP.sel=-1; acRender(); }
-    catch(err){ if(meu===ACP.seq) acDesenhar(`<div class="msg">${esc(mapboxErr(err))}</div>`); } }, 550);
+    catch(err){ if(meu===ACP.seq) acDesenhar(`<div class="msg">${esc(mapboxErr(err))}</div>`); } }, 700);   /* 700 ms parado: 1 busca por pausa */
 });
 document.addEventListener("keydown",e=>{
   if(!ACP.el||e.target!==ACP.el||$("#acBox").style.display!=="block"||!ACP.itens.length) return;
@@ -5759,7 +5869,7 @@ function spmColar(){
 }
 function spmCamada(){
   if(!SPM.map) return; if(SPM.tile) SPM.map.removeLayer(SPM.tile);
-  SPM.tile=SPM.sat?L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri"}):L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"});
+  SPM.tile=SPM.sat?L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri"}):mapaCamada();
   SPM.tile.addTo(SPM.map); const b=$("#spmSatBtn"); if(b) b.textContent=SPM.sat?"🗺 Mapa":"🛰 Satélite";
 }
 function spmSat(){ SPM.sat=!SPM.sat; spmCamada(); }
@@ -7345,11 +7455,29 @@ async function spRecGerar(){
     <div class="muted small">Ou copie o código e cole no app do seu banco (PIX copia e cola):</div>
     <div class="pg-chave"><span style="word-break:break-all;font-size:12px">${esc(j.qr)}</span><button class="btn sm" onclick="copiarTxt(${esc(JSON.stringify(j.qr))},'Código PIX copiado')">Copiar</button></div>
     <div class="sp-pix-esp" id="spRecSt">⏳ Aguardando o pagamento… pode pagar que o saldo entra sozinho.</div><div class="muted small">Este PIX vale por 30 minutos.</div></div>`;
-  spRecParar(); let n=0;
-  SPC.timer=setInterval(async()=>{ n++; if(n>400||!$("#spRecSt")){ spRecParar(); return; }
-    try{ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+(await sbc.auth.getSession()).data.session.access_token},body:JSON.stringify({acao:"status",id:SPC.rec})}); const x=await r.json();
-      if(x.status==="pago"){ spRecParar(); $("#spRecSt").innerHTML=`✅ <b>Pagamento recebido!</b> ${credR(x.creditos)} adicionados ao seu saldo.`; $("#spRecSt").classList.add("ok"); toast("Saldo adicionado ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); }
-      else if(x.status==="expirado"){ spRecParar(); $("#spRecSt").textContent="Este PIX venceu. Gere outro."; } }catch(e){} },5000);
+  spRecParar(); spRecAcompanhar(j.id);
+}
+/* Acompanha o PIX: quem confirma é o mp-webhook (o saldo entra sozinho). A tela lê a própria recarga direto na tabela
+   a cada 12 s (sem gastar função) e chama a função recarga-pix só a cada ~60 s — ela confere no Mercado Pago, no
+   máximo 1× a cada 30 s, se o aviso atrasar. Para depois de 15 min (o PIX vale 30 min; o saldo entra mesmo assim). */
+const PIX_TICK_MS=12000, PIX_MAX_MS=15*60e3, PIX_FUNCAO_A_CADA=5;
+function spRecAcompanhar(id){
+  spRecParar(); const t0=Date.now(); let n=0, ocupado=false;
+  const fim=x=>{ const st=$("#spRecSt"); if(!st) return;
+    if(x.status==="pago"){ spRecParar(); st.innerHTML=`✅ <b>Pagamento recebido!</b> ${credR(x.creditos)} adicionados ao seu saldo.`; st.classList.add("ok"); toast("Saldo adicionado ✅"); spSaldoAtualizar(); setTimeout(()=>{ if($("#spRecSt")) spCarteira(); },2500); return true; }
+    if(x.status==="expirado"){ spRecParar(); st.textContent="Este PIX venceu. Gere outro."; return true; }
+    return false; };
+  SPC.timer=setInterval(async()=>{
+    if(!$("#spRecSt")||SPC.rec!==id){ spRecParar(); return; }
+    if(Date.now()-t0>PIX_MAX_MS){ spRecParar(); const st=$("#spRecSt"); if(st) st.innerHTML=`Ainda não recebemos o aviso do pagamento. Se você já pagou, o saldo entra sozinho em instantes. <button class="btn sm sec" onclick="spRecAcompanhar('${esc(id)}')">Conferir de novo</button>`; return; }
+    if(ocupado) return; ocupado=true; n++;
+    try{
+      let x=null;
+      if(n%PIX_FUNCAO_A_CADA!==0){ const r=await sbc.from("recargas_pix").select("status,creditos").eq("id",id).maybeSingle(); if(!r.error&&r.data) x=r.data; }
+      if(!x||n%PIX_FUNCAO_A_CADA===0){ const r=await fetch(SB.url+"/functions/v1/recarga-pix",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.key,Authorization:"Bearer "+(await sbc.auth.getSession()).data.session.access_token},body:JSON.stringify({acao:"status",id})}); x=await r.json(); }
+      if(x) fim(x);
+    }catch(e){} finally{ ocupado=false; }
+  },PIX_TICK_MS);
 }
 /* ---------- FINANCEIRO (dono): entradas de créditos ---------- */
 const FC={};

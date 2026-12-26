@@ -22,10 +22,6 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Rastreio ao vivo de uma corrida em andamento, em segundo plano.
@@ -45,6 +41,7 @@ public class RastreioService extends Service implements LocationListener {
        com 5 s, metade das chamadas era descartada e a posição saía a cada 10 s; com 9 s ela sai a cada 9 s
        e o app faz 44% menos chamadas (menos bateria, internet e carga no banco). */
     static final long INTERVALO_MS = 9_000;
+    static final long TETO_ERRO_MS = 60_000;      // em erro/sem rede: 18 → 36 → 60 s (±20%); volta a 9 s no primeiro sucesso
 
     private LocationManager lm;
     private HandlerThread fio;
@@ -52,6 +49,9 @@ public class RastreioService extends Service implements LocationListener {
     private Location ultima;
     private String url, chave, moto;
     private PowerManager.WakeLock wl;
+    private int falhas = 0;
+    private long retryAfter = 0;
+    private android.net.ConnectivityManager.NetworkCallback redeVoltou;
 
     /** Liga (ou troca o token) a partir da página do app. */
     static void ligar(Context c, String url, String chave, String moto) {
@@ -79,6 +79,22 @@ public class RastreioService extends Service implements LocationListener {
         fio = new HandlerThread("sp-rast");
         fio.start();
         h = new Handler(fio.getLooper());
+        ouvirRede();
+    }
+
+    /** Internet voltou depois de falhas: manda a posição em 1–5 s em vez de esperar a espera longa. */
+    private void ouvirRede() {
+        if (Build.VERSION.SDK_INT < 24) return;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            redeVoltou = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) {
+                    h.post(() -> { if (falhas > 0 && moto != null) { h.removeCallbacksAndMessages(null); h.postDelayed(RastreioService.this::ciclo, Rede.atrasoVolta()); } });
+                }
+            };
+            cm.registerDefaultNetworkCallback(redeVoltou);
+        } catch (Exception ignored) { redeVoltou = null; }
     }
 
     @Override
@@ -128,38 +144,28 @@ public class RastreioService extends Service implements LocationListener {
     @Override public void onProviderDisabled(String s) {}
 
     private void ciclo() {
+        boolean erro = false;
+        retryAfter = 0;
         try {
             if (ultima != null) {
-                String r = mandarPosicao(ultima.getLatitude(), ultima.getLongitude(), ultima.getAccuracy());
-                if (r != null && (r.contains("finalizado") || r.contains("expirado") || r.contains("Link inv"))) { pararTudo(); return; }
+                Rede.Resposta r = mandarPosicao(ultima.getLatitude(), ultima.getLongitude(), ultima.getAccuracy());
+                String t = r.texto;
+                if (t != null && (t.contains("finalizado") || t.contains("expirado") || t.contains("Link inv"))) { pararTudo(); return; }
+                if (r.falhaDeRedeOuServidor()) erro = true;
+                retryAfter = r.retryAfterMs;
             }
-        } catch (Exception ignored) {}
-        h.postDelayed(this::ciclo, INTERVALO_MS);
+        } catch (Exception ignored) { erro = true; }
+        falhas = erro ? Math.min(falhas + 1, 10) : 0;
+        h.removeCallbacksAndMessages(null);
+        // sem variação no ritmo normal: o banco só grava posição com mais de 8 s da anterior
+        h.postDelayed(this::ciclo, Rede.espera(INTERVALO_MS, falhas, TETO_ERRO_MS, 0, retryAfter));
     }
 
-    /** Chama o rastreio_posicao (mesmo RPC que a página já usa) e devolve o texto da resposta ("ok"/"finalizado"/...). */
-    private String mandarPosicao(double lat, double lon, float prec) {
-        HttpURLConnection c = null;
-        try {
-            org.json.JSONObject b = new org.json.JSONObject();
-            b.put("p_moto", moto); b.put("p_lat", lat); b.put("p_lon", lon); b.put("p_prec", prec);
-            c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/rastreio_posicao").openConnection();
-            c.setRequestMethod("POST");
-            c.setConnectTimeout(15_000); c.setReadTimeout(20_000);
-            c.setDoOutput(true);
-            c.setRequestProperty("Content-Type", "application/json");
-            c.setRequestProperty("apikey", chave);
-            if (chave.startsWith("eyJ")) c.setRequestProperty("Authorization", "Bearer " + chave);
-            try (OutputStream o = c.getOutputStream()) { o.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
-            int code = c.getResponseCode();
-            java.io.InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
-            if (in == null) return null;
-            byte[] buf = new byte[4096]; StringBuilder sb = new StringBuilder(); int n;
-            while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
-            return sb.toString();
-        } catch (Exception e) {
-            return null;
-        } finally { if (c != null) c.disconnect(); }
+    /** Chama o rastreio_posicao (mesmo RPC que a página já usa). A resposta traz "ok"/"finalizado"/... no texto. */
+    private Rede.Resposta mandarPosicao(double lat, double lon, float prec) throws Exception {
+        org.json.JSONObject b = new org.json.JSONObject();
+        b.put("p_moto", moto); b.put("p_lat", lat); b.put("p_lon", lon); b.put("p_prec", prec);
+        return Rede.rpc(url, chave, "rastreio_posicao", b.toString());
     }
 
     private PendingIntent abrirApp() {
@@ -195,6 +201,12 @@ public class RastreioService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        try {
+            if (redeVoltou != null && Build.VERSION.SDK_INT >= 24) {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(redeVoltou);
+            }
+        } catch (Exception ignored) {}
         try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
         if (h != null) h.removeCallbacksAndMessages(null);
         try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception ignored) {}
