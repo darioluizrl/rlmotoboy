@@ -68,7 +68,7 @@ select pg_temp.ok('C  carga: 16 parâmetros do contrato', (select count(*) from 
   'operacao.pausar_fretes','operacao.mensagem_pausa','aviso.faixa_ligada','aviso.faixa_texto','cancelamento.taxa_deslocamento',
   'pagamento.horas_baixa_motoboy','bloqueio.dias_permitidos','convite.dias_validade','frete.extra_maximo','frete.max_paradas',
   'agenda.dias_maximo','viagem.km_minimo','viagem.valor_km','viagem.prazo_hora','alertas.sem_candidato_min','comunicados.dono_publica_direto')) = 16);
-select pg_temp.ok('C  padrões = comportamento de hoje', (select jsonb_object_agg(chave, valor) from public.cfg_parametros where chave <> 'cancelamento.taxa_deslocamento')
+select pg_temp.ok('C  padrões = comportamento de hoje', (select jsonb_object_agg(chave, valor) from public.cfg_parametros where chave <> 'cancelamento.taxa_deslocamento' and grupo <> 'suporte')
   = '{"operacao.pausar_fretes":false,"operacao.mensagem_pausa":"Novos fretes estão pausados no momento. Tente de novo mais tarde.","aviso.faixa_ligada":false,
       "aviso.faixa_texto":"","pagamento.horas_baixa_motoboy":48,"bloqueio.dias_permitidos":[1,3,7],"convite.dias_validade":30,"frete.extra_maximo":100,
       "frete.max_paradas":20,"agenda.dias_maximo":60,"viagem.km_minimo":90,"viagem.valor_km":1,"viagem.prazo_hora":18,"alertas.sem_candidato_min":10,

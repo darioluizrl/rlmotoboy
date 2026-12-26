@@ -65,7 +65,8 @@
     ["frete.extra_maximo","frete","simples","num",100,0,100,"R$",true,"Máximo acima da tabela"],["frete.max_paradas","frete","avancado","int",20,1,30,"entregas",true,"Máximo de entregas por serviço"],
     ["agenda.dias_maximo","agenda","simples","int",60,1,180,"dias",true,"Agendar com até"],["viagem.km_minimo","viagem","avancado","num",90,20,500,"km",true,"Viagem longa a partir de"],
     ["viagem.valor_km","viagem","simples","num",1,0.1,20,"R$/km",true,"Viagem com encaixe: valor por km"],["viagem.prazo_hora","viagem","avancado","int",18,8,23,"h",true,"Viagem com encaixe: entregar até"],
-    ["alertas.sem_candidato_min","alertas","avancado","int",10,2,120,"min",false,"Alerta de frete sem interessado"],["comunicados.dono_publica_direto","comunicados","simples","bool",false,null,null,null,false,"Comunicado do dono sem aprovação"]];
+    ["alertas.sem_candidato_min","alertas","avancado","int",10,2,120,"min",false,"Alerta de frete sem interessado"],["comunicados.dono_publica_direto","comunicados","simples","bool",false,null,null,null,false,"Comunicado do dono sem aprovação"],
+    ["suporte.min_alta","suporte","avancado","int",5,1,120,"min",false,"Suporte: prioridade alta depois de"],["suporte.min_urgente","suporte","avancado","int",15,2,240,"min",false,"Suporte: urgente depois de"]];
   function cfgParams(db){ if(!db.cfg_parametros){ db.cfg_parametros=CFG_PARAMS.map(([chave,grupo,nivel,tipo,v,minimo,maximo,unidade,publico,rotulo])=>({chave,grupo,nivel,tipo,valor:v,padrao:v,minimo,maximo,unidade,publico,rotulo,ajuda:null,atualizado_em:null})); } return db.cfg_parametros; }
   function cfgHist(db,origem,chave,antes,depois,acao,motivo){ db.cfg_historico=db.cfg_historico||[]; const u=me(db); db.cfg_historico.push({id:db.cfg_historico.length+1,origem,chave,antes:antes===undefined?null:antes,depois,por:u?u.id:null,por_email:u?u.email:null,acao,motivo,em:new Date().toISOString()}); }
   /* tabela por veículo (migrações 95/96): mesmo padrão do servidor (_veic_padrao = SP_VEIC_PADRAO do app) e a mesma regra de gravar
@@ -91,6 +92,30 @@
       if(!["carro","caminhao"].includes(k)&&!["ate_km","valor","por_km","ponto_extra"].every(f=>f in e)) throw "Preencha km, valor, valor por km e parada extra de "+VEIC_PADRAO[k].nome+".";
       vt[k]=e; }
     v.veic_tab=vt; return v; }
+  /* suporte (99): mesmas regras de prioridade de _sup_linhas */
+  function supPode(db){ const u=me(db); return !!u && db.membros.some(m=>m.user_id===u.id&&m.ativo&&(m.papel==="dono"||(m.papel==="admin"&&m.permissoes&&m.permissoes.ver_ocorrencias))); }
+  function supNome(db,id){ const p=db.perfis.find(x=>x.user_id===id); if(p) return p.marca_nome||p.nome; const m=db.membros.find(x=>x.user_id===id); return m?(m.nome||String(m.email||"").split("@")[0]):"Alguém"; }
+  function supOnline(p){ return !!p.visto_em&&Date.now()-new Date(p.visto_em)<3*60e3; }
+  function supLim(db){ const P=cfgParams(db), g=(k,d)=>{ const x=P.find(y=>y.chave===k); return x&&typeof x.valor==="number"?x.valor:d; }; const al=Math.max(1,g("suporte.min_alta",5)); return [al,Math.max(al+1,g("suporte.min_urgente",15))]; }
+  function supLinhas(db,ids){ const [al,ur]=supLim(db), L=db.suporte||[], agora=Date.now();
+    return [...new Set(ids)].map(uid=>{ const p=db.perfis.find(x=>x.user_id===uid); if(!p) return null;
+      const ms=L.filter(m=>m.user_id===uid), reais=ms.filter(m=>m.tipo!=="sistema"), u=reais[reais.length-1];
+      let ia=-1; reais.forEach((m,i)=>{ if(m.de_admin) ia=i; }); const esp=reais.slice(ia+1).filter(m=>!m.de_admin);
+      const mk=(db.suporte_marcas||[]).find(x=>x.user_id===uid)||{};
+      const espera=esp.length&&!(mk.resolvida_em&&new Date(mk.resolvida_em)>=new Date(esp[esp.length-1].criado_em))?(mk.resolvida_em?esp.filter(m=>new Date(m.criado_em)>new Date(mk.resolvida_em)):esp):[];
+      const desde=espera.length?espera[0].criado_em:null, emin=desde?Math.floor((agora-new Date(desde))/60e3):null;
+      const fr=(db.servicos||[]).filter(s=>(s.pego_por===uid||s.criado_por===uid)&&["aceito","em_andamento"].includes(s.status)).sort((x,y)=>(y.status==="em_andamento")-(x.status==="em_andamento"))[0];
+      const nrec=(db.servicos||[]).some(s=>s.pego_por===uid&&s.status==="concluido"&&!s.recebido_em&&s.nao_recebi_em&&agora-new Date(s.nao_recebi_em)<7*864e5)||espera.some(m=>(m.tipo||"texto")==="texto"&&/n[aã]o\s+receb/i.test(m.texto));
+      const pagv=!!p.envia&&(db.servicos||[]).some(s=>s.criado_por===uid&&s.status==="concluido"&&!s.recebido_em&&!s.pag_liberado_em&&s.concluido_em&&agora-new Date(s.concluido_em)>36*3600e3);
+      const prio=!desde?(u?"respondida":"nenhuma"):(fr||nrec||emin>=ur)?"urgente":(emin>=al||pagv)?"alta":"normal";
+      const motivo=prio==="urgente"?(fr?`Frete #${fr.numero} ${fr.status==="em_andamento"?"em andamento":"aceito"}`:nrec?"Disse que não recebeu":`Esperando há ${emin} min`)
+        :prio==="alta"?(emin>=al?`Esperando há ${emin} min`:"Pagamento vencido (bloqueada)"):prio==="normal"?(emin<1?"Mensagem nova":`Esperando há ${emin} min`)
+        :prio==="respondida"?(mk.resolvida_em&&u&&new Date(mk.resolvida_em)>=new Date(u.criado_em)?"Resolvida":"Respondida"):"Sem conversa ainda";
+      const sel=(db.documentos||[]).filter(d=>d.user_id===uid&&d.tipo==="selfie"&&!/\.pdf$/i.test(d.caminho)).pop();
+      return {user_id:uid,nome:p.marca_nome||p.nome,tipo:p.tipo,status:p.status,telefone:p.telefone,selfie:sel?sel.caminho:null,visto_em:p.visto_em||null,online:supOnline(p),
+        tem_conversa:!!u,ultima:u?u.texto:null,ultima_tipo:u?(u.tipo||"texto"):null,ultima_em:u?u.criado_em:null,ultima_admin:u?!!u.de_admin:null,
+        nao_lidas:ms.filter(m=>!m.de_admin&&!m.lida).length,espera_desde:desde,espera_min:emin,fixada:!!mk.fixada,resolvida_em:mk.resolvida_em||null,
+        frete_id:fr?fr.id:null,frete_numero:fr?fr.numero:null,frete_status:fr?fr.status:null,nao_recebi:nrec,pag_vencido:pagv,prioridade:prio,motivo}; }).filter(Boolean); }
   const rpcs={
     primeiro_admin(db){ return null; },
     verificar_convite(db,a){ const c=db.convites.find(c=>c.codigo===String(a.p_codigo||"").trim().toUpperCase()); return c&&c.ativo&&c.usos<c.usos_max&&(!c.expira_em||new Date(c.expira_em)>new Date())?c.tipo:null; },
@@ -183,9 +208,48 @@
     meu_relatorio(db){ const u=me(db); return (db.servicos||[]).filter(s=>s.pego_por===u.id); },
     servico_desistir_aceito(db,a){ const u=me(db); const s=(db.servicos||[]).find(x=>x.id===a.p_id&&x.pego_por===u.id&&x.status==="aceito"); if(!s) throw "Só dá para desistir de um serviço aceito que ainda não começou";
       s.status="aberto"; s.pego_por=null; (db.candidaturas||[]).filter(c=>c.servico_id===s.id&&c.prestador_id===u.id).forEach(c=>c.status="desistiu"); return "ok"; },
-    suporte_listar(db,a){ const u=me(db); return (db.suporte||[]).filter(m=>m.user_id===(a.p_user||u.id)&&m.id>(a.p_depois||0)); },
-    suporte_enviar(db,a){ const u=me(db); db.suporte=db.suporte||[]; const id=db.suporte.length+1; db.suporte.push({id,user_id:a.p_user||u.id,texto:a.p_texto,de_admin:!!a.p_user,criado_em:new Date().toISOString()}); return id; },
-    suporte_nao_lidas(db){ return 0; },
+    /* suporte (47/65/89 + 99): a conversa de cada usuário com a administração; lida = a outra ponta já abriu */
+    suporte_listar(db,a){ const u=me(db), adm=supPode(db), alvo=adm?a.p_user:u.id; if(adm&&!alvo) throw "Escolha a conversa";
+      (db.suporte||[]).forEach(m=>{ if(m.user_id===alvo&&!m.lida&&(adm?!m.de_admin:m.de_admin)) m.lida=true; });
+      return (db.suporte||[]).filter(m=>m.user_id===alvo&&m.id>(a.p_depois||0)).map(m=>({id:m.id,de_admin:!!m.de_admin,texto:m.texto,criado_em:m.criado_em,tipo:m.tipo||"texto",midia:m.midia||null,atendente:m.atendente||null})); },
+    suporte_enviar(db,a){ const u=me(db), adm=isAdmin(db); db.suporte=db.suporte||[]; const tp=a.p_tipo||"texto"; const t=String(a.p_texto||"").trim();
+      if(tp==="texto"&&!t) throw "Escreva uma mensagem"; if(adm&&!a.p_user) throw "Escolha a conversa"; if(adm&&!supPode(db)) throw "Você não tem permissão para atender o suporte";
+      const id=db.suporte.reduce((x,m)=>Math.max(x,m.id),0)+1;
+      db.suporte.push({id,user_id:adm?a.p_user:u.id,autor:u.id,texto:tp==="texto"?t:(tp==="imagem"?"📷 Imagem":"🎤 Áudio"),tipo:tp,midia:a.p_midia||null,de_admin:adm,atendente:adm?supNome(db,u.id):null,lida:false,criado_em:new Date().toISOString()}); return id; },
+    suporte_nao_lidas(db){ const u=me(db); if(!u) return 0; const L=db.suporte||[]; if(supPode(db)) return new Set(L.filter(m=>!m.de_admin&&!m.lida).map(m=>m.user_id)).size; return L.filter(m=>m.user_id===u.id&&m.de_admin&&!m.lida).length; },
+    suporte_conversas(db){ if(!supPode(db)) throw "Você não tem permissão para ver esta tela"; const L=db.suporte||[];
+      return [...new Set(L.map(m=>m.user_id))].map(uid=>{ const ms=L.filter(m=>m.user_id===uid), u=ms[ms.length-1], p=db.perfis.find(x=>x.user_id===uid)||{};
+        return {user_id:uid,nome:p.nome,tipo:p.tipo,status:p.status,telefone:p.telefone,ultima:u.texto,ultima_em:u.criado_em,ultima_admin:!!u.de_admin,nao_lidas:ms.filter(m=>!m.de_admin&&!m.lida).length}; })
+        .sort((x,y)=>(y.nao_lidas>0)-(x.nao_lidas>0)||(new Date(y.ultima_em)-new Date(x.ultima_em))); },
+    suporte_assumir(db,a){ if(!supPode(db)) throw "Você não tem permissão para atender o suporte"; const u=me(db), nome=supNome(db,u.id); db.suporte=db.suporte||[];
+      const s=db.suporte.filter(m=>m.user_id===a.p_user&&m.tipo==="sistema").pop();
+      if(!s||s.autor!==u.id||Date.now()-new Date(s.criado_em)>30*60e3) db.suporte.push({id:db.suporte.reduce((x,m)=>Math.max(x,m.id),0)+1,user_id:a.p_user,autor:u.id,de_admin:true,texto:"👤 "+nome+" abriu a conversa",tipo:"sistema",atendente:nome,lida:true,criado_em:new Date().toISOString()});
+      return nome; },
+    suporte_painel(db,a){ if(!supPode(db)) throw "Você não tem permissão para ver esta tela"; const f=a.p_filtro||"todas"; if(!["todas","nao_respondidas","urgentes","motoboys","empresas","online"].includes(f)) throw "Filtro inválido";
+      const q=String(a.p_q||"").trim().toLowerCase(), qd=q.replace(/\D/g,""), lim=Math.min(300,Math.max(1,a.p_limite||100)), L=db.suporte||[];
+      const base=q?db.perfis.filter(p=>(p.nome||"").toLowerCase().includes(q)||(p.marca_nome||"").toLowerCase().includes(q)||(p.email||"").toLowerCase().includes(q)||(qd.length>=4&&String(p.telefone||"").replace(/\D/g,"").includes(qd))).map(p=>p.user_id)
+        :[...new Set(L.map(m=>m.user_id).concat((db.suporte_marcas||[]).filter(x=>x.fixada).map(x=>x.user_id)))];
+      let linhas=supLinhas(db,base); const on=db.perfis.filter(p=>supOnline(p)&&(!q||base.includes(p.user_id)));
+      const cont={todas:linhas.filter(x=>x.tem_conversa).length,nao_respondidas:linhas.filter(x=>x.espera_desde).length,urgentes:linhas.filter(x=>x.prioridade==="urgente").length,
+        motoboys:linhas.filter(x=>x.tem_conversa&&x.tipo==="prestador").length,empresas:linhas.filter(x=>x.tem_conversa&&x.tipo==="contratante").length,nao_lidas:linhas.filter(x=>x.nao_lidas>0).length,online:on.length};
+      if(f==="online") linhas=supLinhas(db,on.sort((x,y)=>new Date(y.visto_em)-new Date(x.visto_em)).slice(0,lim).map(p=>p.user_id));
+      const rk={urgente:0,alta:1,normal:2,respondida:3,nenhuma:4}, t=x=>x?new Date(x).getTime():null;
+      linhas=linhas.filter(x=>f==="todas"?(x.tem_conversa||q):f==="nao_respondidas"?x.espera_desde:f==="urgentes"?x.prioridade==="urgente":f==="motoboys"?x.tipo==="prestador"&&(x.tem_conversa||q):f==="empresas"?x.tipo==="contratante"&&(x.tem_conversa||q):true)
+        .sort((x,y)=>(y.fixada-x.fixada)||(rk[x.prioridade]-rk[y.prioridade])||((t(x.espera_desde)??9e15)-(t(y.espera_desde)??9e15))||((t(y.ultima_em)??0)-(t(x.ultima_em)??0))||String(x.nome).localeCompare(String(y.nome))).slice(0,lim);
+      const c=supLim(db); return {agora:new Date().toISOString(),filtro:f,limites:{alta:c[0],urgente:c[1]},contagens:cont,conversas:linhas}; },
+    suporte_cabecalho(db,a){ if(!supPode(db)) throw "Você não tem permissão para ver esta tela"; const p=db.perfis.find(x=>x.user_id===a.p_user); if(!p) throw "Cadastro não encontrado";
+      const l=supLinhas(db,[a.p_user])[0], mk=(db.suporte_marcas||[]).find(x=>x.user_id===a.p_user)||{};
+      return {...l,email:p.email,cidade:p.cidade,veiculo:p.veiculo,placa:p.placa,envia:!!p.envia,recebe:!!p.recebe,bloqueio_motivo:p.status==="bloqueado"?(p.bloqueio_motivo||"bloqueado"):null,
+        lidas_ate:(db.suporte||[]).filter(m=>m.user_id===a.p_user&&m.de_admin&&m.tipo!=="sistema"&&m.lida).reduce((x,m)=>Math.max(x,m.id),0),
+        fixada_por:mk.fixada?supNome(db,mk.fixada_por):null,resolvida_por:mk.resolvida_em?supNome(db,mk.resolvida_por):null,
+        fretes:(db.servicos||[]).filter(s=>(s.pego_por===a.p_user||s.criado_por===a.p_user)&&["aberto","aceito","em_andamento"].includes(s.status)).slice(0,5).map(s=>({id:s.id,numero:s.numero,status:s.status,papel:s.pego_por===a.p_user?"pegou":"soltou"}))}; },
+    suporte_marcar(db,a){ if(!supPode(db)) throw "Você não tem permissão para atender o suporte"; if(!db.perfis.some(x=>x.user_id===a.p_user)) throw "Cadastro não encontrado";
+      if(a.p_fixar==null&&a.p_resolver==null) throw "Nada para mudar"; db.suporte_marcas=db.suporte_marcas||[]; const u=me(db), agora=new Date().toISOString();
+      let mk=db.suporte_marcas.find(x=>x.user_id===a.p_user); if(!mk){ mk={user_id:a.p_user,fixada:false}; db.suporte_marcas.push(mk); }
+      if(a.p_fixar!=null){ mk.fixada=!!a.p_fixar; mk.fixada_por=a.p_fixar?u.id:null; }
+      if(a.p_resolver===true){ mk.resolvida_em=agora; mk.resolvida_por=u.id; (db.suporte||[]).forEach(m=>{ if(m.user_id===a.p_user&&!m.de_admin) m.lida=true; }); }
+      else if(a.p_resolver===false){ mk.resolvida_em=null; mk.resolvida_por=null; }
+      return rpcs.suporte_cabecalho(db,{p_user:a.p_user}); },
     avisos_novos(db,a){ return {ult:0,itens:[]}; },
     comunicados_abertos(db){ return []; },
     disp_token_criar(db){ return "demo-token"; },
