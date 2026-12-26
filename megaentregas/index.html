@@ -1142,9 +1142,14 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
             <div><span class="l">🚗 Acima disso</span><span>R$</span><input type="number" step="0.01" id="stCKm"><span class="muted small">por km rodado (conta do 1º ao último km)</span></div>
             <div><span class="l">📍 Parada extra</span><span>+ R$</span><input type="number" step="0.01" id="stCPonto"><span class="muted small">por parada, a partir do 3º endereço</span></div>
           </div>
+          <div style="font-weight:700;margin:14px 0 6px">🚐 Utilitário leve <span class="muted small" style="font-weight:500">— Fiorino, picapes e similares, até 550 kg · tabela própria</span></div>
+          <div class="sp-tabcfg">
+            <div><span class="l">🚐 Até</span><input type="number" step="0.1" id="stUAte"><span>km →</span><span>R$</span><input type="number" step="0.01" id="stUVal"></div>
+            <div><span class="l">🚐 Acima disso</span><span>+ R$</span><input type="number" step="0.01" id="stUKm"><span class="muted small">por km que passar</span></div>
+            <div><span class="l">📍 Parada extra</span><span>+ R$</span><input type="number" step="0.01" id="stUPonto"><span class="muted small">por parada, a partir do 3º endereço</span></div>
+          </div>
           <div style="font-weight:700;margin:14px 0 6px">Outros veículos <span class="muted small" style="font-weight:500">— valor da moto multiplicado</span></div>
           <div class="sp-fatores">
-            <label>🚐 Utilitário ×<input type="number" step="0.1" id="stFUtil"></label>
             <label>🚚 Caminhão ×<input type="number" step="0.1" id="stFCam"></label>
           </div>
           <div style="font-weight:700;margin:14px 0 6px">Como fica <span class="muted small" style="font-weight:500">— 1 entrega</span></div>
@@ -2846,17 +2851,21 @@ function ptSujo(){ { const fv=$("#peFav"); if(fv&&fv.classList.contains("on")){ 
   ptLinhas(); ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ r.classList.remove("aberto"); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } const v=$("#peVeu"); if(v) v.classList.remove("on"); ptBar(); }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
 const SP_CARRO_PADRAO={ate_km:23,valor:70,por_km:3,ponto_extra:5};
-const SP_TAB_PADRAO={carro_tab:SP_CARRO_PADRAO,faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{moto:1,carro:1.8,utilitario:2.5,caminhao:4}};
-function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_TAB_PADRAO,...t,carro_tab:{...SP_CARRO_PADRAO,...(t.carro_tab||{})},fator:{...SP_TAB_PADRAO.fator,...(t.fator||{}),moto:1}}; }
+/* veículos com tabela própria: valor fixo até N km; acima, + valor por km que passar; parada extra própria */
+const SP_VEIC_PADRAO={utilitario:{ate_km:30,valor:150,por_km:3,ponto_extra:10}};
+const SP_TAB_PADRAO={carro_tab:SP_CARRO_PADRAO,veic_tab:SP_VEIC_PADRAO,faixa1_km:6,faixa1_valor:20,faixa2_km:16,faixa2_valor:25,por_km_acima:1.5,ponto_extra:2,fator:{moto:1,carro:1.8,utilitario:2.5,caminhao:4}};
+function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_TAB_PADRAO,...t,carro_tab:{...SP_CARRO_PADRAO,...(t.carro_tab||{})},veic_tab:{...SP_VEIC_PADRAO,...(t.veic_tab||{})},fator:{...SP_TAB_PADRAO.fator,...(t.fator||{}),moto:1}}; }
 /* carro de passeio tem tabela própria: valor fixo até N km; acima, km total × valor/km; parada extra própria */
 function spBaseCarro(kc,C){ return kc<=C.ate_km?C.valor:Math.max(C.valor,kc*C.por_km); }
+function spBaseVeic(kc,V){ return V.valor+Math.max(kc-V.ate_km,0)*V.por_km; }
 function spBase(kc,T){ return kc<=T.faixa1_km?T.faixa1_valor:kc<=T.faixa2_km?T.faixa2_valor:Math.max(T.faixa2_valor,kc*T.por_km_acima); }
 const SP_VIAGEM_KM=90, SP_VIAGEM_VALOR_KM=1;
-function spPreco(km,nParadas,v,t,enc){ const T=spTab(t), kc=kmCobrado(km); if(enc===true&&Number(km)>SP_VIAGEM_KM) return kc*SP_VIAGEM_VALOR_KM; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
+function spPreco(km,nParadas,v,t,enc){ const T=spTab(t), kc=kmCobrado(km); if(enc===true&&Number(km)>SP_VIAGEM_KM) return kc*SP_VIAGEM_VALOR_KM; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); const V=T.veic_tab[v]; if(V) return Math.ceil(spBaseVeic(kc,V))+V.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
 const brN=n=>String(n).replace(".",",");
 function spDetalhe(km,nParadas,v,enc){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
   if(enc===true&&Number(km)>SP_VIAGEM_KM) return [[`Viagem (acima de ${SP_VIAGEM_KM} km) · ${kc} km × ${brl(SP_VIAGEM_VALOR_KM)}`, kc*SP_VIAGEM_VALOR_KM]];
   if(v==="carro"){ const C=T.carro_tab; return [[`Distância ${kc<=C.ate_km?`até ${brN(C.ate_km)} km`:`${kc} km × ${brl(C.por_km)}`} · carro`, Math.ceil(spBaseCarro(kc,C))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(C.ponto_extra)}`, C.ponto_extra*ext]]:[])]; }
+  const V=T.veic_tab[v]; if(V) return [[`Distância ${kc<=V.ate_km?`até ${brN(V.ate_km)} km`:`até ${brN(V.ate_km)} km + ${brN(kc-V.ate_km)} km × ${brl(V.por_km)}`} · ${PT_NOME_V[v]||v}`, Math.ceil(spBaseVeic(kc,V))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(V.ponto_extra)}`, V.ponto_extra*ext]]:[])];
   const base=spBase(kc,T), f=T.fator[v]||1;
   const faixa=kc<=T.faixa1_km?`até ${brN(T.faixa1_km)} km`:kc<=T.faixa2_km?`de ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km`:`${kc} km × ${brl(T.por_km_acima)}`;
   return [[`Distância ${faixa}`+(f!==1?` · ${PT_NOME_V[v]||v} (×${brN(f)})`:""), Math.ceil(base*f)], ...(ext?[[`${ext} ponto${ext>1?"s":""} extra${ext>1?"s":""} (do C em diante) × ${brl(T.ponto_extra)}`, T.ponto_extra*ext]]:[])]; }
@@ -2919,7 +2928,7 @@ function ptMostrarRes(){
     </div>
     <div class="pt-stp-n"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b93c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>A tabela oficial é o <b>mínimo</b>. Você pode oferecer mais para chamar mais motoboys, nunca menos. <b>Toque no valor e digite</b> quanto quer pagar, ou use o − e o + (segure para ir mais rápido).</span></div>
     <div class="sp-conta">${spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).map(([t,v])=>`<div><span>${t}</span><b>${brl(v)}</b></div>`).join("")}<div id="peExtraL" class="sp-ex"><span>Extra que você oferece</span><b></b></div></div>
-    ${(T=>`<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`)(spTab())}
+    ${(T=>{ const C=PTA.veic==="carro"?T.carro_tab:T.veic_tab[PTA.veic]; if(C) return `<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(C.ate_km)} km</span><b>${brl(C.valor)}</b></div><div><span>Acima de ${brN(C.ate_km)} km</span><b>${PTA.veic==="carro"?`${brl(C.por_km)} por km (conta o km total)`:`+ ${brl(C.por_km)} por km a mais`}</b></div><div><span>Do 3º endereço em diante</span><b>+ ${brl(C.ponto_extra)} cada</b></div></div></details>`; return `<details class="sp-tab"><summary>Ver tabela</summary><div><div><span>Até ${brN(T.faixa1_km)} km</span><b>${brl(T.faixa1_valor)}</b></div><div><span>De ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km</span><b>${brl(T.faixa2_valor)}</b></div><div><span>Acima de ${brN(T.faixa2_km)} km</span><b>${brl(T.por_km_acima)} por km</b></div><div><span>Ponto C em diante</span><b>+ ${brl(T.ponto_extra)} cada</b></div>${PTA.veic!=="moto"?`<div><span>${PT_NOME_V[PTA.veic]}</span><b>× ${brN(T.fator[PTA.veic])}</b></div>`:""}</div></details>`; })(spTab())}
     ${(d=>{ const gr=!!(d&&(d.isento||!(d.cfg&&d.cfg.cobrar))); return `<div class="pt-taxa"><span>Taxa Soltou, Pegou<small>${gr?"Sua conta não paga taxa.":"Sai do seu saldo de créditos quando a carga é retirada."} O frete você paga direto ao ${PTA.veic==="moto"?"motoboy":"motorista"}.</small></span><b>${gr?"Grátis":brl(taxa)+" por serviço"}</b></div>`; })(typeof SPC!=="undefined"&&SPC.d)}
     <div class="pt-total" id="peTotal"></div>
     <p class="muted small" style="margin:6px 0 0;text-align:center">Confira e toque em <b>Soltar serviço</b>. Os motoboys perto da retirada veem na hora.</p>`;
@@ -5555,14 +5564,14 @@ async function spTabCarregar(){
   let t=null; try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","tabela_oficial").maybeSingle(); t=r.data&&r.data.valor; }catch(e){}
   const T=spTab(t||{}); SPTC.T=T;
   $("#stF1Km").value=T.faixa1_km; $("#stF1V").value=T.faixa1_valor; $("#stF2Km").value=T.faixa2_km; $("#stF2V").value=T.faixa2_valor;
-  $("#stKm").value=T.por_km_acima; $("#stPonto").value=T.ponto_extra; $("#stCAte").value=T.carro_tab.ate_km; $("#stCVal").value=T.carro_tab.valor; $("#stCKm").value=T.carro_tab.por_km; $("#stCPonto").value=T.carro_tab.ponto_extra; $("#stFUtil").value=T.fator.utilitario; $("#stFCam").value=T.fator.caminhao;
+  $("#stKm").value=T.por_km_acima; $("#stPonto").value=T.ponto_extra; $("#stCAte").value=T.carro_tab.ate_km; $("#stCVal").value=T.carro_tab.valor; $("#stCKm").value=T.carro_tab.por_km; $("#stCPonto").value=T.carro_tab.ponto_extra; const U=T.veic_tab.utilitario; $("#stUAte").value=U.ate_km; $("#stUVal").value=U.valor; $("#stUKm").value=U.por_km; $("#stUPonto").value=U.ponto_extra; $("#stFCam").value=T.fator.caminhao;
   if(!SPTC.ouvindo){ SPTC.ouvindo=true; $("#spTabCard").addEventListener("input",spTabEx); }
   spTabEx();
 }
 const SPTC={};
 function spTabLer(){ const n=id=>Number(String($("#"+id).value).replace(",","."))||0;
-  return {faixa1_km:n("stF1Km"),faixa1_valor:n("stF1V"),faixa2_km:n("stF2Km"),faixa2_valor:n("stF2V"),por_km_acima:n("stKm"),ponto_extra:n("stPonto"),carro_tab:{ate_km:n("stCAte"),valor:n("stCVal"),por_km:n("stCKm"),ponto_extra:n("stCPonto")},fator:{carro:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.carro)||1.8,utilitario:n("stFUtil"),caminhao:n("stFCam")}}; }
-function spTabEx(){ const t=spTabLer(), kms=[3,6,10,16,20,30,50], vs=[["moto","🏍️ Moto"],["carro","🚗 Carro"],["utilitario","🚐 Utilitário"],["caminhao","🚚 Caminhão"]];
+  return {faixa1_km:n("stF1Km"),faixa1_valor:n("stF1V"),faixa2_km:n("stF2Km"),faixa2_valor:n("stF2V"),por_km_acima:n("stKm"),ponto_extra:n("stPonto"),carro_tab:{ate_km:n("stCAte"),valor:n("stCVal"),por_km:n("stCKm"),ponto_extra:n("stCPonto")},veic_tab:{...((SPTC.T&&SPTC.T.veic_tab)||{}),utilitario:{ate_km:n("stUAte"),valor:n("stUVal"),por_km:n("stUKm"),ponto_extra:n("stUPonto")}},fator:{carro:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.carro)||1.8,utilitario:(SPTC.T&&SPTC.T.fator&&SPTC.T.fator.utilitario)||2.5,caminhao:n("stFCam")}}; }
+function spTabEx(){ const t=spTabLer(), kms=[3,6,10,16,20,30,50,60], vs=[["moto","🏍️ Moto"],["carro","🚗 Carro"],["utilitario","🚐 Utilitário leve"],["caminhao","🚚 Caminhão"]];
   $("#stEx").innerHTML=`<thead><tr><th></th>${kms.map(k=>`<th>${k} km</th>`).join("")}</tr></thead><tbody>${vs.map(([v,l])=>`<tr><td><b>${l}</b></td>${kms.map(k=>`<td>${brl(spPreco(k,1,v,t))}</td>`).join("")}</tr>`).join("")}</tbody>`; }
 async function spTabSalvar(){
   const t=spTabLer();
