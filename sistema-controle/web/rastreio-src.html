@@ -234,7 +234,7 @@ async function previsao(){
     <div class="sm muted" style="margin-top:4px">${PREV.gps?"Calculada com a posição do motoboy agora.":"Estimativa pelo trajeto."} Pode mudar com o trânsito.</div></div>`;
 }
 /* ================= OPERAÇÃO (todos os rastreios) ================= */
-let OPS=[], FIL="ativos", mks={}, dmk=[], opsFit=false;
+let OPS=[], FIL="ativos", mks={}, dmk={}, opsFit=false;
 function opsLista(){ try{ const h=location.hash.slice(1); const b=h.replace(/-/g,"+").replace(/_/g,"/"); const a=JSON.parse(decodeURIComponent(escape(atob(b)))); return Array.isArray(a)?a.filter(x=>/^[a-f0-9]{32}$/.test(x.v)).slice(0,150):[]; }catch(e){ return []; } }
 async function operacao(){
   if(q.get("embed")) document.body.classList.add("embed");
@@ -248,7 +248,8 @@ async function operacao(){
   map=L.map("map").setView([-23.6,-46.57],11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
   if(!OPS.length){ $("#lst").innerHTML=`<div class="st ag">Nenhum rastreio gerado ainda<small>Gere os links de rastreio nas O.S. do sistema.</small></div>`; return; }
-  await opsAtualizar(); repetir(opsAtualizar,5000); setInterval(opsVivoTxt,1000);
+  /* escala-10mil (G22): o banco é conferido a cada 15 s (era 5 s); a posição ao vivo continua chegando pelo canal de tempo real */
+  await opsAtualizar(); repetir(opsAtualizar,15000); setInterval(opsVivoTxt,1000);
 }
 const OVIVO={};   /* v -> hora da última posição ao vivo */
 function opsOuvir(){
@@ -289,25 +290,30 @@ function opsDesenhar(){
   const n={on:0,ag:0,err:0,fim:0}; OPS.forEach(x=>n[opsSit(OPSD[x.v])[0]]++);
   $("#cnt").innerHTML=`<span style="color:#0a6e3d">● ${n.on} em rota</span><span style="color:#b45309">${n.ag} aguardando</span>${n.err?`<span style="color:#c62828">${n.err} sem sinal</span>`:""}<span style="color:#3730a3">${n.fim} finalizadas</span>`;
   const vis=OPS.map((x,i)=>({...x,i:i+1,r:OPSD[x.v]})).filter(x=>FIL==="todos"||!x.r||x.r.status!=="finalizado");
-  $("#lst").innerHTML=vis.length?vis.map(x=>{ const [c,t]=opsSit(x.r); return `<div class="it" onclick="opsFoco('${x.v}')">
+  const lh=vis.length?vis.map(x=>{ const [c,t]=opsSit(x.r); return `<div class="it" onclick="opsFoco('${x.v}')">
       <b>${x.i}. ${esc((x.r&&x.r.titulo)||x.t||"Corrida")}</b>${x.c?`<div class="muted sm">${esc(x.c)}</div>`:""}
       <div class="st ${c}" style="margin:6px 0 0;padding:6px 10px;font-size:13px"${c==="on"?` data-vivo="${x.v}"`:""}>${esc(t)}</div>
       ${x.r&&x.r.agendado?`<div class="sm" style="margin-top:4px">📅 ${esc(x.r.agendado)}</div>`:""}
       ${x.r&&x.r.destinos&&x.r.destinos.length?`<div class="muted sm" style="margin-top:4px">${esc(x.r.destinos.map(d=>d.e.split(",")[0]).join(" → "))}</div>`:""}
       <a class="sm" href="?v=${x.v}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Abrir acompanhamento ↗</a></div>`; }).join("")
     : `<div class="st fim">Nenhuma corrida em andamento agora.</div>`;
+  if(lh!==opsDesenhar._lh){ opsDesenhar._lh=lh; $("#lst").innerHTML=lh; opsVivoTxt(); }   /* só refaz a lista se mudou */
   const b=[];
   Object.keys(mks).forEach(v=>{ if(!vis.some(x=>x.v===v&&x.r&&x.r.lat!=null&&x.r.status!=="aguardando")){ map.removeLayer(mks[v]); delete mks[v]; } });
-  dmk.forEach(m=>map.removeLayer(m)); dmk=[];
+  /* pontos de retirada/entrega: só recria os da corrida cujo trajeto ou situação mudou (antes: todos a cada atualização) */
+  const dq={}; vis.forEach(x=>{ const r=x.r; if(r&&r.status!=="finalizado") dq[x.v]=x; });
+  Object.keys(dmk).forEach(v=>{ if(!dq[v]){ dmk[v].ms.forEach(m=>map.removeLayer(m)); delete dmk[v]; } });
   vis.forEach(x=>{ const r=x.r; if(!r) return;
     if(r.lat!=null && r.status!=="aguardando"){
-      const cor={on:"#e8590c",err:"#c62828",fim:"#3730a3"}[opsSit(r)[0]]||"#e8590c";
-      const ic=pin(cor,x.i);
-      if(!mks[x.v]) mks[x.v]=L.marker([r.lat,r.lon],{icon:ic,zIndexOffset:1000}).addTo(map).bindPopup(`<b>${esc(r.titulo||x.t)}</b><br>${esc(opsSit(r)[1])}`);
-      else { if(!(OVIVO[x.v]&&Date.now()-OVIVO[x.v]<15000)) mks[x.v].setLatLng([r.lat,r.lon]); mks[x.v].setIcon&&mks[x.v].setIcon(ic); }
+      const cor={on:"#e8590c",err:"#c62828",fim:"#3730a3"}[opsSit(r)[0]]||"#e8590c", sg=cor+"|"+x.i;
+      if(!mks[x.v]){ mks[x.v]=L.marker([r.lat,r.lon],{icon:pin(cor,x.i),zIndexOffset:1000}).addTo(map).bindPopup(()=>`<b>${esc((OPSD[x.v]||r).titulo||x.t)}</b><br>${esc(opsSit(OPSD[x.v]||r)[1])}`); mks[x.v]._sg=sg; }
+      else { if(!(OVIVO[x.v]&&Date.now()-OVIVO[x.v]<15000)) mks[x.v].setLatLng([r.lat,r.lon]); if(mks[x.v]._sg!==sg&&mks[x.v].setIcon){ mks[x.v].setIcon(pin(cor,x.i)); mks[x.v]._sg=sg; } }
       b.push([r.lat,r.lon]);
     }
-    if(r.status!=="finalizado") (r.destinos||[]).forEach((d,j)=>{ if(d.la!=null){ dmk.push(L.circleMarker([d.la,d.lo],{radius:6,color:"#fff",weight:2,fillColor:d.t==="retirada"?"#b45309":"#0f9d58",fillOpacity:1}).addTo(map).bindPopup(`${esc(x.i+". "+(r.titulo||""))}<br>${esc((TIPO[d.t]||"Entrega")+": "+d.e)}`)); b.push([d.la,d.lo]); } });
+    if(dq[x.v]){ const sgd=x.i+"|"+r.titulo+"|"+JSON.stringify(r.destinos||[]);
+      if(!dmk[x.v]||dmk[x.v].sg!==sgd){ if(dmk[x.v]) dmk[x.v].ms.forEach(m=>map.removeLayer(m));
+        dmk[x.v]={sg:sgd,ms:(r.destinos||[]).filter(d=>d.la!=null).map(d=>L.circleMarker([d.la,d.lo],{radius:6,color:"#fff",weight:2,fillColor:d.t==="retirada"?"#b45309":"#0f9d58",fillOpacity:1}).addTo(map).bindPopup(`${esc(x.i+". "+(r.titulo||""))}<br>${esc((TIPO[d.t]||"Entrega")+": "+d.e)}`))}; }
+      (r.destinos||[]).forEach(d=>{ if(d.la!=null) b.push([d.la,d.lo]); }); }
   });
   if(b.length && !opsFit){ opsFit=true; map.fitBounds(b,{padding:[30,30],maxZoom:15}); }
 }
