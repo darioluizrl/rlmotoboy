@@ -1,0 +1,146 @@
+-- testes/cadastros.sql · lista de cadastros do admin (95-cadastros.sql)
+--
+--  Roda no banco ESPELHO (nunca na produção), depois de 84..93 (+ 95):
+--    psql -h /tmp -p 5434 -U postgres -d NOME -v ON_ERROR_STOP=1 -f sistema-controle/supabase/testes/cadastros.sql
+--  Tudo dentro de begin ... rollback, com dados inventados próprios (@teste.invalid). Com alguma FALHA termina com ERRO.
+--  Sem a 95: falha (contadores não somam o total, docs passam do necessário, sem filtros novos, sem perm).
+\set ON_ERROR_STOP on
+set client_min_messages = notice;
+begin;
+set local jit = off;
+create function pg_temp.erro(q text) returns text language plpgsql as $$
+begin execute q; return null; exception when others then return sqlerrm; end $$;
+create function pg_temp.ok(nome text, passou boolean, info text default '') returns void language plpgsql as $$
+begin
+  if coalesce(passou, false) then raise notice 'OK     %', nome;
+  else raise notice 'FALHA  % %', nome, coalesce(info, '');
+       perform set_config('teste.falhas', coalesce(nullif(current_setting('teste.falhas', true), ''), '') || ' | ' || nome, false);
+  end if;
+end $$;
+create function pg_temp.como(uid text) returns void language plpgsql as $$
+begin perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, false); end $$;
+create function pg_temp.v(q text) returns jsonb language plpgsql as $$
+declare r jsonb; begin execute q into r; return r; exception when others then return to_jsonb('ERRO: ' || sqlerrm); end $$;
+create function pg_temp.lin(r jsonb, nome text) returns jsonb language sql as $$
+  select l from jsonb_array_elements(r->'linhas') l where l->>'nome' = nome $$;
+select set_config('teste.falhas', '', false);
+
+-- ------------------------------------------------------------------ dados inventados
+set local session_replication_role = replica;
+insert into auth.users (id, email, created_at)
+  select ('f9000000-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid, 'cad9.' || g || '@teste.invalid', now() from generate_series(1, 12) g
+  union all values ('f9000000-0000-0000-0000-0000000000d1'::uuid, 'dono.cad@teste.invalid', now()),
+                   ('f9000000-0000-0000-0000-0000000000a1'::uuid, 'adm.cad@teste.invalid', now());
+insert into public.membros (user_id, email, papel, ativo, permissoes, nome)
+  values ('f9000000-0000-0000-0000-0000000000d1', 'dono.cad@teste.invalid', 'dono', true, '{}', 'Dono Cad'),
+         ('f9000000-0000-0000-0000-0000000000a1', 'adm.cad@teste.invalid', 'admin', true, '{"ver_ocorrencias":true}', 'Admin Cad');
+-- (nome, status, recebe, envia, pessoa, veiculo, pix completo?, documentos)
+create temp table cad_semente (n int, nome text, status text, recebe boolean, envia boolean, pessoa text, veiculo text, pix boolean, docs text[]) on commit drop;
+insert into cad_semente values
+  (1,  'Completo Moto',        'aprovado',  true,  false, 'pf', 'moto',     true,  array['selfie','cnh','crlv']),
+  (2,  'Sem Docs Moto',        'aprovado',  true,  true,  'pf', 'moto',     true,  array[]::text[]),
+  (3,  'Pessoa Com Opcional',  'aprovado',  false, true,  'pf', null,       true,  array['selfie','cnh','comprovante']),
+  (4,  'Sem Pix Moto',         'aprovado',  true,  false, 'pf', 'moto',     false, array['selfie','cnh','crlv']),
+  (5,  'Em Analise',           'pendente',  true,  false, 'pf', 'moto',     true,  array['selfie']),
+  (6,  'Recusado Um',          'recusado',  true,  false, 'pf', 'moto',     true,  array['selfie','cnh','crlv']),
+  (7,  'Bloqueado Um',         'bloqueado', true,  false, 'pf', 'moto',     true,  array['selfie','cnh','crlv']),
+  (8,  'Moto Docs A Mais',     'aprovado',  true,  false, 'pf', 'moto',     true,  array['selfie','cnh','crlv','antt','cnpj','outro']),
+  (9,  'Caminhao Sem Antt',    'aprovado',  true,  false, 'pf', 'caminhao', true,  array['selfie','cnh','crlv']),
+  (10, 'Empresa Sem Cnpj',     'aprovado',  false, true,  'pj', null,       true,  array['selfie','cnh','comprovante']),
+  (11, 'So Selfie Moto',       'aprovado',  true,  false, 'pf', 'moto',     true,  array['selfie']),
+  (12, 'Empresa Completa',     'aprovado',  false, true,  'pj', null,       true,  array['selfie','cnh','cnpj']);
+insert into public.perfis (user_id, email, tipo, pessoa, nome, documento, telefone, cidade, veiculo, placa, modelo, cnh_validade, status, envia, recebe,
+                           pix_tipo, pix_chave, pix_nome, pix_banco, criado_em, atualizado_em)
+  select ('f9000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'cad9.' || n || '@teste.invalid', case when recebe then 'prestador' else 'contratante' end, pessoa,
+         nome, lpad((700000 + n)::text, case when pessoa = 'pj' then 14 else 11 end, '0'), '119' || lpad(n::text, 8, '0'), 'São Paulo',
+         case when recebe then veiculo end, case when recebe then 'CAD' || lpad(n::text, 4, '0') end, case when recebe then 'Modelo' end,
+         case when recebe then current_date + 300 end, status, envia, recebe,
+         'email', case when pix then 'chave' || n end, case when pix then 'Titular' end, case when pix then 'Banco' end, now() - (n || ' minutes')::interval, now()
+  from cad_semente;
+insert into public.documentos (user_id, tipo, caminho)
+  select ('f9000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, t, n || '/' || t || '.jpg' from cad_semente, unnest(docs) t;
+insert into public.config_sistema (chave, valor) values ('permissoes', '{"admin_bloquear":true,"admin_excluir":false}')
+  on conflict (chave) do update set valor = excluded.valor;
+set local session_replication_role = origin;
+
+-- ------------------------------------------------------------------ estrutura
+select pg_temp.ok('_cad_docs_req (rascunho antigo) não existe: a regra fica numa conta só dentro de adm_cadastros',
+  to_regprocedure('public._cad_docs_req(boolean,boolean,text,text)') is null);
+select pg_temp.ok('adm_cadastros continua só para logado (anon não executa)',
+  not has_function_privilege('anon', 'public.adm_cadastros(text,text,text,integer,integer,text,uuid)', 'execute')
+  and has_function_privilege('authenticated', 'public.adm_cadastros(text,text,text,integer,integer,text,uuid)', 'execute'));
+
+-- ------------------------------------------------------------------ dono
+set role authenticated; select pg_temp.como('f9000000-0000-0000-0000-0000000000d1');
+select set_config('teste.r', pg_temp.v($q$select public.adm_cadastros(null, null, null, 50, 0)$q$)::text, false);
+select pg_temp.ok('1  contadores novos somam o total: análise + aprovados completos + aprovados com pendência + recusados + bloqueados = todos',
+  (k->>'pendente')::int + (k->>'aprovado_ok')::int + (k->>'aprovado_pend')::int + (k->>'recusado')::int + (k->>'bloqueado')::int = (k->>'todos')::int
+  and (k->>'todos')::int = 12, k::text) from (select current_setting('teste.r')::jsonb->'kpis' k) x;
+select pg_temp.ok('1  valores esperados: 1 análise, 4 completos, 5 com pendência (4 sem documento), 1 recusado, 1 bloqueado',
+  (k->>'pendente')::int = 1 and (k->>'aprovado_ok')::int = 4 and (k->>'aprovado_pend')::int = 5 and (k->>'aprovado_sem_docs')::int = 4
+  and (k->>'recusado')::int = 1 and (k->>'bloqueado')::int = 1, k::text) from (select current_setting('teste.r')::jsonb->'kpis' k) x;
+select pg_temp.ok('1  chaves antigas iguais: aprovado = completos + com pendência; faltando = qualquer situação com algo faltando',
+  (k->>'aprovado')::int = (k->>'aprovado_ok')::int + (k->>'aprovado_pend')::int and (k->>'aprovado')::int = 9
+  and (k->>'faltando')::int = 6, k::text) from (select current_setting('teste.r')::jsonb->'kpis' k) x;
+select pg_temp.ok('2  docs: ndocs_ok nunca passa de ndocs_nec (e as chaves antigas ndocs/ndocs_nec/falta continuam)',
+  not exists (select 1 from jsonb_array_elements(current_setting('teste.r')::jsonb->'linhas') l
+              where (l->>'ndocs_ok')::int > (l->>'ndocs_nec')::int or l->'ndocs' is null or l->'falta' is null or l->'docs_falta' is null)
+  and jsonb_array_length(current_setting('teste.r')::jsonb->'linhas') = 12);
+select pg_temp.ok('2  ndocs_ok = ndocs_nec − documentos que faltam; docs_falta = exatamente os documentos de "falta" (mesma regra nas duas contas)',
+  not exists (select 1 from jsonb_array_elements(current_setting('teste.r')::jsonb->'linhas') l
+              where (l->>'ndocs_ok')::int <> (l->>'ndocs_nec')::int - jsonb_array_length(l->'docs_falta')
+                 or exists (select 1 from jsonb_array_elements_text(l->'docs_falta') x where not (l->'falta') ? x)
+                 or exists (select 1 from jsonb_array_elements_text(l->'falta') x
+                            where x in ('Selfie','CNH','Documento com foto do responsável','Documento do veículo','Registro ANTT','Cartão CNPJ ou contrato social')
+                              and not (l->'docs_falta') ? x)));
+select pg_temp.ok('2  "3/2" corrigido: pessoa com comprovante opcional = 2/2 (ndocs antigo continua 3); moto com 6 tipos = 3/3',
+  (pg_temp.lin(r, 'Pessoa Com Opcional')->>'ndocs')::int = 3 and (pg_temp.lin(r, 'Pessoa Com Opcional')->>'ndocs_ok')::int = 2
+  and (pg_temp.lin(r, 'Pessoa Com Opcional')->>'ndocs_nec')::int = 2
+  and (pg_temp.lin(r, 'Moto Docs A Mais')->>'ndocs_ok')::int = 3 and (pg_temp.lin(r, 'Moto Docs A Mais')->>'ndocs_nec')::int = 3
+  and (pg_temp.lin(r, 'Caminhao Sem Antt')->>'ndocs_ok')::int = 3 and (pg_temp.lin(r, 'Caminhao Sem Antt')->>'ndocs_nec')::int = 4)
+  from (select current_setting('teste.r')::jsonb r) x;
+select pg_temp.ok('3  docs_falta: só os documentos obrigatórios, com os mesmos nomes de "falta"',
+  pg_temp.lin(r, 'Sem Docs Moto')->'docs_falta' = '["Selfie","CNH","Documento do veículo"]'::jsonb
+  and pg_temp.lin(r, 'Sem Pix Moto')->'docs_falta' = '[]'::jsonb and pg_temp.lin(r, 'Sem Pix Moto')->'falta' = '["Chave PIX"]'::jsonb
+  and pg_temp.lin(r, 'Caminhao Sem Antt')->'docs_falta' = '["Registro ANTT"]'::jsonb
+  and pg_temp.lin(r, 'Empresa Sem Cnpj')->'docs_falta' = '["Cartão CNPJ ou contrato social"]'::jsonb
+  and pg_temp.lin(r, 'Completo Moto')->'docs_falta' = '[]'::jsonb,
+  (pg_temp.lin(r, 'Sem Docs Moto')->'docs_falta')::text) from (select current_setting('teste.r')::jsonb r) x;
+select pg_temp.ok('3  filtros novos: aprovado_ok / aprovado_pend / sem_docs; antigos iguais',
+  (pg_temp.v($q$select public.adm_cadastros(null, null, 'aprovado_ok', 50, 0)$q$)->>'total')::int = 4
+  and (pg_temp.v($q$select public.adm_cadastros(null, null, 'aprovado_pend', 50, 0)$q$)->>'total')::int = 5
+  and (pg_temp.v($q$select public.adm_cadastros(null, null, 'sem_docs', 50, 0)$q$)->>'total')::int = 4
+  and (pg_temp.v($q$select public.adm_cadastros(null, null, 'aprovado', 50, 0)$q$)->>'total')::int = 9
+  and (pg_temp.v($q$select public.adm_cadastros(null, null, 'faltando', 50, 0)$q$)->>'total')::int = 6
+  and (pg_temp.v($q$select public.adm_cadastros(null, null, 'pendente', 50, 0)$q$)->>'total')::int = 1
+  and (pg_temp.v($q$select public.adm_cadastros(null, 'motoboy', 'sem_docs', 50, 0)$q$)->>'total')::int = 2,
+  (pg_temp.v($q$select public.adm_cadastros(null, null, 'sem_docs', 50, 0)$q$)->>'total'));
+select pg_temp.ok('4  perm: dono pode bloquear e excluir', current_setting('teste.r')::jsonb->'perm' = '{"bloquear":true,"excluir":true}'::jsonb,
+  (current_setting('teste.r')::jsonb->'perm')::text);
+select pg_temp.ok('   detalhe de um cadastro (p_user) também traz ndocs_ok/docs_falta e perm, sem kpis',
+  (pg_temp.v($q$select public.adm_cadastros(p_user := 'f9000000-0000-0000-0000-000000000002')$q$)->'linhas'->0->>'ndocs_ok')::int = 0
+  and pg_temp.v($q$select public.adm_cadastros(p_user := 'f9000000-0000-0000-0000-000000000002')$q$)->'kpis' = 'null'::jsonb
+  and pg_temp.v($q$select public.adm_cadastros(p_user := 'f9000000-0000-0000-0000-000000000002')$q$)->'perm' is not null);
+
+-- ------------------------------------------------------------------ admin (config: pode bloquear, NÃO pode excluir)
+select pg_temp.como('f9000000-0000-0000-0000-0000000000a1');
+select pg_temp.ok('4  perm: admin segue config_sistema permissoes (bloquear sim, excluir não)',
+  pg_temp.v($q$select public.adm_cadastros(null, null, null, 50, 0)$q$)->'perm' = '{"bloquear":true,"excluir":false}'::jsonb,
+  (pg_temp.v($q$select public.adm_cadastros(null, null, null, 50, 0)$q$)->'perm')::text);
+reset role;
+delete from public.config_sistema where chave = 'permissoes';
+set role authenticated; select pg_temp.como('f9000000-0000-0000-0000-0000000000a1');
+select pg_temp.ok('4  perm: sem a chave permissoes o admin pode as duas (igual a _perm_admin da 50)',
+  pg_temp.v($q$select public.adm_cadastros(null, null, null, 50, 0)$q$)->'perm' = '{"bloquear":true,"excluir":true}'::jsonb);
+select pg_temp.como('f9000000-0000-0000-0000-000000000001');
+select pg_temp.ok('   motoboy continua sem acesso à lista', pg_temp.erro($q$select public.adm_cadastros()$q$) ~ 'administradores');
+reset role;
+
+do $$
+begin
+  if coalesce(current_setting('teste.falhas', true), '') <> '' then
+    raise exception 'TESTES DE CADASTROS COM FALHA:%', current_setting('teste.falhas');
+  end if;
+  raise notice 'TODOS OS TESTES DE CADASTROS PASSARAM';
+end $$;
+rollback;
