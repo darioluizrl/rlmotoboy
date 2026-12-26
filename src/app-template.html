@@ -992,6 +992,213 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
   .olho-btn{width:44px;height:40px}
   body.so-portal #toast button{min-height:44px;padding:0 14px!important}
 }
+/* ---------- faixa de aviso do dono (aviso.faixa_ligada/texto) e "fretes pausados": app de todos ---------- */
+.sp-faixa-slot:empty{display:none}
+.sp-faixa{display:flex;gap:8px;align-items:flex-start;background:#fef3c7;color:#713f12;border:1px solid #d97706;border-radius:10px;padding:10px 12px;font-weight:600;font-size:14px;line-height:1.35;margin:0 0 12px;text-align:left}
+.sp-faixa-pausa{background:#fde8e8;color:#8b1414;border-color:#e58b8b}
+.pt-fixo .sp-faixa-slot{padding:0 12px 4px}.pt-fixo .sp-faixa{margin:4px 0}
+#loginBox>.sp-faixa-slot,#loginBox .sp-faixa-slot{padding:8px 16px 0}
+/* ---------- PAINEL DO DONO (v-dono) — escopo #v-dono; cores do admin que passam no AA ---------- */
+#v-dono{--dn-g:#5b6270;--dn-b:#c2410c;--dn-ok:#0b7a45;--dn-bad:#c81e1e;color:#16181d}
+#v-dono .dn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#v-dono [hidden]{display:none!important}
+/* html/body têm overflow-x:hidden (viram caixa de rolagem e o position:sticky não pega). Com o painel aberto, "clip" corta do
+   mesmo jeito sem virar caixa de rolagem: menu, coluna de apoio e barra Salvar ficam fixos ao rolar. Navegador antigo ignora. */
+html.dn-clip,html.dn-clip body{overflow-x:clip}
+#v-dono .dn-topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#v-dono .dn-tit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1 1 auto}
+#v-dono .dn-tit h2{margin:0;font-size:22px}
+#v-dono .dn-selo{display:inline-flex;align-items:center;gap:4px;background:#2b2f38;color:#fff;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+#v-dono .dn-busca{position:relative;flex:0 1 400px;min-width:240px}
+#v-dono .dn-busca input{min-height:46px;padding:10px 38px 10px 14px;border:1px solid #8a919c;border-radius:10px;font-size:15px}
+#v-dono .dn-kbd{position:absolute;right:10px;top:12px;border:1px solid #8a919c;border-radius:5px;padding:0 6px;font-size:12px;color:var(--dn-g);background:#fff}
+#v-dono .dn-busca-res{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #d5d9df;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:40;max-height:60vh;overflow:auto}
+#v-dono .dn-busca-res button{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-bottom:1px solid #eef0f2;background:#fff;padding:10px 14px;min-height:48px;font:inherit;cursor:pointer;color:#16181d}
+#v-dono .dn-busca-res button:hover,#v-dono .dn-busca-res button:focus{background:#fff1e8;outline:none}
+#v-dono .dn-busca-res span{font-size:12.5px;color:var(--dn-g)}
+#v-dono .dn-busca-nada{margin:0;padding:12px 14px;color:var(--dn-g)}
+#v-dono .dn-aviso-banco{background:#fef3c7;color:#713f12;border:1px solid #d97706;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-weight:600}
+#v-dono .dn-grade{display:grid;grid-template-columns:200px minmax(0,1fr) 272px;gap:14px;align-items:start}
+#v-dono .dn-menu{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px}
+#v-dono .dn-menu button{display:flex;align-items:center;gap:9px;text-align:left;border:0;background:transparent;font:inherit;font-weight:600;color:#16181d;padding:10px;border-radius:9px;min-height:44px;cursor:pointer}
+#v-dono .dn-menu button:hover{background:#f4f5f7}
+#v-dono .dn-menu button.on{background:#fff1e8;box-shadow:inset 3px 0 0 var(--dn-b);color:#7c2d12}
+#v-dono .dn-ponto{margin-left:auto;width:9px;height:9px;border-radius:50%;flex:none}
+#v-dono .dn-ponto.on{background:var(--dn-b)}
+#v-dono .dn-corpo{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px 0;min-width:0;position:relative}
+#v-dono .dn-corpo::after{content:"";display:block;height:18px}
+#v-dono .dn-apoio{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+#v-dono .dn-apoio:empty{display:none}
+#v-dono .dn-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+#v-dono .dn-sec-h{display:flex;align-items:center;gap:10px}
+#v-dono .dn-sec-h h3{margin:0;font-size:19px;flex:1}
+#v-dono .dn-selo-p{padding:5px 8px}
+#v-dono .dn-sec-aj{margin:6px 0 14px;color:var(--dn-g);font-size:14px;line-height:1.45}
+#v-dono .dn-g{margin:18px 0 8px;font-weight:800;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:#3b414c}
+#v-dono .dn-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 22px}
+#v-dono .dn-campo{border-left:3px solid transparent;padding:4px 0 4px 10px;margin-left:-13px;border-radius:2px;transition:background .3s}
+#v-dono .dn-campo.mud{border-left-color:var(--dn-b)}
+#v-dono .dn-campo.err{border-left-color:var(--dn-bad)}
+#v-dono .dn-campo.dn-pisca{background:#fff1e8;box-shadow:0 0 0 2px var(--dn-b)}
+#v-dono .dn-campo label{font-size:13.5px;color:#16181d;font-weight:700;margin-bottom:3px}
+#v-dono .dn-nl{font-weight:600;color:var(--dn-g)}
+#v-dono .dn-aj{font-size:12.5px;color:var(--dn-g);margin:0 0 6px;line-height:1.4}
+#v-dono .dn-ctl{display:flex;align-items:center;border:1px solid #8a919c;border-radius:9px;background:#fff;min-height:46px;overflow:hidden}
+#v-dono .dn-ctl:focus-within{outline:2px solid var(--dn-b);outline-offset:1px;border-color:var(--dn-b)}
+#v-dono .dn-campo.err .dn-ctl{border-color:var(--dn-bad)}
+#v-dono .dn-ctl input,#v-dono .dn-ctl textarea{border:0;min-height:44px;outline:none;flex:1;min-width:0;font-size:16px;background:transparent}
+#v-dono .dn-ctl input:focus,#v-dono .dn-ctl textarea:focus{outline:none}
+#v-dono .dn-ctl-sw,#v-dono .dn-ctl-tx{border:0;overflow:visible}
+#v-dono .dn-ctl-tx{border:1px solid #8a919c}
+#v-dono .dn-pre,#v-dono .dn-suf{color:var(--dn-g);font-weight:700;padding:0 10px;white-space:nowrap}
+#v-dono .dn-pre{padding-right:0}
+#v-dono .dn-pe{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--dn-g);margin-top:3px;min-height:18px}
+#v-dono .dn-era{color:#9a3412;font-weight:700}
+#v-dono .dn-link{background:none;border:0;color:#9a3412;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;min-height:44px;padding:0 4px;margin:-12px 0}
+#v-dono .dn-erro{color:var(--dn-bad);font-size:12.5px;font-weight:700}
+#v-dono .dn-erro:empty{display:none}
+#v-dono .dn-cont{font-size:12px;color:var(--dn-g);text-align:right}
+#v-dono .dn-sw{display:inline-flex;align-items:center;gap:10px;background:none;border:0;font:inherit;font-weight:700;cursor:pointer;min-height:44px;padding:0;color:#16181d;font-size:15px}
+#v-dono .dn-sw-t{width:50px;height:30px;border-radius:999px;background:#6b7280;position:relative;flex:none;transition:background .15s}
+#v-dono .dn-sw-t::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#v-dono .dn-sw[aria-checked=true] .dn-sw-t{background:var(--dn-ok)}
+#v-dono .dn-sw[aria-checked=true] .dn-sw-t::after{left:23px}
+#v-dono .dn-sw:focus-visible{outline:2px solid var(--dn-b);outline-offset:3px;border-radius:8px}
+#v-dono .dn-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#v-dono .dn-chip{display:inline-flex;align-items:center;gap:2px;background:#16181d;color:#fff;border-radius:999px;padding:0 2px 0 14px;font-weight:700;min-height:46px}
+#v-dono .dn-chip button{background:transparent;border:0;color:#fff;font-size:20px;width:44px;height:44px;border-radius:50%;cursor:pointer}
+#v-dono .dn-chip button:hover{background:#3b414c}
+#v-dono .dn-chip-add{display:inline-flex;gap:6px;align-items:center}
+#v-dono .dn-chip-add input{width:82px;min-height:44px;border:1px solid #8a919c}
+#v-dono .dn-chip-add .btn{min-height:44px}
+#v-dono .dn-tok{font-size:13px;color:var(--dn-g);margin-bottom:6px}
+#v-dono .dn-tok code{background:#f1f2f4;color:#16181d;padding:2px 6px;border-radius:5px}
+#v-dono .dn-mostrar{margin-top:18px;min-height:44px}
+#v-dono .dn-av{margin-top:4px;padding-top:4px;border-top:1px dashed #c9ced6}
+#v-dono .dn-perigo{background:#fde8e8;color:#7f1d1d;border:1px solid #e58b8b;border-radius:10px;padding:10px 12px;margin:4px 0 6px;line-height:1.45}
+#v-dono .dn-nota{font-size:12.5px;color:var(--dn-g);margin:8px 0 0}
+#v-dono .dn-frase{margin:10px 0;line-height:1.5}
+#v-dono .dn-ult{margin:18px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--dn-g)}
+#v-dono .dn-ult .dn-link{margin:-12px 0}
+#v-dono .dn-barra{position:sticky;bottom:0;margin:18px -20px -18px;padding:10px 16px;background:#16181d;color:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:0 0 12px 12px;z-index:6}
+#v-dono .dn-barra .dn-n{font-weight:700;flex:1 1 auto}
+#v-dono .dn-barra .dn-n span{color:#fdba74}
+#v-dono .dn-barra-err{color:#fecaca;font-weight:700;font-size:13px}
+#v-dono .dn-barra-sim{color:#e5e7eb;font-size:13px}
+#v-dono .dn-barra-sim:empty{display:none}
+#v-dono .dn-barra-err:empty{display:none}
+#v-dono .dn-barra .btn{min-height:44px}
+#v-dono .dn-barra .btn.sec{background:transparent;color:#fff;border-color:#8a919c}
+#v-dono .dn-barra .btn.sec:hover{background:#2b2f38}
+#v-dono .dn-comofica{font-size:12.5px;width:100%}
+#v-dono .dn-comofica th,#v-dono .dn-comofica td{padding:7px 5px;text-align:right;white-space:nowrap;text-transform:none;letter-spacing:0;font-size:12.5px}
+#v-dono .dn-comofica thead th{color:#3b414c;font-weight:700}
+#v-dono .dn-comofica th[scope=row],#v-dono .dn-comofica thead th:first-child{text-align:left}
+#v-dono .dn-comofica td.dn-mud{background:#fff1e8;color:#7c2d12}
+#v-dono .dn-comofica s{color:#5b6270}
+#v-dono .dn-linha{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:3px solid var(--dn-b);margin-top:14px}
+#v-dono .dn-linha div{padding:8px 6px 0;border-left:1px solid #d5d9df;display:flex;flex-direction:column;gap:2px}
+#v-dono .dn-linha span{color:var(--dn-g);font-size:13px}
+#v-dono .dn-prev{border:1px dashed #8a919c;border-radius:12px;padding:12px;background:#f4f5f7}
+#v-dono .dn-prev .sp-faixa{margin:0}
+#v-dono .dn-sim-f{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#v-dono .dn-sim-f>div:first-child{grid-column:1/-1}
+#v-dono .dn-sim-f input,#v-dono .dn-sim-f select{min-height:44px;border-color:#8a919c}
+#v-dono .dn-sim-enc{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;color:#16181d;min-height:44px;margin:0}
+#v-dono .dn-sim-enc input{width:20px;height:20px}
+#v-dono .dn-sim-ch{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+#v-dono .dn-sim-ch button{border:1px solid #8a919c;background:#fff;color:#16181d;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;min-height:44px;cursor:pointer}
+#v-dono .dn-sim-ch button:hover{background:#fff1e8}
+#v-dono .dn-sim-frase{margin:0 0 8px;line-height:1.5;font-size:15px}
+#v-dono .dn-sim-frase b#dnSimNovo{font-size:18px}
+#v-dono .dn-sim-det div{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#3b414c;padding:4px 0;border-top:1px dotted #c9ced6}
+#v-dono .dn-mais{color:#9a3412;font-weight:700}
+#v-dono .dn-menos{color:var(--dn-ok);font-weight:700}
+#v-dono .dn-pausa{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid #b7e4cb;background:#effaf4;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+#v-dono .dn-pausa>div{flex:1 1 260px}
+#v-dono .dn-pausa.on{border-color:#e58b8b;background:#fde8e8}
+#v-dono .dn-pausa-t{font-size:17px}
+#v-dono .dn-pausa-s{color:#3b414c;margin-top:3px;font-size:13.5px}
+#v-dono .dn-pausa-b{min-height:52px;font-size:16px;padding:10px 18px}
+.dn-verm{background:#c81e1e!important;color:#fff!important}.dn-verm:hover{background:#9b1c1c!important}
+.dn-verde{background:#0b7a45!important;color:#fff!important}.dn-verde:hover{background:#085c34!important}
+#v-dono .dn-vg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+#v-dono .dn-vg-c{display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff;border:1px solid #d5d9df;border-radius:12px;padding:12px 14px;font:inherit;color:#16181d;cursor:pointer;min-height:44px}
+#v-dono .dn-vg-c:hover{border-color:var(--dn-b);background:#fffaf6}
+#v-dono .dn-vg-t{font-size:12.5px;font-weight:700;color:var(--dn-g)}
+#v-dono .dn-vg-c b{font-size:16px}
+#v-dono .dn-vg-s{font-size:12.5px;color:var(--dn-g);line-height:1.4}
+#v-dono .dn-atalhos{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#v-dono .dn-atalhos .dn-g{width:100%;margin:6px 0 0}
+#v-dono .dn-atalhos .btn{min-height:44px}
+#v-dono .dn-hist{display:flex;flex-direction:column;gap:8px}
+#v-dono .dn-h{display:flex;gap:12px;align-items:flex-start;border:1px solid #e3e6ea;border-radius:10px;padding:10px 12px}
+#v-dono .dn-h-c{flex:1;min-width:0}
+#v-dono .dn-h-top{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+#v-dono .dn-h-sec{font-size:12.5px;color:var(--dn-g)}
+#v-dono .dn-tag{font-size:11.5px;font-weight:700;background:#eef0f2;color:#3b414c;border-radius:999px;padding:2px 8px}
+#v-dono .dn-h-mud{font-size:14px;margin-top:3px;word-break:break-word}
+#v-dono .dn-h-meta{font-size:12.5px;color:var(--dn-g);margin-top:4px}
+#v-dono .dn-h-b{min-height:44px;flex:none}
+#v-dono .dn-hf{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+#v-dono .dn-hf label{margin:0;font-size:14px;color:#16181d}
+#v-dono .dn-hf select{width:auto;min-width:220px;min-height:44px;border-color:#8a919c}
+#v-dono .dn-hpag{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
+#v-dono .dn-hpag .btn{min-height:44px}
+#v-dono .dn-rev-err{color:var(--dn-bad);font-weight:700;margin:6px 0 0}
+#v-dono .dn-rev-err:empty{display:none}
+#v-dono .dn-lista-m{display:none}
+#v-dono .dn-voltar{display:none}
+/* janela de revisão (fica fora de #v-dono, dentro de #modal) */
+.dn-rev-lista{display:flex;flex-direction:column;border:1px solid #e3e6ea;border-radius:10px}
+.dn-rev-l{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-top:1px solid #e3e6ea;flex-wrap:wrap}
+.dn-rev-l:first-child{border-top:0}
+.dn-rev-v{white-space:nowrap}
+.dn-rev-l .dn-mais{color:#9a3412;font-weight:700}.dn-rev-l .dn-menos{color:#0b7a45;font-weight:700}
+.dn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dn-grande{background:#fde8e8;color:#7f1d1d;border:1px solid #e58b8b;border-radius:10px;padding:10px 12px}
+.dn-efeito p{margin:0 0 6px;line-height:1.45}.dn-efeito p:last-child{margin:0}
+.dn-forte{color:#7f1d1d;font-weight:700}
+.dn-entendi{display:flex;gap:10px;align-items:center;font-size:14px;color:#16181d;font-weight:700;min-height:44px;margin:0}
+.dn-entendi input{width:22px;height:22px;flex:none}
+.dn-rev-err{color:#c81e1e;font-weight:700;margin:0}.dn-rev-err:empty{display:none}
+#modal .modal-f .btn{min-height:44px}
+.dn-nota{font-size:12.5px;color:#5b6270}
+@media(max-width:1199px){
+  #v-dono .dn-grade{grid-template-columns:200px minmax(0,1fr)}
+  #v-dono .dn-apoio{grid-column:2;position:static}
+}
+@media(max-width:899px){
+  #v-dono .dn-grade{grid-template-columns:minmax(0,1fr);gap:12px}
+  #v-dono .dn-menu{display:none}
+  #v-dono .dn-apoio{grid-column:auto}
+  #v-dono:not(.dn-aberta) .dn-grade{display:none}
+  #v-dono.dn-aberta .dn-topo,#v-dono.dn-aberta .dn-lista-m,#v-dono.dn-aberta .dn-aviso-banco{display:none!important}
+  #v-dono .dn-lista-m{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  #v-dono .dn-lista-m button{display:flex;align-items:center;gap:12px;text-align:left;border:0;border-top:1px solid #eef0f2;background:#fff;padding:12px 14px;min-height:60px;font:inherit;color:#16181d;cursor:pointer}
+  #v-dono .dn-lista-m button:first-child{border-top:0}
+  #v-dono .dn-li-ic{font-size:20px;width:26px;text-align:center}
+  #v-dono .dn-li-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+  #v-dono .dn-li-t span{font-size:13px;color:var(--dn-g);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #v-dono .dn-li-s{font-size:22px;color:var(--dn-g)}
+  #v-dono .dn-busca{flex:1 1 100%;min-width:0}
+  #v-dono .dn-voltar{display:inline-flex;min-height:44px}
+  #v-dono .dn-corpo{border-radius:0;border-left:0;border-right:0;margin:0 -20px;padding:0 16px}
+  #v-dono .dn-sec-h{position:sticky;top:0;z-index:8;background:#fff;margin:0 -16px;padding:10px 16px;border-bottom:1px solid var(--line)}
+  #v-dono .dn-sec-h h3{font-size:17px}
+  #v-dono .dn-sec-aj{margin-top:12px}
+  #v-dono .dn-campos{grid-template-columns:minmax(0,1fr)}
+  #v-dono .dn-barra{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:66;box-shadow:0 -6px 18px rgba(0,0,0,.25)}
+  #v-dono .dn-barra .dn-n{flex:1 1 100%}
+  #v-dono .dn-barra .btn{flex:1;justify-content:center}
+  #v-dono .dn-apoio{margin:0 -4px}
+  body.dn-aberta:not(.so-portal) #navBottom{display:none!important}
+  body.dn-aberta:not(.so-portal) main{padding-bottom:24px}
+  body.dn-aberta.dn-barra-on:not(.so-portal) main{padding-bottom:140px}
+  #v-dono .dn-h{flex-direction:column}
+  #v-dono .dn-h-b{align-self:flex-start}
+}
+@media(max-width:560px){ #v-dono .dn-tit h2{font-size:19px} #v-dono .dn-comofica{font-size:12px} }
 </style>
 </head>
 <body>
@@ -1014,6 +1221,7 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
     <button data-v="central" class="so-central">🛰 Soltou, Pegou</button>
     <button data-v="suporte" class="so-central">💬 Suporte <span id="supBadge" class="sup-badge" style="display:none"></span></button>
     <button data-v="ocorrencias" class="so-central">⚠️ Ocorrências <span id="cmBadge" class="sup-badge" style="display:none"></span></button>
+    <button data-v="dono" id="navDono" style="display:none">⚙ Painel do dono 🔒</button>
     <button data-v="config" class="so-dono">⚙ Configurações gerais</button>
     <button data-v="permissoes" id="navPerm" style="display:none">🔐 Permissões</button>
   </nav>
@@ -1024,6 +1232,7 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
 
 <main>
   <div class="notice" id="notice"></div>
+  <div class="sp-faixa-slot" id="spFaixaAdm"></div>
 
   <!-- PAINEL (agora junto com o antigo "Operacional": o mapa em tempo real fica sempre visível aqui) -->
   <section class="view on" id="v-painel">
@@ -1417,6 +1626,9 @@ body .av-ban .av-x{min-width:44px;min-height:44px;margin:-10px -8px -10px auto;o
     <p class="muted small">Cada item é checado no servidor, não só escondido na tela. <b>Nº de membros</b> = lista de usuários da equipe. <b>Painel</b> = painel ao vivo com os números das corridas. <b>Financeiro</b> = créditos, recargas e repasses (hoje só o dono vê; aqui você pode abrir para alguém de confiança). <b>Ocorrências</b> = ocorrências, chat de suporte e cadastro/documentos de prestadores. Esta tela e as permissões são só do dono.</p>
   </section>
 
+  <!-- PAINEL DO DONO (só o dono de verdade; montado por dnAbrir) -->
+  <section class="view" id="v-dono" aria-label="Painel do dono"></section>
+
   <!-- RELATÓRIOS -->
 
   <section class="view" id="v-relatorios">
@@ -1503,12 +1715,14 @@ window.addEventListener("offline",()=>faixaAviso("rlOffline","📵 Sem internet.
 window.addEventListener("online",()=>faixaAviso("rlOffline",""));
 
 /* ---------- navegação ---------- */
-const VIEWS = ["painel","calor","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config","permissoes"];
+const VIEWS = ["painel","calor","dashboard","movs","orcamentos","clientes","equipe","financeiro","relatorios","central","suporte","ocorrencias","config","permissoes","dono"];
 function show(v){
   if(!VIEWS.includes(v)) v="painel";
   if(S.papel==="orcamento" && v!=="painel") v="orcamentos";
   if(v==="config" && S.papel!=="dono") v="painel";
   if(v==="permissoes" && S.papel!=="dono") v="painel";   /* tela de permissões: só o dono (no "ver como adm" também some) */
+  if(v==="dono" && (S.papel!=="dono" || !window.RL_CENTRAL || !document.getElementById("navDono"))) v="painel";   /* Painel do dono: só o dono de verdade (admin, funcionário e "ver como adm" não abrem) */
+  if(v!=="dono" && typeof dnSaida==="function" && !dnSaida(()=>show(v))) return;   /* alterações não salvas no Painel do dono: pergunta antes de sair */
   if(v==="calor" && S.papel!=="dono") v="painel";
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
   if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
@@ -1525,14 +1739,14 @@ const NAV_CATS = [
   ["Financeiro", ["movs","financeiro","orcamentos","relatorios"]],
   ["Pessoas", ["clientes","equipe"]],
   ["Central", ["central","suporte","ocorrencias"]],
-  ["Sistema", ["config","permissoes"]],
+  ["Sistema", ["dono","config","permissoes"]],
 ];
-const NAV_ICONS = {painel:"🏠",calor:"🔥",dashboard:"📊",movs:"💵",orcamentos:"🧾",clientes:"🏆",equipe:"👥",financeiro:"💰",relatorios:"📑",central:"🛰",suporte:"💬",ocorrencias:"⚠️",config:"⚙",permissoes:"🔐"};
-const NAV_PIN_PRIORIDADE = ["painel","calor","dashboard","financeiro","equipe","clientes","movs","orcamentos","relatorios","central","suporte","ocorrencias","config","permissoes"];
+const NAV_ICONS = {painel:"🏠",calor:"🔥",dashboard:"📊",movs:"💵",orcamentos:"🧾",clientes:"🏆",equipe:"👥",financeiro:"💰",relatorios:"📑",central:"🛰",suporte:"💬",ocorrencias:"⚠️",dono:"🛡",config:"⚙",permissoes:"🔐"};
+const NAV_PIN_PRIORIDADE = ["painel","calor","dashboard","financeiro","equipe","clientes","movs","orcamentos","relatorios","central","suporte","ocorrencias","dono","config","permissoes"];
 /* no Soltou, Pegou (central) o que o admin mais usa no celular é fretes, suporte e ocorrências — antes ficavam escondidos na gaveta */
-const NAV_PIN_CENTRAL = ["painel","central","suporte","ocorrencias","equipe","dashboard","clientes","calor","financeiro","config","permissoes"];
+const NAV_PIN_CENTRAL = ["painel","central","suporte","ocorrencias","equipe","dashboard","clientes","calor","financeiro","dono","config","permissoes"];
 /* rótulos curtos só para a barra de baixo (cabem em 1/5 da tela); a gaveta continua com o nome completo */
-const NAV_CURTO = {painel:"Painel",calor:"Calor",dashboard:"Andamento",movs:"Entradas",orcamentos:"Orçamentos",clientes:window.RL_CENTRAL?"Ranking":"Clientes",equipe:"Motoboys",financeiro:"Financeiro",relatorios:"Relatórios",central:"Fretes",suporte:"Suporte",ocorrencias:"Ocorrências",config:"Ajustes",permissoes:"Permissões"};
+const NAV_CURTO = {painel:"Painel",calor:"Calor",dashboard:"Andamento",movs:"Entradas",orcamentos:"Orçamentos",clientes:window.RL_CENTRAL?"Ranking":"Clientes",equipe:"Motoboys",financeiro:"Financeiro",relatorios:"Relatórios",central:"Fretes",suporte:"Suporte",ocorrencias:"Ocorrências",dono:"Dono",config:"Ajustes",permissoes:"Permissões"};
 function navVisiveis(){ return [...document.querySelectorAll("#nav button[data-v]")].filter(b=>getComputedStyle(b).display!=="none"); }
 /* nome do item sem o número do aviso (badge) e sem o emoji do começo — o ícone já vem em NAV_ICONS (antes aparecia "🔥🔥 Mapa de calor") */
 function navLabel(b){ const c=b.cloneNode(true); c.querySelectorAll(".sup-badge").forEach(x=>x.remove());
@@ -1823,9 +2037,10 @@ async function sbIniciarSessao(session){
   if(window.RL_CENTRAL && S.papel!=="dono") ["financeiro","movs"].forEach(v=>{ const fb=document.querySelector(`#nav button[data-v="${v}"]`); if(fb) fb.remove(); });
   if(window.RL_CENTRAL && ["dono","admin"].includes(S.papel)) document.body.classList.add("perfil-central");
   if(S.papel==="orcamento"){ document.body.classList.add("perfil-orc"); show("orcamentos"); }
-  if(window.RL_CENTRAL && S.papel==="dono"){ const np=$("#navPerm"); if(np) np.style.display=""; }
-  else { const np=$("#navPerm"); if(np) np.remove(); }   /* admins (e o dono no "ver como adm") não veem a aba de permissões */
+  if(window.RL_CENTRAL && S.papel==="dono"){ const np=$("#navPerm"); if(np) np.style.display=""; const nd=$("#navDono"); if(nd) nd.style.display=""; }
+  else { const np=$("#navPerm"); if(np) np.remove(); const nd=$("#navDono"); if(nd) nd.remove(); const vd=$("#v-dono"); if(vd) vd.innerHTML=""; }   /* admins (e o dono no "ver como adm") não veem a aba de permissões nem o Painel do dono */
   navMobileBuild();
+  if(window.RL_CENTRAL) cfgPubCarregar();
   try{ await sbCarregar(); }catch(e){ notice("Não foi possível carregar os dados: "+e.message); return null; }
   if(window.RL_CENTRAL){ try{ const r=await sbc.from("config_sistema").select("valor").eq("chave","mapa").maybeSingle(); if(r.data&&r.data.valor){ if(r.data.valor.token&&!mbToken()) window.RL_MAPBOX_TOKEN=r.data.valor.token; mapaCfgGuardar(r.data.valor); } }catch(e){} }
   sbc.channel("docs-rt").on("postgres_changes",{event:"*",schema:"public",table:"docs"},pl=>{
@@ -2005,6 +2220,24 @@ const VEIC_COMPAT={moto:["moto"],carro:["carro"],utilitario:["carro","utilitario
 /* veículos liberados pelo dono (começa só com moto) */
 let VEICL=null;
 async function veicLib(forcar){ if(VEICL&&!forcar) return VEICL; try{ const r=await sbc.rpc("veiculos_liberados"); VEICL=r.data||{moto:true}; }catch(e){ VEICL=VEICL||{moto:true}; } return VEICL; }
+/* parâmetros públicos do Painel do dono (cfg_publico, migração 94): lidos uma vez ao abrir. Banco antigo não tem a função:
+   aí fica tudo como antes (valores fixos de sempre), sem aviso nenhum. */
+var CFGPUB={};
+function cfgPubN(k,pad){ const v=Number(CFGPUB[k]); return CFGPUB[k]!=null&&isFinite(v)?v:pad; }
+const spTaxaDesloc=()=>cfgPubN("cancelamento.taxa_deslocamento",15);
+function spBloqDias(){ const L=Array.isArray(CFGPUB["bloqueio.dias_permitidos"])?CFGPUB["bloqueio.dias_permitidos"].map(Number).filter(n=>n>=1&&n<=90&&n===Math.round(n)):[];
+  return L.length?[...new Set(L)].sort((a,b)=>a-b):[1,3,7]; }
+async function cfgPubCarregar(){
+  try{ if(typeof sbc==="undefined"||!sbc) return; const r=await pz(sbc.rpc("cfg_publico"),10000);
+    if(!r.error&&r.data&&typeof r.data==="object"&&!Array.isArray(r.data)) CFGPUB=r.data; }catch(e){}
+  SP_VIAGEM_KM=cfgPubN("viagem.km_minimo",90); SP_VIAGEM_VALOR_KM=cfgPubN("viagem.valor_km",1); SP_VIAGEM_HORA=Math.round(cfgPubN("viagem.prazo_hora",18));
+  PT_EXTRA_MAX=cfgPubN("frete.extra_maximo",100); SP_MAX_PARADAS=Math.round(cfgPubN("frete.max_paradas",20));
+  spFaixaAplicar(); }
+/* faixa de aviso no topo do app (motoboy, empresa e equipe): aviso.faixa_ligada + aviso.faixa_texto; e "novos fretes pausados" */
+function spFaixaHtml(){ const t=String(CFGPUB["aviso.faixa_texto"]||"").trim(), pausa=CFGPUB["operacao.pausar_fretes"]===true;
+  return (CFGPUB["aviso.faixa_ligada"]===true&&t?`<div class="sp-faixa" role="status"><span aria-hidden="true">📢</span><span>${esc(t)}</span></div>`:"")
+    +(pausa?`<div class="sp-faixa sp-faixa-pausa" role="status"><span aria-hidden="true">🛑</span><span>${esc(String(CFGPUB["operacao.mensagem_pausa"]||"").trim()||"Novos fretes estão pausados no momento. Tente de novo mais tarde.")}</span></div>`:""); }
+function spFaixaAplicar(){ const h=spFaixaHtml(); document.querySelectorAll(".sp-faixa-slot").forEach(el=>{ if(el.innerHTML!==h) el.innerHTML=h; }); }
 const veicOk=k=>!VEICL||!!VEICL[k];
 const CAD_ST={pendente:["Em análise","s-Pendente"], aprovado:["Aprovado ✓ Verificado","s-Concluída"], recusado:["Recusado — corrigir","s-Cancelada"], bloqueado:["Bloqueado","s-Cancelada"]};
 const lsGet=k=>{ try{ return localStorage.getItem(k)||""; }catch(e){ return ""; } };
@@ -2127,6 +2360,7 @@ async function portal(session){
   /* G16: o que não depende do resto sai junto. A configuração (usada no ptApp) já vai pedindo agora; os documentos
      vão junto com o cadastro. O cadastro continua DEPOIS de expirar_bloqueios (que pode mudar o status dele). */
   PTA.cfgP=sbc.from("config_sistema").select("chave,valor").then(r=>r,()=>({data:null}));
+  cfgPubCarregar();   /* faixa de aviso, taxa de deslocamento, viagem etc. (cfg_publico, migração 94) */
   try{ await pz(sbc.rpc("expirar_bloqueios"),12000); }catch(e){}
   let p, error;
   const docsP=sbc.from("documentos").select("*").eq("user_id",PT.uid).order("criado_em").then(r=>r,()=>({data:null}));
@@ -2144,7 +2378,7 @@ async function portal(session){
 }
 function portalTopo(){
   return `<div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)"><img src="${LOGO_ME}" style="width:46px;height:46px;border-radius:12px">
-    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="lsSet('rl_modo_moto','');location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}${PT.adm?`<button class="btn sm sec pt-sup-btn" onclick="lsSet('rl_modo_moto','');location.hash='suporte';location.reload()" title="Conversas de suporte">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:PT.p&&PT.p.status!=="bloqueado"?`<button class="btn sm sec pt-sup-btn" onclick="supAbrir()" title="Falar com a administração">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div>`;
+    <div style="flex:1"><b>Soltou, Pegou</b><div class="muted small">${esc(PT.email||"")}${PT.adm?" · equipe":""}</div></div>${PT.p&&PT.p.equipe?`<button class="btn sm sec" onclick="equipeVeiculo(false)" title="Trocar o veículo com que você pega serviço">${(EQ_VEIC.find(x=>x[0]===PT.p.veiculo)||["","🚗"])[1].split(" ")[0]} Veículo</button>`:""}${PT.adm?`<button class="btn sm" onclick="lsSet('rl_modo_moto','');location.reload()">⬅ Painel</button>`:""}${PT.p&&PT.p.status==="aprovado"?`<button class="btn sm sec sp-cred-btn" onclick="spCarteira()" title="Meu saldo">💳 <span id="ptSaldo">…</span></button>`:""}${PT.adm?`<button class="btn sm sec pt-sup-btn" onclick="lsSet('rl_modo_moto','');location.hash='suporte';location.reload()" title="Conversas de suporte">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:PT.p&&PT.p.status!=="bloqueado"?`<button class="btn sm sec pt-sup-btn" onclick="supAbrir()" title="Falar com a administração">💬 Suporte<span id="supBadgeU" class="sup-badge" style="display:none"></span></button>`:""}<button class="btn sm sec" onclick="sbSair()">Sair</button></div><div class="sp-faixa-slot">${spFaixaHtml()}</div>`;
 }
 function portalTela(){
   setTimeout(spCompCheck,900);
@@ -3029,7 +3263,7 @@ function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), 
   const poi=inp.dataset.acPoi==="1";                                 /* empresa escolhida na lista: o ponto dela já é o certo */
   return {q,num,bl,ap,temNum,geo,nome,poi,inp,ext}; }
 function ptAddParada(){
-  const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=20){ toast("Máximo de 20 entregas"); return; }
+  const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=SP_MAX_PARADAS){ toast("Máximo de "+SP_MAX_PARADAS+" entregas"); return; }
   const d=document.createElement("div"); d.className="pt-par";
   d.innerHTML=`<div class="pt-parl"><div class="pt-ln"><button type="button" class="pt-tipo" onclick="ptTipoTroca(this)">ENTREGA</button><input class="ac pt-in" placeholder="Digite o endereço" autocomplete="off" oninput="ptSujo()"></div>${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptTipoPintar();ptSujo()">✕</button>`:""}</div>${ptExtra("",true)}`;
   box.appendChild(d); ptTipoPintar(); ptSujo();
@@ -3061,11 +3295,13 @@ function spTab(t){ t=t||(typeof PTA!=="undefined"&&PTA.tab)||{}; return {...SP_T
 /* carro de passeio tem tabela própria: valor fixo até N km; acima, km total × valor/km; parada extra própria */
 function spBaseCarro(kc,C){ return kc<=C.ate_km?C.valor:Math.max(C.valor,kc*C.por_km); }
 function spBase(kc,T){ return kc<=T.faixa1_km?T.faixa1_valor:kc<=T.faixa2_km?T.faixa2_valor:Math.max(T.faixa2_valor,kc*T.por_km_acima); }
-const SP_VIAGEM_KM=90, SP_VIAGEM_VALOR_KM=1;
-function spPreco(km,nParadas,v,t,enc){ const T=spTab(t), kc=kmCobrado(km); if(enc===true&&Number(km)>SP_VIAGEM_KM) return kc*SP_VIAGEM_VALOR_KM; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
+/* viagem longa: lidos do banco por cfg_publico() (viagem.km_minimo / valor_km / prazo_hora); estes são os valores de antes, usados se o banco não responder */
+let SP_VIAGEM_KM=90, SP_VIAGEM_VALOR_KM=1, SP_VIAGEM_HORA=18;
+/* vg (opcional) = {km, valor}: o simulador do Painel do dono passa os valores ainda não salvos; o app usa os de cima */
+function spPreco(km,nParadas,v,t,enc,vg){ const T=spTab(t), kc=kmCobrado(km), VK=vg&&vg.km!=null?Number(vg.km):SP_VIAGEM_KM, VV=vg&&vg.valor!=null?Number(vg.valor):SP_VIAGEM_VALOR_KM; if(enc===true&&Number(km)>VK) return kc*VV; if(v==="carro") return Math.ceil(spBaseCarro(kc,T.carro_tab))+T.carro_tab.ponto_extra*Math.max((nParadas||1)-1,0); return Math.ceil(spBase(kc,T)*(T.fator[v]||1)) + T.ponto_extra*Math.max((nParadas||1)-1,0); }
 const brN=n=>String(n).replace(".",",");
-function spDetalhe(km,nParadas,v,enc){ const T=spTab(), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
-  if(enc===true&&Number(km)>SP_VIAGEM_KM) return [[`Viagem (acima de ${SP_VIAGEM_KM} km) · ${kc} km × ${brl(SP_VIAGEM_VALOR_KM)}`, kc*SP_VIAGEM_VALOR_KM]];
+function spDetalhe(km,nParadas,v,enc,t,vg){ const T=spTab(t), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0), VK=vg&&vg.km!=null?Number(vg.km):SP_VIAGEM_KM, VV=vg&&vg.valor!=null?Number(vg.valor):SP_VIAGEM_VALOR_KM;
+  if(enc===true&&Number(km)>VK) return [[`Viagem (acima de ${brN(VK)} km) · ${kc} km × ${brl(VV)}`, kc*VV]];
   if(v==="carro"){ const C=T.carro_tab; return [[`Distância ${kc<=C.ate_km?`até ${brN(C.ate_km)} km`:`${kc} km × ${brl(C.por_km)}`} · carro`, Math.ceil(spBaseCarro(kc,C))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(C.ponto_extra)}`, C.ponto_extra*ext]]:[])]; }
   const base=spBase(kc,T), f=T.fator[v]||1;
   const faixa=kc<=T.faixa1_km?`até ${brN(T.faixa1_km)} km`:kc<=T.faixa2_km?`de ${brN(T.faixa1_km)},1 a ${brN(T.faixa2_km)} km`:`${kc} km × ${brl(T.por_km_acima)}`;
@@ -3142,7 +3378,8 @@ function ptExtraPasso(d){ const R=PTA.rota; if(!R) return; const n=Math.max(0,Ma
 function ptExtraHold(d,ev){ if(ev&&ev.preventDefault) ev.preventDefault(); ptExtraSolta(); ptExtraPasso(d); PTA.tEx0=setTimeout(()=>{ PTA.tEx=setInterval(()=>ptExtraPasso(d),110); },420); }
 function ptExtraSolta(){ clearTimeout(PTA.tEx0); clearInterval(PTA.tEx); }
 /* quem envia digita o valor direto; a tabela é o piso e o extra vai até R$ 100 (limite do servico_soltar) */
-const PT_EXTRA_MAX=100;
+let PT_EXTRA_MAX=100;   /* frete.extra_maximo (cfg_publico) */
+let SP_MAX_PARADAS=20;   /* frete.max_paradas (cfg_publico) */
 const ptValorLe = el => { const t=String((el&&el.value)||"").replace(/[^\d,.]/g,"");
   return Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):t); };
 function ptValorDigita(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return;
@@ -3298,12 +3535,12 @@ function fpTag(x){ return x&&x.forma_pag==="dinheiro"?`<span class="tag" style="
 const ptEncBloq=R=>!!R&&R.km>SP_VIAGEM_KM&&R.pts.length>2;
 function ptViagBanner(R){ if(!R||!(R.km>SP_VIAGEM_KM)) return ""; if(ptEncBloq(R)) return `<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km) com mais de uma entrega: vale a tabela normal e <b>não pode ser encaixe</b>.</div>`; const ref={agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null};
   const d=ptPrazoViagem(ref), dia=d.toDateString()===new Date().toDateString()?"hoje":"no dia "+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
-  return PTA.encaixe?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem com encaixe</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>18:00</b> ${dia}.</div>`
-    :`<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km). Valor pela tabela normal. Se você aceitar <b>encaixe</b> (abaixo), o valor vira <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e o motoboy pode entregar até as 18:00.</div>`; }
+  return PTA.encaixe?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem com encaixe</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>${SP_VIAGEM_HORA}:00</b> ${dia}.</div>`
+    :`<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km). Valor pela tabela normal. Se você aceitar <b>encaixe</b> (abaixo), o valor vira <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e o motoboy pode entregar até as ${SP_VIAGEM_HORA}:00.</div>`; }
 function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length-1; R.base=spPreco(R.km,nP,PTA.veic,undefined,PTA.encaixe); const c=document.querySelector("#peRes .sp-conta"); if(c){ const ex=c.querySelector("#peExtraL"); c.querySelectorAll("div:not(#peExtraL)").forEach(d=>d.remove()); spDetalhe(R.km,nP,PTA.veic,PTA.encaixe).forEach(([t,v])=>{ const d=document.createElement("div"); d.innerHTML=`<span>${t}</span><b>${brl(v)}</b>`; c.insertBefore(d,ex); }); } const b=$("#peViag"); if(b) b.innerHTML=ptViagBanner(R); ptExtraAtual(); }
 /* viagem = acima de 90 km: entrega até as 18:00 do dia (do agendamento, se houver; se já passou das 17:30, no dia seguinte) */
-function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(18,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
-function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}18:00</span>`; }
+function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(SP_VIAGEM_HORA,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
+function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}${SP_VIAGEM_HORA}:00</span>`; }
 function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; const sw=$("#peEncT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.classList.toggle("on",!!v); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
 function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
 function ptRetSet(v){ PTA.retorno=!!v; { const h=$("#peRetH"); if(h) h.classList.toggle("on",!!v); } const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); }
@@ -3676,11 +3913,11 @@ function ptFase(s){
 }
 function ptCancelar(id,status,num){
   const aviso=status==="em_andamento"?"O motoboy já saiu para a entrega. Ele será avisado do cancelamento.":status==="aceito"?"O motoboy escolhido será avisado do cancelamento.":"Ninguém foi escolhido ainda.";
-  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>${status==="aberto"?"":`<p class="sm" style="margin:8px 0 0;color:var(--bad)"><b>Atenção:</b> se o motoboy já estiver no local de retirada ou já tiver retirado a carga, será cobrada a <b>taxa de deslocamento de R$ 15,00</b> (paga ao motoboy) e os créditos de quem enviou e de quem pegou serão descontados.</p>`}
+  openModal(`<div class="modal-h">Cancelar o serviço${num?" #"+num:""}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${aviso}</p>${status==="aberto"?"":`<p class="sm" style="margin:8px 0 0;color:var(--bad)"><b>Atenção:</b> se o motoboy já estiver no local de retirada ou já tiver retirado a carga, será cobrada a <b>taxa de deslocamento de ${brl(spTaxaDesloc())}</b> (paga ao motoboy) e os créditos de quem enviou e de quem pegou serão descontados.</p>`}
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: cliente desistiu"></textarea></div></div>
     <div class="modal-f"><button class="btn sec" onclick="closeModal()">Não cancelar</button><button class="btn" style="background:var(--bad)" onclick="ptCancelar2('${id}')">Sim, cancelar serviço</button></div>`);
 }
-async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast(r.data==="taxa"?"Serviço cancelado · taxa de deslocamento de R$ 15,00 aplicada":"Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
+async function ptCancelar2(id){ const m=($("#cnMot")||{}).value||""; const r=await sbc.rpc("servico_cancelar",{p_id:id,p_motivo:m}); if(r.error){ toast(r.error.message); return; } closeModal(); toast(r.data==="taxa"?"Serviço cancelado · taxa de deslocamento de "+brl(spTaxaDesloc())+" aplicada":"Serviço cancelado"); try{ ptMeus(); }catch(e){} try{ if(typeof ctCarregar==="function"&&document.querySelector("#v-central.on,#ctSt")) ctCarregar(); }catch(e){} }
 function ptDesistirAceito(id,num){
   openModal(`<div class="modal-h">Desistir do serviço #${num}?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">O serviço volta para a lista e quem enviou será avisado.</p>
     <div><label>Motivo (opcional)</label><textarea id="cnMot" rows="2" maxlength="300" placeholder="Ex.: problema com a moto"></textarea></div></div>
@@ -4679,9 +4916,9 @@ function cadMenu(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.e
 function cadBloqInfo(p){ if(p.status!=="bloqueado") return "";
   const ate=p.bloqueado_ate?new Date(p.bloqueado_ate):null;
   return `<div class="small" style="color:var(--bad);margin-top:3px">🚫 ${ate?"até "+ate.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"sem prazo"}${p.bloqueio_motivo?" · "+esc(p.bloqueio_motivo):""}</div>`; }
-function cadBloqAbrir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]||{}; CAD.blqDias=1;
+function cadBloqAbrir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]||{}; CAD.blqDias=spBloqDias()[0];
   openModal(`<div class="modal-h">🚫 Bloquear ${esc(p.nome||"")}</div><div class="modal-b" style="grid-template-columns:1fr">
-    <div><label>Por quanto tempo? *</label><div class="chips" id="blqDias">${[[1,"1 dia"],[3,"3 dias"],[7,"7 dias"],[0,"Sem prazo"]].map(([d,l])=>`<button type="button" data-d="${d}" class="${d===1?"on":""}" onclick="CAD.blqDias=${d};document.querySelectorAll('#blqDias button').forEach(b=>b.classList.toggle('on',b.dataset.d==='${d}'))">${l}</button>`).join("")}</div>
+    <div><label>Por quanto tempo? *</label><div class="chips" id="blqDias">${[...spBloqDias().map(d=>[d,d+(d>1?" dias":" dia")]),[0,"Sem prazo"]].map(([d,l])=>`<button type="button" data-d="${d}" class="${d===CAD.blqDias?"on":""}" onclick="CAD.blqDias=${d};document.querySelectorAll('#blqDias button').forEach(b=>b.classList.toggle('on',b.dataset.d==='${d}'))">${l}</button>`).join("")}</div>
       <div class="muted small" style="margin-top:4px">Passado o prazo, o acesso volta sozinho. “Sem prazo” fica bloqueado até você desbloquear.</div></div>
     <div><label>Motivo do bloqueio * <span class="muted small">(a pessoa vê este texto)</span></label><textarea id="blqMot" rows="3" maxlength="500" placeholder="Ex.: atraso repetido na entrega · não respondeu o cliente"></textarea></div>
     <p class="small" id="blqErr" style="margin:0;color:var(--bad)"></p></div>
@@ -5467,6 +5704,452 @@ async function cfgSalvarRegra(k){
   toast("Regra salva"); cfgRegras();
 }
 
+/* ================= PAINEL DO DONO (v-dono) — só o dono de verdade =================
+   Lê tudo de uma vez com cfg_painel() (migração 94). Campos de config_sistema salvam com cfg_salvar (objeto completo
+   da chave, preservando o que a tela não mostra); parâmetros soltos com cfg_param_salvar. O banco confere de novo
+   (_exige_dono) — a tela só esconde. Admin, funcionário e "Ver como adm" não veem o item nem a tela. */
+var DONO=null;
+const DN_SEC=[
+  ["geral","📊","Visão geral","Como o Soltou, Pegou está configurado agora. Toque num cartão para mudar."],
+  ["precos","💲","Preços do frete","Valor que a empresa paga ao motoboy ou motorista. Vale para todos e o sistema calcula sozinho. Mudanças valem só para fretes novos."],
+  ["espera","⏱","Espera e taxas","Quanto a empresa paga quando faz o motoboy esperar ou cancela com ele já no local."],
+  ["creditos","💳","Créditos e cobrança","Quanto custa usar o app. Cada frete desconta créditos de quem solta e de quem pega, quando a carga é retirada."],
+  ["dist","📡","Distribuição de fretes","O frete aparece primeiro para quem está perto da retirada. Se ninguém pegar, a área aumenta e depois abre para todos."],
+  ["veic","🚦","Veículos e regras do frete","Que tipos de veículo existem no app e as regras de cada frete."],
+  ["pag","💸","Pagamento e bloqueio","Prazo para o motoboy confirmar o pagamento, prazos de bloqueio e validade dos convites."],
+  ["avisos","📢","Avisos e comunicados","Mensagens que aparecem no app para todos."],
+  ["admins","🔐","Administradores","O que os administradores podem fazer. Você, como dono, sempre pode tudo."],
+  ["avancado","🛠","Avançado","Ajustes técnicos. Mexa aqui só se souber o que está fazendo."],
+  ["hist","🕘","Histórico de alterações","Tudo o que foi mudado neste painel: quem, quando, como era e como ficou."]];
+const DN_SIN={precos:"preço preços tabela valor frete km faixa quilômetro",espera:"taxa espera minuto cancelamento deslocamento cancelar",creditos:"crédito créditos cobrança cobrar saldo recarga boas-vindas presente",
+  dist:"raio distância área km tempo interessados candidatos ampliar",veic:"carro moto utilitário caminhão entregas paradas agenda agendamento agendar",pag:"pagamento baixa bloqueio bloquear prazo convite dias",
+  avisos:"faixa aviso comunicado mensagem topo pausa",admins:"permissão permissões admin administrador senha usuários equipe excluir",avancado:"mapbox mapa token chave limpeza apagar fotos selfie alerta técnico"};
+const DN_CH_NOME={tabela_oficial:"Preços do frete",espera:"Tempo de espera",creditos:"Créditos",distribuicao:"Distribuição de fretes",veiculos:"Veículos liberados",permissoes:"O que os admins podem fazer",mapa:"Mapa (Mapbox)",limpeza:"Limpeza de dados antigos",fotos:"Fotos"};
+/* catálogo de campos: r = chave de config_sistema + c = caminho dentro dela (pad = padrão de fábrica, o mesmo do app);
+   p = parâmetro de cfg_parametros (padrão, faixa, unidade e nível vêm do banco). risco: a = alto (pede "Entendi"), m = médio, b = baixo */
+const DN_F=[];
+function dnF(id,sec,rot,o){ DN_F.push({id,sec,rot,risco:"b",...o}); }
+dnF("t_f1km","precos","Moto — 1ª faixa: até",{g:"🏍 Moto",r:"tabela_oficial",c:"faixa1_km",t:"num",un:"km",min:1,max:50,pad:6,risco:"a",aj:"Fretes curtos, até esta distância, pagam o valor fixo ao lado."});
+dnF("t_f1v","precos","Moto — valor da 1ª faixa",{g:"🏍 Moto",r:"tabela_oficial",c:"faixa1_valor",t:"num",un:"R$",min:5,max:500,pad:20,risco:"a",aj:"Valor fixo dos fretes curtos."});
+dnF("t_f2km","precos","Moto — 2ª faixa: até",{g:"🏍 Moto",r:"tabela_oficial",c:"faixa2_km",t:"num",un:"km",min:1,max:100,pad:16,risco:"a",aj:"Fretes médios, até esta distância."});
+dnF("t_f2v","precos","Moto — valor da 2ª faixa",{g:"🏍 Moto",r:"tabela_oficial",c:"faixa2_valor",t:"num",un:"R$",min:5,max:1000,pad:25,risco:"a",aj:"Não pode ser menor que o da 1ª faixa."});
+dnF("t_km","precos","Moto — acima disso, por km",{g:"🏍 Moto",r:"tabela_oficial",c:"por_km_acima",t:"num",un:"R$/km",min:0.1,max:20,pad:1.5,risco:"a",aj:"Conta o km total; nunca fica abaixo do valor da 2ª faixa."});
+dnF("t_ponto","precos","Entrega extra (do 3º endereço em diante)",{g:"🏍 Moto",r:"tabela_oficial",c:"ponto_extra",t:"num",un:"R$",min:0,max:100,pad:2,risco:"a",aj:"Somado por endereço a partir do 3º.",sin:"ponto parada"});
+dnF("t_cate","precos","Carro — até",{g:"🚗 Carro",r:"tabela_oficial",c:"carro_tab.ate_km",t:"num",un:"km",min:1,max:100,pad:23,risco:"a",av:"carro",aj:"O carro tem tabela própria."});
+dnF("t_cval","precos","Carro — valor até essa distância",{g:"🚗 Carro",r:"tabela_oficial",c:"carro_tab.valor",t:"num",un:"R$",min:10,max:1000,pad:70,risco:"a",av:"carro"});
+dnF("t_ckm","precos","Carro — acima disso, por km",{g:"🚗 Carro",r:"tabela_oficial",c:"carro_tab.por_km",t:"num",un:"R$/km",min:0.1,max:30,pad:3,risco:"a",av:"carro",aj:"Conta do 1º ao último km."});
+dnF("t_cponto","precos","Carro — parada extra",{g:"🚗 Carro",r:"tabela_oficial",c:"carro_tab.ponto_extra",t:"num",un:"R$",min:0,max:200,pad:5,risco:"a",av:"carro"});
+dnF("t_futil","precos","Utilitário — multiplica o valor da moto por",{g:"🚐 Utilitário e 🚚 caminhão",r:"tabela_oficial",c:"fator.utilitario",t:"num",un:"×",min:1,max:10,pad:2.5,risco:"a",av:"utilitario",aj:"Ex.: 2,5 = duas vezes e meia o valor da moto."});
+dnF("t_fcam","precos","Caminhão — multiplica o valor da moto por",{g:"🚐 Utilitário e 🚚 caminhão",r:"tabela_oficial",c:"fator.caminhao",t:"num",un:"×",min:1,max:20,pad:4,risco:"a",av:"caminhao"});
+dnF("p_extra","precos","Máximo que a empresa pode pôr acima da tabela",{un:"R$",g:"Viagem longa e extra",p:"frete.extra_maximo",risco:"a",aj:"Teto do “extra” ao soltar e do “aumentar valor”.",sin:"extra aumentar gorjeta"});
+dnF("p_vval","precos","Viagem com encaixe: valor por km",{un:"R$/km",g:"Viagem longa e extra",p:"viagem.valor_km",risco:"a",aj:"Usado quando a empresa aceita encaixe numa viagem longa.",sin:"viagem encaixe"});
+dnF("p_vkm","precos","Viagem longa: a partir de",{un:"km",g:"Viagem longa e extra",p:"viagem.km_minimo",risco:"a",aj:"Acima desta distância o frete é “viagem”.",sin:"viagem longa"});
+dnF("p_vhora","precos","Viagem com encaixe: entregar até as",{un:"h",g:"Viagem longa e extra",p:"viagem.prazo_hora",risco:"m",sin:"viagem horário prazo hora"});
+dnF("e_min","espera","Minutos de espera grátis",{r:"espera",c:"minutos_gratis",t:"int",un:"min",min:0,max:120,pad:15,risco:"m",aj:"Depois disso a espera começa a ser cobrada."});
+dnF("e_val","espera","Valor por minuto de espera",{r:"espera",c:"valor_minuto",t:"num",un:"R$/min",min:0,max:50,pad:0.5,risco:"m",aj:"Cobrado da empresa e repassado ao motoboy."});
+dnF("p_taxa","espera","Taxa de deslocamento",{un:"R$",p:"cancelamento.taxa_deslocamento",risco:"a",aj:"Paga ao motoboy quando a empresa cancela com ele já no local ou com a carga retirada.",sin:"cancelar cancelamento"});
+dnF("c_cobrar","creditos","Cobrança de créditos",{r:"creditos",c:"cobrar",t:"bool",pad:false,risco:"a",on:"Ligada",off:"Desligada",aj:"Ligada: quem não é gratuito e está sem saldo não consegue soltar nem pegar frete."});
+dnF("c_valor","creditos","Valor de 1 crédito",{r:"creditos",c:"valor_credito",t:"num",un:"R$",min:0.01,max:100,pad:0.75,risco:"a",aj:"Quanto a pessoa paga por crédito na recarga."});
+dnF("c_envia","creditos","Créditos por frete — quem solta",{r:"creditos",c:"creditos_envia",t:"num",un:"créditos",min:0,max:100,st:0.5,pad:1,risco:"a",aj:"Descontados quando o motoboy retira a carga."});
+dnF("c_pega","creditos","Créditos por frete — quem pega",{r:"creditos",c:"creditos_pega",t:"num",un:"créditos",min:0,max:100,st:0.5,pad:1,risco:"a",aj:"Cancelado antes da retirada não desconta."});
+dnF("c_bv","creditos","Créditos de boas-vindas",{r:"creditos",c:"boas_vindas",t:"int",un:"créditos",min:0,max:1000,pad:0,risco:"m",aj:"Presente para quem tem o cadastro aprovado.",sin:"presente cortesia"});
+Object.keys(CAD_VEIC).forEach(k=>{
+  dnF("d_i_"+k,"dist",CAD_VEIC[k]+" — raio inicial",{g:VEIC_ICO[k]+" "+CAD_VEIC[k],veic:k,av:k,r:"distribuicao",c:"por_veiculo."+k+".raio_inicial_km",fb:"raio_inicial_km",t:"num",un:"km",min:0.5,max:50,pad:3,risco:"a",aj:"Distância da retirada nos primeiros minutos."});
+  dnF("d_m_"+k,"dist",CAD_VEIC[k]+" — raio máximo",{g:VEIC_ICO[k]+" "+CAD_VEIC[k],veic:k,av:k,r:"distribuicao",c:"por_veiculo."+k+".raio_maximo_km",fb:"raio_maximo_km",t:"num",un:"km",min:0.5,max:100,pad:10,risco:"a",aj:"Depois de ampliar, vai até aqui."}); });
+dnF("d_amp","dist","Minutos até ampliar",{g:"Tempos",r:"distribuicao",c:"minutos_ate_ampliar",t:"int",un:"min",min:1,max:120,pad:5,risco:"m"});
+dnF("d_todos","dist","Minutos até abrir para todos",{g:"Tempos",r:"distribuicao",c:"minutos_para_todos",t:"int",un:"min",min:1,max:240,pad:10,risco:"m"});
+dnF("d_cand","dist","Máximo de interessados por frete",{g:"Tempos",r:"distribuicao",c:"max_candidatos",t:"int",un:"pessoas",min:1,max:20,pad:3,risco:"m",av:true,aj:"Quantos motoboys podem se candidatar a um frete.",sin:"candidatos"});
+Object.keys(CAD_VEIC).forEach(k=>dnF("v_"+k,"veic",VEIC_ICO[k]+" "+CAD_VEIC[k],{g:"Veículos liberados",r:"veiculos",c:k,t:"bool",pad:k==="moto",risco:"a",on:"Liberado",off:"Não liberado",aj:k==="moto"?"Só os liberados aparecem no cadastro, para soltar frete e na lista dos motoboys.":""}));
+dnF("p_agenda","veic","Agendar com até",{un:"dias",g:"Regras do frete",p:"agenda.dias_maximo",risco:"m",aj:"Antecedência máxima de um frete agendado.",sin:"agendado antecedência"});
+dnF("p_paradas","veic","Máximo de entregas por frete",{un:"entregas",g:"Regras do frete",p:"frete.max_paradas",risco:"m",sin:"paradas endereços"});
+dnF("p_baixa","pag","Prazo para o motoboy confirmar o pagamento",{un:"h",p:"pagamento.horas_baixa_motoboy",risco:"m",aj:"Depois disso ele para de receber fretes até tocar em “Recebi” ou “Não recebi”.",sin:"baixa recebi"});
+dnF("p_bloq","pag","Prazos de bloqueio que o admin pode escolher",{un:"dias",p:"bloqueio.dias_permitidos",risco:"m",aj:"Aparecem como opções ao bloquear um cadastro (além de “Sem prazo”). Até 5, de 1 a 90 dias.",sin:"bloquear suspender"});
+dnF("p_conv","pag","Validade do convite pessoal (“Liberar como…”)",{un:"dias",p:"convite.dias_validade",risco:"b",sin:"convite liberar"});
+dnF("p_faixa","avisos","Faixa de aviso no topo do app",{g:"Faixa de aviso",p:"aviso.faixa_ligada",risco:"m",on:"Ligada",off:"Desligada",aj:"Aparece para motoboys, empresas e equipe até você desligar."});
+dnF("p_faixa_t","avisos","Texto da faixa",{g:"Faixa de aviso",p:"aviso.faixa_texto",risco:"m",aj:"Ex.: “Feriado: suporte só até 14h”.",ph:"Ex.: Feriado: suporte só até 14h"});
+dnF("p_pausa_t","avisos","Mensagem quando os fretes estão pausados",{g:"Pausa de fretes",p:"operacao.mensagem_pausa",risco:"b",aj:"Quem tentar soltar frete vê este texto enquanto a pausa estiver ligada (botão na Visão geral).",sin:"pausar pausa manutenção"});
+dnF("p_com","avisos","Comunicado do dono sai sem aprovação de outro admin",{g:"Comunicados",p:"comunicados.dono_publica_direto",risco:"m",on:"Sim",off:"Não",aj:"Não: todo comunicado geral precisa de outro admin aprovar (inclusive o seu).",sin:"aprovação aprovar"});
+dnF("a_bloq","admins","Bloquear e desbloquear cadastros",{r:"permissoes",c:"admin_bloquear",t:"bool",pad:true,risco:"m",on:"Pode",off:"Não pode",aj:"Com prazo e motivo."});
+dnF("a_excl","admins","Excluir cadastros",{r:"permissoes",c:"admin_excluir",t:"bool",pad:true,risco:"m",on:"Pode",off:"Não pode",aj:"Só cadastros sem serviços nem conversas no histórico."});
+dnF("p_alerta","avancado","Alerta de frete parado sem interessado",{un:"min",g:"Alertas",p:"alertas.sem_candidato_min",risco:"b",aj:"No painel ao vivo, depois de quantos minutos um frete sem ninguém interessado vira alerta.",sin:"parado"});
+dnF("m_token","avancado","Chave pública do Mapbox",{g:"Mapa",r:"mapa",c:"token",t:"token",risco:"m",aj:"Usada nos mapas e no cálculo das rotas. Só aceita chave pública (começa com pk.). Restrinja a chave ao seu domínio no site do Mapbox.",sin:"mapbox token"});
+dnF("l_lig","avancado","Limpeza semanal de dados antigos",{g:"Limpeza de dados antigos",r:"limpeza",c:"ligada",t:"bool",pad:false,risco:"a",on:"Ligada",off:"Desligada",aj:"Apaga de vez, toda semana, avisos, trilhas de GPS e códigos antigos. Não tem como desfazer.",sin:"apagar"});
+dnF("l_av","avancado","Apagar avisos com mais de",{g:"Limpeza de dados antigos",r:"limpeza",c:"avisos_dias",t:"int",un:"dias",min:30,max:3650,pad:60,risco:"a"});
+dnF("l_tr","avancado","Apagar trilhas de GPS de fretes encerrados há mais de",{g:"Limpeza de dados antigos",r:"limpeza",c:"trilha_dias",t:"int",un:"dias",min:30,max:3650,pad:90,risco:"a",sin:"gps rastreio"});
+dnF("l_tk","avancado","Apagar códigos de acesso do app com mais de",{g:"Limpeza de dados antigos",r:"limpeza",c:"tokens_dias",t:"int",un:"dias",min:8,max:3650,pad:30,risco:"a"});
+dnF("f_selfie","avancado","Mostrar a selfie pequena do motoboy para quem solta",{g:"Fotos",r:"fotos",c:"selfie_mini_para_quem_solta",t:"bool",pad:false,risco:"m",on:"Mostra",off:"Não mostra",sin:"foto rosto"});
+const dnFi=id=>DN_F.find(f=>f.id===id);
+const dnSecT=s=>(DN_SEC.find(x=>x[0]===s)||[])[2]||s;
+const dnNorm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function dnGet(o,c){ return String(c).split(".").reduce((a,k)=>a==null?undefined:a[k],o); }
+function dnSet(o,c,v){ const ks=String(c).split("."); let a=o; ks.slice(0,-1).forEach(k=>{ if(!a[k]||typeof a[k]!=="object") a[k]={}; a=a[k]; }); a[ks[ks.length-1]]=v; }
+/* metadados do campo: parâmetros pegam tipo, faixa, unidade, padrão e nível do banco */
+function dnMeta(f){ if(!f.p) return f; const P=(DONO&&DONO.P[f.p])||{};
+  const t={lista_int:"lista",int:"int",num:"num",bool:"bool",texto:"texto"}[P.tipo]||f.t||"num";
+  return {...f,t,un:P.unidade||f.un||"",min:P.minimo??f.min,max:P.maximo??f.max,pad:P.padrao,av:f.av!=null?f.av:P.nivel==="avancado",rotDb:P.rotulo,ajDb:P.ajuda}; }
+const dnExiste=f=>!f.p||!!(DONO&&DONO.P[f.p]);
+function dnAtual(f){ if(f.p){ const P=DONO.P[f.p]; return P?(P.valor===undefined?P.padrao:P.valor):undefined; }
+  const v=(DONO.R[f.r]||{}).valor||{}; let x=dnGet(v,f.c); if(x==null&&f.fb) x=dnGet(v,f.fb); if(x==null) x=f.pad;
+  if(f.t==="bool") return x===true||x==="true"; if(f.t==="num"||f.t==="int") return Number(x); return x; }
+const dnVal=f=>Object.prototype.hasOwnProperty.call(DONO.ed,f.id)?DONO.ed[f.id]:dnAtual(f);
+function dnIgual(a,b){ if(typeof a==="number"||typeof b==="number") return Number(a)===Number(b)&&!(a===""||b===""); if(typeof a==="string"&&typeof b==="string") return a.trim()===b.trim(); return JSON.stringify(a??null)===JSON.stringify(b??null); }
+const dnMudou=f=>Object.prototype.hasOwnProperty.call(DONO.ed,f.id)&&!dnIgual(DONO.ed[f.id],dnAtual(f));
+const dnCampos=s=>DN_F.filter(f=>f.sec===s&&dnExiste(f));
+const dnMuds=()=>dnCampos(DONO.sec).filter(dnMudou);
+const dnNMud=()=>DONO&&DONO.vis?dnMuds().length:0;
+const dnLib=()=>((DONO.R.veiculos||{}).valor)||{moto:true};
+function dnEhAv(f){ const m=dnMeta(f); if(typeof m.av==="string") return !dnLib()[m.av]; return !!m.av; }
+/* números em formato brasileiro, sem casas à toa */
+const dnN=v=>Number(v).toLocaleString("pt-BR",{maximumFractionDigits:2});
+function dnFmt(f,v){ const m=dnMeta(f);
+  if(v===undefined||v===null||(typeof v==="number"&&!isFinite(v))) return "—";
+  if(m.t==="bool") return v?(m.on||"Ligado"):(m.off||"Desligado");
+  if(m.t==="lista"){ const L=(Array.isArray(v)?v:[]).map(Number); return L.length?L.slice(0,-1).map(dnN).join(", ")+(L.length>1?" e ":"")+dnN(L[L.length-1])+" dia"+(L.length>1||L[0]>1?"s":""):"nenhum"; }
+  if(m.t==="token") return v?String(v).slice(0,10)+"…":"não definida";
+  if(m.t==="texto"){ const t=String(v).trim(); return t?"“"+(t.length>60?t.slice(0,58)+"…":t)+"”":"(vazio)"; }
+  const u=m.un||""; if(u==="R$") return brl(v); if(u.startsWith("R$/")) return brl(v)+u.slice(2); if(u==="×") return "× "+dnN(v);
+  if(u==="h"&&f.p==="viagem.prazo_hora") return dnN(v)+":00";
+  if(u==="créditos") return dnN(v)+" crédito"+(Number(v)===1?"":"s"); if(u==="dias") return dnN(v)+" dia"+(Number(v)===1?"":"s");
+  return dnN(v)+(u?" "+u:""); }
+function dnNumIn(v){ return v===undefined||v===null||(typeof v==="number"&&!isFinite(v))?"":String(v).replace(".",","); }
+/* conferência de um campo (faixa, inteiro, texto, lista, chave) */
+function dnValida(f,v){ const m=dnMeta(f);
+  if(m.t==="num"||m.t==="int"){ if(typeof v!=="number"||!isFinite(v)) return "Preencha com um número.";
+    if(m.t==="int"&&v!==Math.round(v)) return "Use um número inteiro.";
+    if((m.min!=null&&v<m.min)||(m.max!=null&&v>m.max)) return `Use um número entre ${dnN(m.min)} e ${dnN(m.max)}${m.un&&!m.un.startsWith("R$")&&m.un!=="×"?" "+m.un:""}.`; }
+  if(m.t==="texto"&&String(v||"").length>(m.max||200)) return `Use no máximo ${m.max||200} letras.`;
+  if(m.t==="lista"){ const L=Array.isArray(v)?v:[]; if(!L.length) return "Deixe pelo menos um prazo."; if(L.length>5) return "No máximo 5 prazos.";
+    if(L.some(n=>!(n>=1&&n<=90&&n===Math.round(n)))) return "Cada prazo precisa ser de 1 a 90 dias."; }
+  if(m.t==="token"&&v){ if(!/^pk\./.test(v)) return "Use a chave pública do Mapbox (começa com pk.). A chave secreta (sk.) não pode ficar no app."; if(v.length<20) return "Essa chave parece curta demais. Confira se colou inteira."; }
+  return ""; }
+/* conferências entre campos da mesma seção (mesmas regras do banco, com a explicação de qual campo) */
+function dnCruzadas(s){ const e={}, V=id=>{ const f=dnFi(id); return f&&dnExiste(f)?dnVal(f):undefined; };
+  if(s==="precos"){ if(V("t_f2km")<=V("t_f1km")) e.t_f2km=`A 2ª faixa precisa ser maior que a 1ª (agora: 1ª até ${dnN(V("t_f1km"))} km, 2ª até ${dnN(V("t_f2km"))} km).`;
+    if(V("t_f2v")<V("t_f1v")) e.t_f2v="O valor da 2ª faixa não pode ser menor que o da 1ª."; }
+  if(s==="dist"){ Object.keys(CAD_VEIC).forEach(k=>{ if(V("d_m_"+k)<V("d_i_"+k)) e["d_m_"+k]=`O raio máximo precisa ser igual ou maior que o inicial (agora: inicial ${dnN(V("d_i_"+k))} km, máximo ${dnN(V("d_m_"+k))} km).`; });
+    if(V("d_todos")<V("d_amp")) e.d_todos=`“Abrir para todos” precisa ser depois de “ampliar” (agora: ampliar em ${dnN(V("d_amp"))} min, todos em ${dnN(V("d_todos"))} min).`; }
+  if(s==="veic"&&!Object.keys(CAD_VEIC).some(k=>V("v_"+k))) e.v_moto="Deixe pelo menos um tipo de veículo ligado.";
+  if(s==="avisos"&&V("p_faixa")===true&&dnFi("p_faixa_t")&&dnExiste(dnFi("p_faixa_t"))&&!String(V("p_faixa_t")||"").trim()) e.p_faixa_t="Escreva o texto da faixa para poder ligá-la.";
+  return e; }
+function dnErros(){ const e=dnCruzadas(DONO.sec); dnCampos(DONO.sec).forEach(f=>{ const m=dnValida(f,dnVal(f)); if(m&&!e[f.id]) e[f.id]=m; }); return e; }
+
+/* ---------- abrir, carregar ---------- */
+async function dnAbrir(){
+  if(DONO&&DONO.vis) return;
+  let av={}; try{ av=JSON.parse(localStorage.getItem("dn_av")||"{}")||{}; }catch(e){}
+  DONO=Object.assign(DONO||{sec:"geral",sim:{v:"moto",km:8,n:2,enc:false},hf:"",ho:0},{vis:true,aberta:false,ed:{},dePad:{},errSrv:{},av,P:DONO?DONO.P:{},R:DONO?DONO.R:{}});
+  document.body.classList.remove("dn-aberta");
+  const box=$("#v-dono"); box.classList.remove("dn-aberta"); if(!DONO.carregou) box.innerHTML=`<p class="muted" style="padding:20px">Carregando o painel…</p>`;
+  if(!dnAbrir._tec){ dnAbrir._tec=1;
+    document.addEventListener("keydown",e=>{ if(e.key==="/"&&DONO&&DONO.vis&&document.querySelector("#v-dono.on")&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||"")&&!$("#ov").classList.contains("show")){ e.preventDefault(); const b=$("#dnBusca"); if(b) b.focus(); } });
+    window.addEventListener("beforeunload",e=>{ if(dnNMud()){ e.preventDefault(); e.returnValue=""; return ""; } }); }
+  await dnCarregar(); dnDesenhar();
+}
+async function dnCarregar(){
+  const [a,h]=await Promise.all([sbc.rpc("cfg_painel").then(r=>r,e=>({error:{message:String(e&&e.message||e)}})), sbc.rpc("cfg_historico_listar",{p_chave:null,p_limite:50,p_offset:0}).then(r=>r,()=>({data:null}))]);
+  DONO.P={}; DONO.R={}; DONO.semPainel="";
+  if(a.error||!a.data||!Array.isArray(a.data.parametros)){
+    /* banco sem a migração 94: lê as regras direto (como a tela antiga) e mostra só o que já existe */
+    DONO.semPainel=(a.error&&a.error.message)||"sem resposta";
+    try{ const r=await sbc.from("config_sistema").select("chave,valor,atualizado_em"); (r.data||[]).forEach(x=>DONO.R[x.chave]={valor:x.valor,em:x.atualizado_em}); }catch(e){} }
+  else { a.data.parametros.forEach(p=>DONO.P[p.chave]=p); Object.entries(a.data.regras||{}).forEach(([k,x])=>DONO.R[k]=x&&Object.prototype.hasOwnProperty.call(x,"valor")?x:{valor:x}); DONO.histN=a.data.historico_n; }
+  DONO.hist0=Array.isArray(h.data)?h.data:[]; DONO.histOk=!h.error&&Array.isArray(h.data); DONO.carregou=true;
+}
+/* ---------- desenho ---------- */
+function dnDesenhar(){ const box=$("#v-dono"); if(!box||!DONO) return;
+  box.innerHTML=`<div class="dn-topo"><div class="dn-tit"><h2>⚙ Painel do dono</h2><span class="dn-selo">🔒 Só o dono vê esta área</span></div>
+    <div class="dn-busca" role="search"><input type="search" id="dnBusca" placeholder="Buscar configuração (ex.: raio, taxa)" aria-label="Buscar configuração" aria-controls="dnBuscaRes" autocomplete="off" oninput="dnBuscar(this.value)" onkeydown="dnBuscaTecla(event)"><span class="dn-kbd" aria-hidden="true">/</span><div id="dnBuscaRes" class="dn-busca-res" hidden></div></div></div>
+    ${DONO.semPainel?`<div class="dn-aviso-banco" role="status">Parte das opções aparece depois da atualização do banco (migração 94). Por enquanto dá para mudar preços, espera, créditos, distribuição, veículos e permissões.</div>`:""}
+    <div class="dn-lista-m" aria-label="Seções do painel">${DN_SEC.map(([s,ic,t])=>`<button type="button" onclick="dnIrSec('${s}')"><span class="dn-li-ic" aria-hidden="true">${ic}</span><span class="dn-li-t"><b>${t}</b><span>${esc(dnResumo(s))}</span></span><span aria-hidden="true" class="dn-li-s">›</span></button>`).join("")}</div>
+    <div class="dn-grade"><nav class="dn-menu" aria-label="Seções do painel" id="dnMenu"></nav><div class="dn-corpo" id="dnCorpo"></div><aside class="dn-apoio" id="dnApoio" aria-label="Apoio"></aside></div>`;
+  dnSecDesenhar(); }
+function dnSecDesenhar(){ const s=DONO.sec;
+  $("#v-dono").classList.toggle("dn-aberta",!!DONO.aberta); document.body.classList.toggle("dn-aberta",!!DONO.aberta&&!!document.querySelector("#v-dono.on")); document.documentElement.classList.add("dn-clip");
+  $("#dnMenu").innerHTML=DN_SEC.map(([k,ic,t])=>`<button type="button" class="${k===s?"on":""}" ${k===s?'aria-current="page"':""} onclick="dnIrSec('${k}')"><span aria-hidden="true">${ic}</span><span>${t}</span><span class="dn-ponto" id="dnPt_${k}" aria-hidden="true"></span></button>`).join("");
+  const [,ic,tit,aj]=DN_SEC.find(x=>x[0]===s);
+  let corpo="";
+  if(s==="geral") corpo=dnGeralHtml(); else if(s==="hist") corpo=`<div id="dnHist"><p class="muted">Carregando…</p></div>`;
+  else if(s==="avancado"&&!DONO.av.avancado) corpo=`<div class="dn-perigo" role="note"><b>⚠ Ajustes técnicos.</b> Mapa, limpeza de dados antigos, fotos e alertas. Um valor errado aqui pode deixar o mapa sem funcionar ou apagar dados antigos de vez.</div><button type="button" class="btn sec dn-mostrar" onclick="dnAv('avancado',true)">Mostrar avançado ▾</button>`;
+  else corpo=dnCamposHtml(s);
+  $("#dnCorpo").innerHTML=`<div class="dn-sec-h"><button type="button" class="btn sec dn-voltar" onclick="dnVoltar()">‹ Voltar</button><h3><span aria-hidden="true">${ic}</span> ${tit}</h3><span class="dn-selo dn-selo-p" title="Só o dono vê esta área">🔒<span class="dn-sr"> Só o dono vê esta área</span></span></div>
+    <p class="dn-sec-aj">${aj}</p>${corpo}${s!=="geral"&&s!=="hist"?dnUltHtml(s):""}
+    <div class="dn-barra" id="dnBarra" hidden><span class="dn-n" id="dnBarraN"></span><span class="dn-barra-sim" id="dnBarraSim"></span><span class="dn-barra-err" id="dnBarraE"></span><button type="button" class="btn sec" onclick="dnDescartar()">Descartar</button><button type="button" class="btn" id="dnRev" onclick="dnRevisar()">Revisar e salvar</button></div>`;
+  $("#dnApoio").innerHTML=dnApoioHtml(s);
+  if(s==="hist") dnHistCarregar();
+  dnAtualizar(); }
+function dnCamposHtml(s){ const L=dnCampos(s); if(!L.length) return `<p class="muted">Nada para configurar aqui ainda.</p>`;
+  const simp=L.filter(f=>!dnEhAv(f)), av=L.filter(dnEhAv), aberto=s==="avancado"||!!DONO.av[s];
+  const grupos=arr=>{ let h="", g=null, buf=[]; const fecha=()=>{ if(buf.length) h+=`${g?`<div class="dn-g">${esc(g)}</div>`:""}<div class="dn-campos">${buf.join("")}</div>`; buf=[]; };
+    arr.forEach(f=>{ if((f.g||null)!==g){ fecha(); g=f.g||null; } buf.push(dnCampoHtml(f)); }); fecha(); return h; };
+  let h=s==="avancado"?`<div class="dn-perigo" role="note"><b>⚠ Mexa aqui só se souber o que está fazendo.</b> A limpeza apaga dados antigos de vez; uma chave do mapa errada deixa o mapa e as rotas sem funcionar.</div>`:"";
+  h+=grupos(s==="avancado"?L:simp)+dnExtraHtml(s);
+  if(s!=="avancado"&&av.length) h+=`<button type="button" class="btn sec dn-mostrar" aria-expanded="${aberto}" onclick="dnAv('${s}',${!aberto})">${aberto?"Esconder avançado ▴":"Mostrar avançado ▾"}</button>${aberto?`<div class="dn-av">${grupos(av)}</div>`:""}`;
+  if(s==="avancado") h+=`<button type="button" class="btn sec dn-mostrar" aria-expanded="true" onclick="dnAv('avancado',false)">Esconder avançado ▴</button>`;
+  return h; }
+function dnCampoHtml(f){ const m=dnMeta(f), v=dnVal(f), id=f.id, rot=m.rotDb&&f.p&&!f.rot?m.rotDb:f.rot, aj=f.aj||m.ajDb||"";
+  const nota=f.veic&&!dnLib()[f.veic]?` <span class="dn-nl">(não liberado — sem efeito hoje)</span>`:(f.av&&typeof f.av==="string"&&f.sec==="precos"&&!dnLib()[f.av]?` <span class="dn-nl">(não liberado — ninguém usa hoje)</span>`:"");
+  let ctl="";
+  if(m.t==="bool") ctl=`<div class="dn-ctl dn-ctl-sw"><button type="button" role="switch" class="dn-sw" id="dni_${id}" aria-checked="${!!v}" aria-describedby="dne_${id}" onclick="dnSw('${id}')"><span class="dn-sw-t" aria-hidden="true"></span><span class="dn-sw-l">${esc(v?(m.on||"Ligado"):(m.off||"Desligado"))}</span></button></div>`;
+  else if(m.t==="lista"){ const L=Array.isArray(v)?v:[]; ctl=`<div class="dn-chips">${L.map(n=>`<span class="dn-chip">${dnN(n)} dia${n>1?"s":""}<button type="button" aria-label="Tirar ${dnN(n)} dia${n>1?"s":""}" onclick="dnLista('${id}','-',${n})">×</button></span>`).join("")}
+      ${L.length<5?`<span class="dn-chip-add"><input id="dni_${id}" inputmode="numeric" aria-label="Novo prazo em dias" placeholder="dias" onkeydown="if(event.key==='Enter'){event.preventDefault();dnLista('${id}','+')}"><button type="button" class="btn sm sec" onclick="dnLista('${id}','+')">+ Adicionar</button></span>`:""}</div>`; }
+  else if(m.t==="token") ctl=`<div class="dn-tok">Atual: <code>${esc(dnAtual(f)?String(dnAtual(f)).slice(0,10)+"…":"não definida")}</code></div><div class="dn-ctl"><input id="dni_${id}" autocomplete="off" spellcheck="false" placeholder="Cole aqui a nova chave pública (pk.…)" value="${esc(DONO.ed[id]||"")}" aria-describedby="dne_${id}"></div>`;
+  else if(m.t==="texto") ctl=`<div class="dn-ctl dn-ctl-tx"><textarea id="dni_${id}" rows="2" maxlength="${m.max||200}" placeholder="${esc(f.ph||"")}" aria-describedby="dne_${id}">${esc(v||"")}</textarea></div><div class="dn-cont" id="dnk_${id}"></div>`;
+  else { const u=m.un||"", pre=u.startsWith("R$")?"R$":u==="×"?"×":"", suf=u.startsWith("R$/")?u.slice(2):u.startsWith("R$")||u==="×"?"":(f.p==="viagem.prazo_hora"?":00":u);
+    ctl=`<div class="dn-ctl">${pre?`<span class="dn-pre" aria-hidden="true">${pre}</span>`:""}<input id="dni_${id}" inputmode="${m.t==="int"?"numeric":"decimal"}" autocomplete="off" value="${esc(DONO.raw&&DONO.raw[id]!=null?DONO.raw[id]:dnNumIn(v))}" aria-describedby="dne_${id} dnp_${id}">${suf?`<span class="dn-suf" aria-hidden="true">${esc(suf)}</span>`:""}</div>`; }
+  return `<div class="dn-campo" id="dnc_${id}" data-id="${id}"><label for="dni_${id}">${esc(rot)}${nota}</label>${aj?`<div class="dn-aj">${esc(aj)}</div>`:""}${ctl}
+    <div class="dn-pe" id="dnp_${id}"></div><div class="dn-erro" id="dne_${id}" role="alert"></div></div>`; }
+/* resumo curto do valor atual de cada seção (lista do celular e cartões da visão geral) */
+function dnResumo(s){ const A=id=>{ const f=dnFi(id); return f&&dnExiste(f)?dnAtual(f):undefined; }, F=id=>{ const f=dnFi(id); return f&&dnExiste(f)?dnFmt(f,dnAtual(f)):""; }, L=dnLib();
+  const vl=Object.keys(CAD_VEIC).filter(k=>L[k]).map(k=>CAD_VEIC[k]).join(", ")||"nenhum";
+  switch(s){
+    case "geral": return (DONO.P["operacao.pausar_fretes"]?(dnPausado()?"🛑 Fretes pausados":"Fretes: aceitando")+" · ":"")+"Cobrança "+(A("c_cobrar")?"ligada":"desligada");
+    case "precos": return `Moto até ${dnN(A("t_f1km"))} km ${brl(A("t_f1v"))} · até ${dnN(A("t_f2km"))} km ${brl(A("t_f2v"))} · ${F("t_km")}`;
+    case "espera": return `${dnN(A("e_min"))} min grátis · ${F("e_val")}`+(A("p_taxa")!==undefined?` · taxa ${brl(A("p_taxa"))}`:"");
+    case "creditos": return `${A("c_cobrar")?"🟢 Ligada":"⚪ Desligada"} · 1 crédito ${brl(A("c_valor"))}`;
+    case "dist": return `Moto ${dnN(A("d_i_moto"))} → ${dnN(A("d_m_moto"))} km · ${dnN(A("d_amp"))}/${dnN(A("d_todos"))} min`;
+    case "veic": return vl+(A("p_paradas")!==undefined?` · até ${A("p_paradas")} entregas`:"");
+    case "pag": return [A("p_baixa")!==undefined?`baixa em ${A("p_baixa")} h`:"",A("p_bloq")!==undefined?`bloqueio ${F("p_bloq")}`:""].filter(Boolean).join(" · ")||"Prazos e convites";
+    case "avisos": return A("p_faixa")===undefined?"Avisos no app":A("p_faixa")?`Faixa ligada: ${F("p_faixa_t")}`:"Faixa desligada";
+    case "admins": return `Bloquear: ${A("a_bloq")?"pode":"não"} · Excluir: ${A("a_excl")?"pode":"não"}`;
+    case "avancado": return "Mapa, limpeza, fotos e alertas";
+    case "hist": return DONO.histN!=null?`${DONO.histN} alteraç${DONO.histN===1?"ão":"ões"} guardada${DONO.histN===1?"":"s"}`:"Quem mudou o quê";
+  } return ""; }
+const dnPausado=()=>!!(DONO.P["operacao.pausar_fretes"]&&DONO.P["operacao.pausar_fretes"].valor===true);
+function dnGeralHtml(){ const pzP=DONO.P["operacao.pausar_fretes"], pa=dnPausado(), A=id=>{ const f=dnFi(id); return f&&dnExiste(f)?dnAtual(f):undefined; };
+  const card=(s,tit,val,sub,cls)=>`<button type="button" class="dn-vg-c ${cls||""}" onclick="dnIrSec('${s}')"><span class="dn-vg-t">${tit}</span><b>${val}</b><span class="dn-vg-s">${sub}</span></button>`;
+  const L=dnLib(), vl=Object.keys(CAD_VEIC).filter(k=>L[k]).map(k=>VEIC_ICO[k]+" "+CAD_VEIC[k]).join(" · ")||"nenhum";
+  const faixa=A("p_faixa");
+  return `${pzP?`<div class="dn-pausa ${pa?"on":""}" role="status"><div><b class="dn-pausa-t">${pa?"🛑 Novos fretes PAUSADOS":"🟢 Novos fretes: aceitando"}</b><div class="dn-pausa-s">${pa?"Ninguém consegue soltar frete novo. Os que estão em andamento continuam normalmente.":"Em emergência, pause: ninguém solta frete novo e os que estão em andamento continuam."}</div></div>
+      <button type="button" class="btn dn-pausa-b ${pa?"dn-verde":"dn-verm"}" onclick="dnPausar(${!pa})">${pa?"✅ Voltar a aceitar fretes":"🛑 Pausar novos fretes"}</button></div>`:""}
+    <div class="dn-vg">
+      ${card("creditos","💳 Cobrança de créditos",A("c_cobrar")?"🟢 LIGADA":"⚪ DESLIGADA",`1 crédito = ${brl(A("c_valor"))} · ${dnN(A("c_envia"))} de quem solta + ${dnN(A("c_pega"))} de quem pega`)}
+      ${card("precos","💲 Preço do frete (moto)",`Até ${dnN(A("t_f1km"))} km ${brl(A("t_f1v"))}`,`até ${dnN(A("t_f2km"))} km ${brl(A("t_f2v"))} · acima ${dnFmt(dnFi("t_km"),A("t_km"))} · entrega extra + ${brl(A("t_ponto"))}`)}
+      ${card("veic","🚦 Veículos liberados",esc(vl),A("p_paradas")!==undefined?`até ${A("p_paradas")} entregas por frete`:"toque para mudar")}
+      ${card("dist","📡 Distribuição",`Moto: ${dnN(A("d_i_moto"))} km → ${dnN(A("d_m_moto"))} km`,`amplia em ${dnN(A("d_amp"))} min · todos em ${dnN(A("d_todos"))} min`)}
+      ${card("espera","⏱ Espera e taxas",`${dnN(A("e_min"))} min grátis`,`depois ${dnFmt(dnFi("e_val"),A("e_val"))}`+(A("p_taxa")!==undefined?` · deslocamento ${brl(A("p_taxa"))}`:""))}
+      ${faixa!==undefined?card("avisos","📢 Faixa de aviso",faixa?"🟢 LIGADA":"⚪ DESLIGADA",faixa?esc(dnFmt(dnFi("p_faixa_t"),A("p_faixa_t"))):"ninguém vê faixa no app"):""}
+    </div>
+    <div class="dn-g">Últimas alterações</div>${dnHistLinhas((DONO.hist0||[]).slice(0,5),true)}
+    <div class="dn-atalhos"><div class="dn-g">Atalhos</div>
+      <button type="button" class="btn sec" onclick="show('permissoes')">🔐 Permissões dos administradores</button>
+      <button type="button" class="btn sec" onclick="CFGU.aba='usu';show('config');cfgAba('usu')">👥 Usuários e perfis</button>
+      <button type="button" class="btn sec" onclick="CFGU.aba='cred';show('config');cfgAba('cred')">💳 Saldo de cada um</button>
+      <button type="button" class="btn sec" onclick="dnIrSec('hist')">🕘 Histórico completo</button></div>`; }
+function dnExtraHtml(s){
+  if(s==="precos") return `<div class="dn-g">Como fica</div><div class="tbl-wrap"><table class="dn-comofica" id="dnComo"></table></div><p class="dn-nota">Km sempre inteiro (arredonda para cima) e valor sem centavos. A tabela mostra 1 entrega; os valores que mudam aparecem como “hoje → novo”.</p>`;
+  if(s==="dist") return `<div class="dn-g">Como o frete se espalha (moto)</div><div class="dn-linha" id="dnLinha"></div>`;
+  if(s==="avisos") return `<div class="dn-g">Como a faixa aparece no app</div><div class="dn-prev" id="dnPrev"></div>`;
+  if(s==="creditos") return `<p class="dn-frase" id="dnFrase"></p><button type="button" class="btn sec dn-mostrar" onclick="CFGU.aba='cred';show('config');cfgAba('cred')">Ver saldo de cada um →</button>`;
+  if(s==="admins") return `<div class="dn-atalhos"><button type="button" class="btn sec" onclick="show('permissoes')">🔐 Permissões de cada administrador →</button><button type="button" class="btn sec" onclick="CFGU.aba='usu';show('config');cfgAba('usu')">👥 Usuários e perfis →</button></div>`;
+  return ""; }
+function dnApoioHtml(s){
+  if(s==="precos"){ const S=DONO.sim;
+    return `<div class="dn-card dn-sim"><div class="dn-g" style="margin-top:0">Simular um frete</div>
+      <div class="dn-sim-f"><div><label for="dnSimV">Veículo</label><select id="dnSimV" onchange="DONO.sim.v=this.value;dnAtualizar()">${Object.keys(CAD_VEIC).map(k=>`<option value="${k}" ${S.v===k?"selected":""}>${CAD_VEIC[k]}${dnLib()[k]?"":" (não liberado)"}</option>`).join("")}</select></div>
+        <div><label for="dnSimKm">Distância (km)</label><input id="dnSimKm" inputmode="decimal" value="${dnNumIn(S.km)}" oninput="DONO.sim.km=Number(this.value.replace(',','.'))||0;dnAtualizar()"></div>
+        <div><label for="dnSimN">Entregas</label><input id="dnSimN" inputmode="numeric" value="${S.n}" oninput="DONO.sim.n=Math.max(1,Math.round(Number(this.value)||1));dnAtualizar()"></div>
+        <label class="dn-sim-enc"><input type="checkbox" id="dnSimEnc" ${S.enc?"checked":""} onchange="DONO.sim.enc=this.checked;dnAtualizar()"> Viagem com encaixe</label></div>
+      <div class="dn-sim-ch">${[["3 km",3,1,false],["8 km · 2 entregas",8,2,false],["20 km",20,1,false],["Viagem 120 km",120,1,true]].map(([l,k,n,e])=>`<button type="button" onclick="dnSimEx(${k},${n},${e})">${l}</button>`).join("")}</div>
+      <div class="dn-sim-r" id="dnSimR" aria-live="polite"></div></div>`; }
+  if(s==="espera") return `<div class="dn-card"><div class="dn-g" style="margin-top:0">Exemplo</div><p class="dn-frase" id="dnEspEx" aria-live="polite"></p></div>`;
+  if(s==="creditos") return `<div class="dn-card"><div class="dn-g" style="margin-top:0">Conta do mês</div><p class="dn-frase" id="dnCredEx" aria-live="polite"></p></div>`;
+  if(s==="hist"||s==="geral") return `<div class="dn-card"><div class="dn-g" style="margin-top:0">Sobre o painel</div><p class="dn-frase">Cada seção tem um só <b>Salvar</b>. Antes de gravar você vê como era e como fica. Tudo fica no <b>histórico</b>, com <b>Desfazer</b>.</p><p class="dn-frase">Tecla <b>/</b> abre a busca.</p></div>`;
+  return `<div class="dn-card"><div class="dn-g" style="margin-top:0">Como funciona</div><p class="dn-frase">Mude os campos e toque em <b>Revisar e salvar</b>: você vê como era e como fica antes de gravar. “Padrão” é o valor de fábrica; “Voltar ao padrão” só preenche o campo.</p><p class="dn-frase">Tudo fica no <b>histórico</b>, com <b>Desfazer</b>.</p></div>`; }
+/* chaves (config_sistema e parâmetros) que cada seção mexe — para "última alteração" e filtro do histórico */
+function dnChavesSec(s){ const set=new Set(); dnCampos(s).forEach(f=>set.add(f.p||f.r)); if(s==="geral") set.add("operacao.pausar_fretes"); return [...set]; }
+function dnUltHtml(s){ const ks=dnChavesSec(s), h=(DONO.hist0||[]).find(x=>ks.includes(x.chave));
+  return `<p class="dn-ult">${h?`Última alteração: ${dnQuando(h.em)}, por ${esc(dnQuem(h))} · `:""}<button type="button" class="dn-link" onclick="dnHistDe('${ks[0]||""}')">Ver histórico desta seção</button></p>`; }
+function dnHistDe(k){ DONO.hf=k; DONO.ho=0; DONO.hfSet=true; dnIrSec("hist"); }
+function dnQuem(h){ return h.por&&S.uid&&h.por===S.uid?"você":h.por_email?h.por_email.split("@")[0]:h.acao==="sql"||!h.por?"direto no banco":"alguém da equipe"; }
+function dnQuando(ts){ const d=new Date(ts); if(isNaN(d)) return "—"; const hj=new Date(), on=new Date(Date.now()-864e5), hm=d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  if(d.toDateString()===hj.toDateString()) return "hoje às "+hm; if(d.toDateString()===on.toDateString()) return "ontem às "+hm;
+  return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:d.getFullYear()===hj.getFullYear()?undefined:"numeric"})+" às "+hm; }
+
+/* ---------- edição ---------- */
+document.addEventListener("input",e=>{ const el=e.target; if(!el||!el.id||!el.id.startsWith("dni_")||!el.closest("#v-dono")) return; const f=dnFi(el.id.slice(4)); if(!f) return;
+  const m=dnMeta(f); if(m.t==="lista") return; let v;
+  if(m.t==="num"||m.t==="int"){ DONO.raw=DONO.raw||{}; DONO.raw[f.id]=el.value; const t=el.value.trim().replace(/\s/g,"").replace(",","."); v=t===""||!/^-?\d*\.?\d+$/.test(t)?NaN:Number(t); }
+  else if(m.t==="token") v=el.value.trim(); else v=el.value;
+  if(m.t==="token"&&!v) delete DONO.ed[f.id]; else DONO.ed[f.id]=v;
+  delete DONO.dePad[f.id]; delete DONO.errSrv[f.id]; dnAtualizar(); });
+function dnSw(id){ const f=dnFi(id); DONO.ed[id]=!dnVal(f); delete DONO.dePad[id]; delete DONO.errSrv[id]; dnCtl(f); dnAtualizar(); }
+function dnLista(id,op,n){ const f=dnFi(id); let L=[...(dnVal(f)||[])].map(Number);
+  if(op==="-") L=L.filter(x=>x!==n);
+  else { const el=$("#dni_"+id), x=Number(String(el&&el.value||"").trim()); if(!(x>=1&&x<=90&&x===Math.round(x))){ $("#dne_"+id).textContent="Digite um número de dias de 1 a 90."; return; } if(!L.includes(x)) L.push(x); }
+  DONO.ed[id]=[...new Set(L)].sort((a,b)=>a-b); delete DONO.dePad[id]; delete DONO.errSrv[id]; dnCtl(f); dnAtualizar(); const el=$("#dni_"+id); if(op==="+"&&el) el.focus(); }
+/* redesenha só o controle de um campo (depois de "Voltar ao padrão", interruptor, lista) */
+function dnCtl(f){ const m=dnMeta(f), v=dnVal(f);
+  if(m.t==="bool"){ const b=$("#dni_"+f.id); if(b){ b.setAttribute("aria-checked",String(!!v)); b.querySelector(".dn-sw-l").textContent=v?(m.on||"Ligado"):(m.off||"Desligado"); } return; }
+  if(m.t==="num"||m.t==="int"){ if(DONO.raw) delete DONO.raw[f.id]; const el=$("#dni_"+f.id); if(el) el.value=dnNumIn(v); return; }
+  if(m.t==="texto"){ const el=$("#dni_"+f.id); if(el) el.value=v||""; return; }
+  const c=$("#dnc_"+f.id); if(c) c.outerHTML=dnCampoHtml(f); }
+function dnPadraoCampo(id){ const f=dnFi(id), m=dnMeta(f); if(m.pad===undefined) return; DONO.ed[id]=m.t==="lista"?[...m.pad]:m.pad; DONO.dePad[id]=true; delete DONO.errSrv[id]; dnCtl(f); dnAtualizar(); const el=$("#dni_"+id); if(el) el.focus(); }
+function dnAv(s,on){ DONO.av[s]=!!on; try{ localStorage.setItem("dn_av",JSON.stringify(DONO.av)); }catch(e){} const y=window.scrollY; dnSecDesenhar(); window.scrollTo(0,y); }
+function dnDescartar(){ DONO.ed={}; DONO.dePad={}; DONO.errSrv={}; DONO.raw={}; const y=window.scrollY; dnSecDesenhar(); window.scrollTo(0,y); }
+/* atualiza marcas dos campos (mudou, "era", padrão, erro), a barra de salvar, o simulador e as prévias — sem redesenhar os campos */
+function dnAtualizar(){ if(!DONO||!$("#dnCorpo")) return; const s=DONO.sec, E=dnErros();
+  dnCampos(s).forEach(f=>{ const c=$("#dnc_"+f.id); if(!c) return; const m=dnMeta(f), v=dnVal(f), mud=dnMudou(f), er=DONO.errSrv[f.id]||E[f.id]||"";
+    c.classList.toggle("mud",mud); c.classList.toggle("err",!!er);
+    const pe=$("#dnp_"+f.id); if(pe){ const tem=m.pad!==undefined&&m.t!=="token", igual=tem&&dnIgual(v,m.pad);
+      pe.innerHTML=(tem?`<span class="dn-pad">${igual?"Padrão ✓":"Padrão: "+esc(dnFmt(f,m.pad))}</span>`:"")+(mud?`<span class="dn-era">era ${esc(dnFmt(f,dnAtual(f)))}</span>`:"")+(tem&&!igual?`<button type="button" class="dn-link" onclick="dnPadraoCampo('${f.id}')">Voltar ao padrão</button>`:""); }
+    const ee=$("#dne_"+f.id); if(ee&&ee.textContent!==er) ee.textContent=er;
+    const k=$("#dnk_"+f.id); if(k) k.textContent=`${String(v||"").length} de ${m.max||200} letras`; });
+  const n=dnMuds().length, b=$("#dnBarra"); if(b){ b.hidden=!n; $("#dnBarraN").innerHTML=n?`<span aria-hidden="true">●</span> ${n} alteraç${n===1?"ão não salva":"ões não salvas"}`:""; const ne=Object.keys(E).filter(id=>dnMudou(dnFi(id))||DONO.errSrv[id]).length; $("#dnBarraE").textContent=ne?`Confira ${ne===1?"o campo marcado":"os "+ne+" campos marcados"}`:""; }
+  const pt=$("#dnPt_"+s); if(pt) pt.classList.toggle("on",!!n);
+  document.body.classList.toggle("dn-barra-on",!!n);
+  if(s==="precos") dnSimAtualizar();
+  if(s==="espera"){ const el=$("#dnEspEx"); if(el){ const mn=dnVal(dnFi("e_min")), vm=dnVal(dnFi("e_val")), x=Math.max(0,25-(Number(mn)||0))*(Number(vm)||0), tx=dnFi("p_taxa")&&dnExiste(dnFi("p_taxa"))?dnVal(dnFi("p_taxa")):null;
+    el.innerHTML=`Esperou 25 min na retirada: <b>+ ${brl(x)}</b> para o motoboy (${dnN(Math.max(0,25-(Number(mn)||0)))} min cobrados).`+(tx!=null&&isFinite(tx)?`<br>Cancelou com o motoboy no local: <b>${brl(tx)}</b> de taxa de deslocamento.`:""); } }
+  if(s==="creditos"){ const vc=Number(dnVal(dnFi("c_valor")))||0, ce=Number(dnVal(dnFi("c_envia")))||0, cp=Number(dnVal(dnFi("c_pega")))||0, on=dnVal(dnFi("c_cobrar"));
+    const fr=$("#dnFrase"); if(fr) fr.innerHTML=on?`Hoje cada frete custa <b>${brl(vc*ce)}</b> para quem solta e <b>${brl(vc*cp)}</b> para quem pega.`:`Com a cobrança desligada ninguém paga créditos. Quando ligar, cada frete vai custar <b>${brl(vc*ce)}</b> para quem solta e <b>${brl(vc*cp)}</b> para quem pega.`;
+    const ex=$("#dnCredEx"); if(ex) ex.innerHTML=`100 fretes por mês = <b>${brl(100*vc*(ce+cp))}</b> em créditos (${brl(100*vc*ce)} de quem solta e ${brl(100*vc*cp)} de quem pega).`; }
+  if(s==="dist"){ const el=$("#dnLinha"); if(el){ const V=id=>dnN(dnVal(dnFi(id))); el.innerHTML=`<div><b>0 min</b><span>até ${V("d_i_moto")} km</span></div><div><b>${V("d_amp")} min</b><span>até ${V("d_m_moto")} km</span></div><div><b>${V("d_todos")} min</b><span>todos</span></div>`; } }
+  if(s==="avisos"){ const el=$("#dnPrev"); if(el){ const on=dnFi("p_faixa")&&dnExiste(dnFi("p_faixa"))?dnVal(dnFi("p_faixa")):false, t=String((dnFi("p_faixa_t")&&dnExiste(dnFi("p_faixa_t"))?dnVal(dnFi("p_faixa_t")):"")||"").trim();
+    el.innerHTML=on&&t?`<div class="sp-faixa" role="presentation"><span aria-hidden="true">📢</span><span>${esc(t)}</span></div>`:`<p class="muted small" style="margin:0">${on?"Escreva o texto para ver a faixa.":"A faixa está desligada: ninguém vê nada no app."}</p>`; } }
+}
+/* ---------- simulador (mesma conta do app: spPreco/spDetalhe) ---------- */
+function dnTab(novo){ const t=JSON.parse(JSON.stringify((DONO.R.tabela_oficial||{}).valor||{}));
+  if(novo) dnCampos("precos").filter(f=>f.r==="tabela_oficial"&&dnMudou(f)).forEach(f=>{ const v=dnVal(f); if(typeof v==="number"&&isFinite(v)) dnSet(t,f.c,v); }); return t; }
+function dnVg(novo){ const g=(id,pad)=>{ const f=dnFi(id); if(!f||!dnExiste(f)) return pad; const v=novo?dnVal(f):dnAtual(f); return typeof v==="number"&&isFinite(v)?v:dnAtual(f); };
+  return {km:g("p_vkm",SP_VIAGEM_KM),valor:g("p_vval",SP_VIAGEM_VALOR_KM)}; }
+function dnPreco(km,n,v,enc,novo){ return spPreco(km,n,v,dnTab(novo),enc,dnVg(novo)); }
+function dnSimEx(km,n,enc){ Object.assign(DONO.sim,{km,n,enc}); const a=$("#dnSimKm"), b=$("#dnSimN"), c=$("#dnSimEnc"); if(a) a.value=dnNumIn(km); if(b) b.value=n; if(c) c.checked=enc; dnAtualizar(); }
+function dnSimAtualizar(){ const S=DONO.sim, el=$("#dnSimR"); if(el){ const hoje=dnPreco(S.km,S.n,S.v,S.enc,false), novo=dnPreco(S.km,S.n,S.v,S.enc,true), d=novo-hoje;
+    const det=spDetalhe(S.km,S.n,S.v,S.enc,dnTab(true),dnVg(true));
+    el.innerHTML=`<p class="dn-sim-frase">Frete de <b>${dnN(kmCobrado(S.km))} km</b> com <b>${S.n} entrega${S.n>1?"s":""}</b> de ${PT_NOME_V[S.v]||S.v}${S.enc?" (encaixe)":""} fica <b id="dnSimNovo" data-v="${novo}">${brl(novo)}</b>${d?`, hoje <span id="dnSimHoje" data-v="${hoje}">${brl(hoje)}</span> <span class="${d>0?"dn-mais":"dn-menos"}">(${d>0?"+":"−"} ${brl(Math.abs(d))})</span>`:` <span id="dnSimHoje" data-v="${hoje}">(igual a hoje)</span>`}.</p>
+      <div class="dn-sim-det">${det.map(([t,v])=>`<div><span>${esc(t)}</span><b>${brl(v)}</b></div>`).join("")}</div>`;
+    const bs=$("#dnBarraSim"); if(bs) bs.textContent=d?`${dnN(kmCobrado(S.km))} km: ${brl(hoje)} → ${brl(novo)}`:""; }
+  const tb=$("#dnComo"); if(tb){ const kms=[3,6,10,16,20,30,50], L=dnLib(), vs=Object.keys(CAD_VEIC).filter(k=>k==="moto"||L[k]);
+    tb.innerHTML=`<thead><tr><th scope="col">Veículo</th>${kms.map(k=>`<th scope="col">${k} km</th>`).join("")}</tr></thead><tbody>${vs.map(v=>`<tr><th scope="row">${VEIC_ICO[v]} ${CAD_VEIC[v]}</th>${kms.map(k=>{ const a=dnPreco(k,1,v,false,false), b=dnPreco(k,1,v,false,true); return a===b?`<td>${brl0(b)}</td>`:`<td class="dn-mud"><s>${brl0(a)}</s> → <b>${brl0(b)}</b></td>`; }).join("")}</tr>`).join("")}</tbody>`; } }
+
+/* ---------- navegação entre seções e saída ---------- */
+function dnIrSec(s,campo){ if(!DONO) return;
+  if(s!==DONO.sec&&dnNMud()){ dnPerguntar(()=>dnIrSec(s,campo)); return; }
+  if(s!==DONO.sec){ DONO.ed={}; DONO.dePad={}; DONO.errSrv={}; DONO.raw={}; }
+  if(s==="hist"&&!DONO.hfSet) { DONO.hf=""; DONO.ho=0; } DONO.hfSet=false; DONO.sec=s; DONO.aberta=true;
+  const f=campo&&dnFi(campo); if(f&&dnEhAv(f)) DONO.av[s]=true; if(f&&s==="avancado") DONO.av.avancado=true;
+  dnSecDesenhar(); const r=$("#dnBuscaRes"); if(r) r.hidden=true;
+  if(f){ const c=$("#dnc_"+f.id); if(c){ c.scrollIntoView({block:"center"}); c.classList.add("dn-pisca"); setTimeout(()=>c.classList.remove("dn-pisca"),2000); const i=$("#dni_"+f.id); if(i) i.focus({preventScroll:true}); } }
+  else { const v=$("#v-dono"); if(v&&v.getBoundingClientRect().top<0) v.scrollIntoView({block:"start"}); } }
+function dnVoltar(){ if(dnNMud()){ dnPerguntar(dnVoltar); return; } DONO.ed={}; DONO.aberta=false; dnSecDesenhar(); window.scrollTo(0,0); }
+function dnPerguntar(fn){ const n=dnNMud(); DONO.saida=fn;
+  openModal(`<div class="modal-h">Sair sem salvar?</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">Você mudou ${n} campo${n>1?"s":""} em <b>${esc(dnSecT(DONO.sec))}</b>. Se sair agora, ${n>1?"essas mudanças se perdem":"essa mudança se perde"}.</p></div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="dnContinuar()">Continuar editando</button><button type="button" class="btn dn-verm" onclick="dnSairDescartar()">Sair e descartar</button></div>`); }
+function dnContinuar(){ closeModal(); if(document.querySelector("#v-dono.on")&&location.hash&&location.hash!=="#dono") try{ history.replaceState(null,"","#dono"); }catch(e){} }
+function dnSairDescartar(){ DONO.ed={}; DONO.dePad={}; DONO.errSrv={}; DONO.raw={}; closeModal(); const fn=DONO.saida; DONO.saida=null; if(fn) fn(); }
+/* chamado por show() antes de trocar de tela: true = pode sair */
+function dnSaida(fn){ if(!DONO||!DONO.vis) return true; if(dnNMud()){ dnPerguntar(fn); return false; }
+  DONO.vis=false; document.body.classList.remove("dn-aberta","dn-barra-on"); document.documentElement.classList.remove("dn-clip"); return true; }
+/* ---------- busca ---------- */
+function dnBuscar(q){ const r=$("#dnBuscaRes"); if(!r) return; const ws=dnNorm(q).split(/\s+/).filter(Boolean); if(!ws.length){ r.hidden=true; r.innerHTML=""; return; }
+  const itens=[]; DN_SEC.forEach(([s,ic,t,aj])=>{ const hay=dnNorm(t+" "+aj+" "+(DN_SIN[s]||"")); if(ws.every(w=>hay.includes(w))) itens.push({s,rot:ic+" "+t,sec:"Seção",val:dnResumo(s),pz:1}); });
+  if(DONO.P["operacao.pausar_fretes"]&&ws.every(w=>dnNorm("pausar novos fretes pausa emergência manutenção parar").includes(w))) itens.push({s:"geral",rot:"🛑 Pausar novos fretes",sec:"Visão geral",val:dnPausado()?"pausados":"aceitando",pz:0});
+  DN_F.filter(dnExiste).forEach(f=>{ const m=dnMeta(f), hay=dnNorm([f.rot,m.rotDb,f.aj,m.ajDb,f.sin,f.g,dnSecT(f.sec),DN_SIN[f.sec]].join(" ")); if(ws.every(w=>hay.includes(w))) itens.push({s:f.sec,id:f.id,rot:f.rot,sec:dnSecT(f.sec),val:dnFmt(f,dnAtual(f)),pz:dnNorm(f.rot).includes(ws[0])?0:2}); });
+  itens.sort((a,b)=>a.pz-b.pz); DONO.busca=itens.slice(0,8);
+  r.hidden=false; r.innerHTML=DONO.busca.length?DONO.busca.map((x,i)=>`<button type="button" onclick="dnBuscaIr(${i})"><b>${esc(x.rot)}</b><span>${esc(x.sec)} · ${esc(x.val)}</span></button>`).join(""):`<p class="dn-busca-nada">Nada encontrado para “${esc(q)}”. Tente outra palavra, ou veja todas as seções.</p>`; }
+function dnBuscaIr(i){ const x=(DONO.busca||[])[i]; if(!x) return; const b=$("#dnBusca"); if(b) b.value=""; const r=$("#dnBuscaRes"); if(r) r.hidden=true; dnIrSec(x.s,x.id); }
+function dnBuscaTecla(e){ if(e.key==="Enter"){ e.preventDefault(); dnBuscaIr(0); } if(e.key==="Escape"){ e.target.value=""; dnBuscar(""); } if(e.key==="ArrowDown"){ const b=document.querySelector("#dnBuscaRes button"); if(b){ e.preventDefault(); b.focus(); } } }
+
+/* ---------- revisar e salvar ---------- */
+function dnPct(a,b){ return typeof a==="number"&&typeof b==="number"&&isFinite(a)&&isFinite(b)&&a!==0?Math.round((b-a)/Math.abs(a)*100):null; }
+function dnRevisar(){ const L=dnMuds(); if(!L.length) return; const E=dnErros();
+  const ruim=dnCampos(DONO.sec).filter(f=>E[f.id]); if(ruim.length){ dnAtualizar(); const i=$("#dni_"+ruim[0].id)||$("#dnc_"+ruim[0].id); if(i){ i.scrollIntoView({block:"center"}); if(i.focus) i.focus({preventScroll:true}); } toast("Confira o campo marcado em vermelho"); return; }
+  const s=DONO.sec, alto=L.some(f=>f.risco==="a"), temP=L.some(f=>f.p);
+  const linhas=L.map(f=>{ const a=dnAtual(f), b=dnVal(f), p=dnPct(a,b); return `<div class="dn-rev-l"><span>${esc(f.rot)}</span><span class="dn-rev-v">${esc(dnFmt(f,a))} <span aria-hidden="true">→</span><span class="dn-sr"> passa para </span> <b>${esc(dnFmt(f,b))}</b>${p!==null&&p!==0?` <span class="${p>0?"dn-mais":"dn-menos"}">(${p>0?"+":"−"}${Math.abs(p)}%)</span>`:""}</span></div>`; }).join("");
+  const grande=L.find(f=>f.risco==="a"&&Math.abs(dnPct(dnAtual(f),dnVal(f))||0)>30);
+  const ef=[]; let tit="Revisar alterações — "+dnSecT(s), bot="Salvar alterações", perigo=false;
+  if(s==="precos"){ tit="Mudar o preço do frete?"; bot="Mudar o preço"; const S=DONO.sim; ef.push(`Um frete de ${dnN(kmCobrado(S.km))} km com ${S.n} entrega${S.n>1?"s":""} de ${PT_NOME_V[S.v]||S.v}${S.enc?" (encaixe)":""} passa de <b>${brl(dnPreco(S.km,S.n,S.v,S.enc,false))}</b> para <b>${brl(dnPreco(S.km,S.n,S.v,S.enc,true))}</b>.`,"Vale para fretes soltos a partir de agora. Os que já foram soltos não mudam."); }
+  const cob=L.find(f=>f.id==="c_cobrar");
+  if(cob&&dnVal(cob)){ tit="Ligar a cobrança de créditos?"; bot="Ligar cobrança"; perigo=true; ef.push(`<span class="dn-forte">A partir de agora cada frete desconta créditos de quem solta e de quem pega, quando a carga é retirada. Quem não é gratuito e está sem saldo para de soltar e pegar frete até recarregar.</span> <span id="dnSemSaldo"></span>`); }
+  if(cob&&!dnVal(cob)){ tit="Desligar a cobrança?"; bot="Desligar"; ef.push("Ninguém mais paga créditos e ninguém fica bloqueado por saldo."); }
+  if(s==="creditos"&&!cob) ef.push("Vale a partir de agora, para os próximos fretes.");
+  if(s==="dist"){ const red=L.some(f=>/^d_[im]_/.test(f.id)&&dnVal(f)<dnAtual(f)), mai=L.some(f=>/^d_[im]_/.test(f.id)&&dnVal(f)>dnAtual(f));
+    if(red) ef.push("Menos motoboys vão ver cada frete nos primeiros minutos; os fretes podem demorar mais para ser pegos."); if(mai) ef.push("O frete vai aparecer para motoboys mais longe da retirada.");
+    if(red||mai){ tit="Mudar a área de busca?"; bot="Mudar a área"; } }
+  if(s==="veic"){ L.filter(f=>f.r==="veiculos").forEach(f=>ef.push(dnVal(f)?`${CAD_VEIC[f.c]} passa a aparecer no cadastro e para soltar frete. Confira a tabela de preço do ${CAD_VEIC[f.c].toLowerCase()} em Preços do frete.`:`${CAD_VEIC[f.c]} deixa de aparecer no cadastro e para soltar frete. Os fretes de ${CAD_VEIC[f.c].toLowerCase()} em andamento continuam.`)); }
+  if(L.some(f=>f.id==="l_lig")&&dnVal(dnFi("l_lig"))){ perigo=true; tit="Ligar a limpeza de dados antigos?"; bot="Ligar a limpeza"; ef.push(`<span class="dn-forte">Toda semana o sistema apaga de vez avisos com mais de ${dnN(dnVal(dnFi("l_av")))} dias, trilhas de GPS de fretes encerrados há mais de ${dnN(dnVal(dnFi("l_tr")))} dias e códigos de acesso com mais de ${dnN(dnVal(dnFi("l_tk")))} dias. O que for apagado não volta.</span>`); }
+  if(s==="avisos"&&L.some(f=>f.p&&f.p.startsWith("aviso."))) ef.push(dnVal(dnFi("p_faixa"))?"A faixa aparece no topo do app para motoboys, empresas e equipe na próxima vez que abrirem o app.":"A faixa some do app na próxima vez que abrirem o app.");
+  if(L.some(f=>f.id==="m_token")) ef.push("Os mapas e as rotas passam a usar a chave nova. Se ela estiver errada, o mapa para de funcionar até você trocar de novo.");
+  openModal(`<div class="modal-h">${esc(tit)}</div><div class="modal-b dn-rev" style="grid-template-columns:1fr">
+      ${grande?`<div class="dn-grande" role="alert"><b>Mudança grande:</b> ${esc(grande.rot)} ${esc(dnFmt(grande,dnAtual(grande)))} → ${esc(dnFmt(grande,dnVal(grande)))} (${dnPct(dnAtual(grande),dnVal(grande))>0?"+":"−"}${Math.abs(dnPct(dnAtual(grande),dnVal(grande)))}%). Confira se não faltou ou sobrou um zero.</div>`:""}
+      <div class="dn-rev-lista">${linhas}</div>
+      ${ef.length?`<div class="dn-efeito">${ef.map(x=>`<p>${x}</p>`).join("")}</div>`:""}
+      ${temP?`<div><label for="dnMotivo">Motivo (opcional, fica no histórico)</label><input id="dnMotivo" maxlength="300" placeholder="Ex.: reajuste de dezembro"></div>`:""}
+      ${alto?`<label class="dn-entendi"><input type="checkbox" id="dnEntendi" onchange="$('#dnSalvarB').disabled=!this.checked"> Entendi que isto vale para todos a partir de agora.</label>`:""}
+      <p class="dn-rev-err" id="dnRevErr" role="alert"></p></div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Voltar</button><button type="button" class="btn ${perigo?"dn-verm":""}" id="dnSalvarB" ${alto?"disabled":""} onclick="dnSalvar()">${esc(bot)}</button></div>`);
+  $("#modal").style.maxWidth="560px";
+  if(cob&&dnVal(cob)) sbc.rpc("adm_creditos_pag",{p_q:null,p_filtro:"sem_saldo",p_limite:1,p_offset:0}).then(r=>{ const n=Number(r&&r.data&&r.data.sem_saldo)||0, el=$("#dnSemSaldo"); if(el&&n) el.innerHTML=`<b>${n} pessoa${n>1?"s":""} sem saldo</b> vai${n>1?"ão":""} parar de soltar e pegar frete até recarregar (ou até você marcar como grátis).`; },()=>{}); }
+async function dnSalvar(){ const L=dnMuds(); if(!L.length){ closeModal(); return; } const b=$("#dnSalvarB"), er=$("#dnRevErr"), mot=(($("#dnMotivo")||{}).value||"").trim()||null;
+  b.disabled=true; const txt=b.textContent; b.textContent="Salvando…"; er.textContent="";
+  const regras=[...new Set(L.filter(f=>f.r).map(f=>f.r))], feitos=[];
+  const falha=(fs,msg)=>{ fs.forEach(f=>DONO.errSrv[f.id]=msg); er.innerHTML=`Não foi possível salvar: ${esc(msg)}${feitos.length?`<br><span class="small">Já ficou salvo: ${esc(feitos.join(", "))}.</span>`:" Nada foi alterado."}`; b.disabled=false; b.textContent=txt; dnAtualizar(); };
+  for(const k of regras){ const v=JSON.parse(JSON.stringify((DONO.R[k]||{}).valor||{}));
+    /* o objeto inteiro da chave: o que a tela não mostra (agendados, raio_todos_km, recarga mínima…) vai como está */
+    dnCampos(DONO.sec).filter(f=>f.r===k).forEach(f=>{ const x=dnVal(f); if(f.t==="token"){ if(dnMudou(f)) v.token=x; } else dnSet(v,f.c,x); });
+    if(k==="distribuicao"){ v.por_veiculo=v.por_veiculo||{}; Object.keys(CAD_VEIC).forEach(vk=>{ v.por_veiculo[vk]={...(v.por_veiculo[vk]||{}),raio_inicial_km:dnVal(dnFi("d_i_"+vk)),raio_maximo_km:dnVal(dnFi("d_m_"+vk))}; });
+      v.raio_inicial_km=v.por_veiculo.moto.raio_inicial_km; v.raio_maximo_km=v.por_veiculo.moto.raio_maximo_km; }
+    let r; try{ r=await sbc.rpc("cfg_salvar",{p_chave:k,p_valor:v}); }catch(e){ r={error:{message:"sem conexão. Confira a internet e tente de novo."}}; }
+    if(r.error) return falha(L.filter(f=>f.r===k),r.error.message); feitos.push(DN_CH_NOME[k]||k); }
+  for(const f of L.filter(f=>f.p)){ const v=dnVal(f), m=dnMeta(f); let r;
+    try{ r=DONO.dePad[f.id]&&dnIgual(v,m.pad)?await sbc.rpc("cfg_param_padrao",{p_chave:f.p}):await sbc.rpc("cfg_param_salvar",{p_chave:f.p,p_valor:m.t==="texto"?String(v||"").trim():v,p_motivo:mot}); }catch(e){ r={error:{message:"sem conexão. Confira a internet e tente de novo."}}; }
+    if(r.error) return falha([f],r.error.message); feitos.push(f.rot); }
+  const s=DONO.sec, cob=L.find(f=>f.id==="c_cobrar"), ok=s==="precos"?"Preços do frete salvos ✅ Valem para os próximos fretes.":cob?(dnVal(cob)?"Cobrança ligada ✅":"Cobrança desligada ✅"):"Alterações salvas ✅";
+  closeModal(); DONO.ed={}; DONO.dePad={}; DONO.errSrv={}; DONO.raw={}; toast(ok);
+  if(regras.includes("veiculos")){ VEICL=null; veicLib(true); }
+  await dnCarregar(); dnDesenhar(); cfgPubCarregar(); render._cfg=0; }
+/* pausar / voltar a aceitar fretes: é uma ação, salva na hora (com confirmação antes → depois) */
+function dnPausar(on){ const msgP=DONO.P["operacao.mensagem_pausa"], msg=msgP?String(msgP.valor||msgP.padrao||""):"";
+  openModal(`<div class="modal-h">${on?"Pausar novos fretes?":"Voltar a aceitar fretes?"}</div><div class="modal-b" style="grid-template-columns:1fr">
+    <div class="dn-rev-lista"><div class="dn-rev-l"><span>Novos fretes</span><span class="dn-rev-v">${on?"aceitando":"pausados"} <span aria-hidden="true">→</span><span class="dn-sr"> passa para </span> <b>${on?"pausados":"aceitando"}</b></span></div></div>
+    <div class="dn-efeito"><p>${on?`<span class="dn-forte">Ninguém consegue soltar frete novo até você voltar.</span> Os fretes em andamento continuam normalmente.`:"Empresas e pessoas voltam a soltar fretes na hora."}</p></div>
+    ${on&&msgP?`<div><label for="dnPausaMsg">O que aparece para quem tentar soltar frete</label><textarea id="dnPausaMsg" rows="2" maxlength="200">${esc(msg)}</textarea></div>`:""}
+    <div><label for="dnPausaMot">Motivo (opcional, fica no histórico)</label><input id="dnPausaMot" maxlength="300" placeholder="${on?"Ex.: manutenção do sistema":"Ex.: manutenção concluída"}"></div>
+    ${on?`<label class="dn-entendi"><input type="checkbox" onchange="$('#dnPausaB').disabled=!this.checked"> Entendi que ninguém vai conseguir soltar frete novo.</label>`:""}
+    <p class="dn-rev-err" id="dnPausaErr" role="alert"></p></div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Cancelar</button><button type="button" class="btn ${on?"dn-verm":"dn-verde"}" id="dnPausaB" ${on?"disabled":""} onclick="dnPausar2(${on})">${on?"Pausar agora":"Voltar a aceitar"}</button></div>`);
+  $("#modal").style.maxWidth="560px"; }
+async function dnPausar2(on){ const b=$("#dnPausaB"), er=$("#dnPausaErr"), mot=(($("#dnPausaMot")||{}).value||"").trim()||null; b.disabled=true;
+  const mEl=$("#dnPausaMsg"), msgP=DONO.P["operacao.mensagem_pausa"];
+  if(on&&mEl&&msgP&&mEl.value.trim()&&mEl.value.trim()!==String(msgP.valor||"").trim()){ const r=await sbc.rpc("cfg_param_salvar",{p_chave:"operacao.mensagem_pausa",p_valor:mEl.value.trim(),p_motivo:mot}); if(r.error){ er.textContent="Não foi possível salvar: "+r.error.message; b.disabled=false; return; } }
+  const r=await sbc.rpc("cfg_param_salvar",{p_chave:"operacao.pausar_fretes",p_valor:!!on,p_motivo:mot}); if(r.error){ er.textContent="Não foi possível salvar: "+r.error.message+" Nada foi alterado."; b.disabled=false; return; }
+  closeModal(); toast(on?"Novos fretes pausados 🛑":"Fretes liberados de novo ✅"); await dnCarregar(); dnDesenhar(); cfgPubCarregar(); }
+
+/* ---------- histórico ---------- */
+function dnHistDifs(h){ const ch=h.chave, fsP=DN_F.filter(f=>f.p===ch);
+  if(ch==="operacao.pausar_fretes") return [{rot:"Novos fretes",a:h.antes==null?"—":h.antes===true?"pausados":"aceitando",d:h.depois===true?"pausados":"aceitando"}];
+  if(h.origem==="cfg_parametros"||fsP.length){ const f=fsP[0]; return [{rot:f?f.rot:((DONO.P[ch]||{}).rotulo||ch),a:f?dnFmt(f,h.antes):JSON.stringify(h.antes),d:f?dnFmt(f,h.depois):JSON.stringify(h.depois)}]; }
+  const plano=(o,pre,out)=>{ if(o&&typeof o==="object"&&!Array.isArray(o)) Object.keys(o).forEach(k=>plano(o[k],pre?pre+"."+k:k,out)); else out[pre]=o; return out; };
+  const A=plano(h.antes||{},"",{}), D=plano(h.depois||{},"",{}), ks=[...new Set([...Object.keys(A),...Object.keys(D)])].filter(k=>JSON.stringify(A[k])!==JSON.stringify(D[k]));
+  return ks.map(k=>{ const f=DN_F.find(x=>x.r===ch&&x.c===k); return {rot:f?f.rot:(DN_CH_NOME[ch]||ch)+" · "+k.replace(/_/g," "),a:f?dnFmt(f,A[k]):A[k]===undefined?"—":String(A[k]),d:f?dnFmt(f,D[k]):D[k]===undefined?"—":String(D[k])}; }); }
+function dnHistSec(ch){ const f=DN_F.find(x=>x.p===ch||x.r===ch); return f?dnSecT(f.sec):ch==="operacao.pausar_fretes"?"Visão geral":DN_CH_NOME[ch]||""; }
+function dnHistLinhas(L,curto){ if(!DONO.histOk&&!L.length) return `<p class="muted small">${DONO.semPainel?"O histórico começa a ser gravado depois da atualização do banco (migração 94).":"Não foi possível ler o histórico agora."}</p>`;
+  if(!L.length) return `<p class="muted small">Nenhuma alteração ainda.</p>`;
+  return `<div class="dn-hist">${L.map(h=>{ const ds=dnHistDifs(h), mais=ds.length>4?ds.length-4:0;
+    return `<div class="dn-h"><div class="dn-h-c"><div class="dn-h-top"><b>${esc(ds.length===1?ds[0].rot:(DN_CH_NOME[h.chave]||ds.map(x=>x.rot).join(", ")))}</b><span class="dn-h-sec">${esc(dnHistSec(h.chave))}</span>${h.acao==="voltar"?`<span class="dn-tag">Desfeito</span>`:h.acao==="padrao"?`<span class="dn-tag">Voltou ao padrão</span>`:h.acao==="sql"?`<span class="dn-tag">Direto no banco</span>`:""}</div>
+      ${ds.length?ds.slice(0,4).map(x=>`<div class="dn-h-mud">${ds.length>1?esc(x.rot)+": ":""}${esc(x.a)} <span aria-hidden="true">→</span><span class="dn-sr"> passou para </span> <b>${esc(x.d)}</b></div>`).join("")+(mais?`<div class="dn-h-mud">+ ${mais} campo${mais>1?"s":""}</div>`:""):`<div class="dn-h-mud">${h.antes==null?"Criado":"Sem mudança de valor"}</div>`}
+      <div class="dn-h-meta">${dnQuando(h.em)} · por ${esc(dnQuem(h))}${h.motivo?` · Motivo: ${esc(h.motivo)}`:""}</div></div>
+      ${curto?"":`<button type="button" class="btn sm sec dn-h-b" ${h.antes==null?`disabled title="Não há valor anterior para voltar"`:""} onclick="dnDesfazer(${Number(h.id)})">Desfazer</button>`}</div>`; }).join("")}</div>`; }
+async function dnHistCarregar(){ const box=$("#dnHist"); if(!box) return; const lim=20;
+  const chs=[...new Set([...DN_F.filter(dnExiste).map(f=>f.p||f.r),...(DONO.P["operacao.pausar_fretes"]?["operacao.pausar_fretes"]:[])])];
+  const sel=`<div class="dn-hf"><label for="dnHf">Mostrar</label><select id="dnHf" onchange="DONO.hf=this.value;DONO.ho=0;dnHistCarregar()"><option value="">Todas as alterações</option>${DN_SEC.filter(([s])=>!["geral","hist"].includes(s)).map(([s,,t])=>{ const ks=chs.filter(k=>dnHistSec(k)===t); return ks.length?`<optgroup label="${esc(t)}">${ks.map(k=>`<option value="${esc(k)}" ${DONO.hf===k?"selected":""}>${esc(DN_CH_NOME[k]||(DN_F.find(f=>f.p===k)||{}).rot||k)}</option>`).join("")}</optgroup>`:""; }).join("")}${DONO.P["operacao.pausar_fretes"]?`<option value="operacao.pausar_fretes" ${DONO.hf==="operacao.pausar_fretes"?"selected":""}>Pausa de fretes</option>`:""}</select></div>`;
+  box.innerHTML=sel+`<p class="muted">Carregando…</p>`;
+  let r; try{ r=await sbc.rpc("cfg_historico_listar",{p_chave:DONO.hf||null,p_limite:lim,p_offset:DONO.ho||0}); }catch(e){ r={error:{message:"sem conexão"}}; }
+  if(!$("#dnHist")) return;
+  if(r.error||!Array.isArray(r.data)){ box.innerHTML=sel+`<p class="dn-rev-err">${DONO.semPainel?"O histórico começa a ser gravado depois da atualização do banco (migração 94).":"Não foi possível ler o histórico: "+esc((r.error&&r.error.message)||"sem resposta")}</p>`; return; }
+  DONO.histPag=r.data; const pg=Math.floor((DONO.ho||0)/lim)+1;
+  box.innerHTML=sel+(DONO.histOk=true,dnHistLinhas(r.data,false))+`<div class="dn-hpag"><button type="button" class="btn sec" ${DONO.ho>0?"":"disabled"} onclick="DONO.ho=Math.max(0,DONO.ho-${lim});dnHistCarregar()">‹ Mais novas</button><span class="muted small">Página ${pg}</span><button type="button" class="btn sec" ${r.data.length<lim?"disabled":""} onclick="DONO.ho=(DONO.ho||0)+${lim};dnHistCarregar()">Mais antigas ›</button></div>`; }
+function dnDesfazer(id){ const h=[...(DONO.histPag||[]),...(DONO.hist0||[])].find(x=>Number(x.id)===Number(id)); if(!h) return;
+  const ds=dnHistDifs(h), depois=[...(DONO.hist0||[]),...(DONO.histPag||[])].filter(x=>x.chave===h.chave&&Number(x.id)>Number(id)).sort((a,b)=>b.id-a.id)[0];
+  openModal(`<div class="modal-h">Desfazer esta alteração?</div><div class="modal-b" style="grid-template-columns:1fr">
+    <div class="dn-rev-lista">${ds.map(x=>`<div class="dn-rev-l"><span>${esc(x.rot)}</span><span class="dn-rev-v">${esc(x.d)} <span aria-hidden="true">→</span><span class="dn-sr"> volta para </span> <b>${esc(x.a)}</b></span></div>`).join("")}</div>
+    ${depois?`<div class="dn-grande" role="alert">Este campo mudou de novo depois (${esc(dnQuando(depois.em))}). Desfazer vai voltar para o valor de antes desta linha, por cima do que está valendo agora.</div>`:""}
+    <p class="dn-nota" style="margin:0">Desfazer é uma alteração como outra qualquer: vale a partir de agora e entra no histórico.</p><p class="dn-rev-err" id="dnDesErr" role="alert"></p></div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Voltar</button><button type="button" class="btn" id="dnDesB" onclick="dnDesfazer2(${Number(id)})">Desfazer</button></div>`); $("#modal").style.maxWidth="560px"; }
+async function dnDesfazer2(id){ const b=$("#dnDesB"); b.disabled=true; let r; try{ r=await sbc.rpc("cfg_voltar",{p_hist:id}); }catch(e){ r={error:{message:"sem conexão. Confira a internet e tente de novo."}}; }
+  if(r.error){ $("#dnDesErr").textContent="Não foi possível desfazer: "+r.error.message; b.disabled=false; return; }
+  closeModal(); toast("Alteração desfeita ✅"); await dnCarregar(); dnDesenhar(); cfgPubCarregar(); }
+
 /* ---------- helpers de dados ---------- */
 const byName = (a,b)=>(a.nome||"").localeCompare(b.nome||"","pt-BR");
 const cliName = id => (S.clientes.find(c=>c.id===id)||{}).nome;
@@ -5487,6 +6170,7 @@ function render(){
   if(v==="v-clientes"){ renderRanking(); renderClientes(); }
   if(v==="v-config" && S.papel==="dono" && !render._cfg){ render._cfg=1; cfgCarregar(); cfgAba(CFGU.aba||"regras"); }
   if(v==="v-permissoes" && S.papel==="dono") permCarregar();
+  if(v==="v-dono" && S.papel==="dono" && document.getElementById("navDono")) dnAbrir(); else { document.body.classList.remove("dn-aberta"); document.documentElement.classList.remove("dn-clip"); }
   if(v==="v-calor" && S.papel==="dono") cfgCalorIniciar();
   if(v==="v-central" && document.body.classList.contains("perfil-central") && !render._ct){ render._ct=1; ctCarregar(); }
   if(v==="v-equipe"){ renderEquipe(); if(SB && window.RL_CENTRAL && ["admin","dono"].includes(S.papel) && !render._cad){ render._cad=1; renderCadastros(); setTimeout(()=>{render._cad=0;},15000); } }
