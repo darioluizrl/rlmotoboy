@@ -122,6 +122,77 @@ select pg_temp.ok('   detalhe de um cadastro (p_user) também traz ndocs_ok/docs
   and pg_temp.v($q$select public.adm_cadastros(p_user := 'f9000000-0000-0000-0000-000000000002')$q$)->'kpis' = 'null'::jsonb
   and pg_temp.v($q$select public.adm_cadastros(p_user := 'f9000000-0000-0000-0000-000000000002')$q$)->'perm' is not null);
 
+-- ------------------------------------------------------------------ 2ª rodada: filtros combinados (p_filtro em JSON) e contagens
+-- muda só cidade, data de cadastro e um modelo (o resto dos dados fica igual, os testes de cima não dependem disso)
+reset role; set local session_replication_role = replica;
+update public.perfis p set
+  cidade = case s.n when 2 then 'Santo André' when 9 then 'Santo André' when 11 then ' santo andré ' when 4 then 'Diadema' else 'São Paulo' end,
+  criado_em = now() - case when s.n in (1, 2, 3, 5) then interval '1 day' when s.n in (4, 6, 7, 8) then interval '15 days' else interval '60 days' end,
+  modelo = case when s.n = 6 then null else p.modelo end
+from cad_semente s where p.user_id = ('f9000000-0000-0000-0000-' || lpad(s.n::text, 12, '0'))::uuid;
+set local session_replication_role = origin;
+set role authenticated; select pg_temp.como('f9000000-0000-0000-0000-0000000000d1');
+create function pg_temp.cf(f text, lim int default 50, pul int default 0) returns jsonb language sql as $$
+  select pg_temp.v(format('select public.adm_cadastros(null, null, %L, %s, %s)', f, lim, pul)) $$;
+create function pg_temp.nomes(r jsonb) returns text language sql as $$
+  select string_agg(l->>'nome', ',' order by o) from jsonb_array_elements(r->'linhas') with ordinality t(l, o) $$;
+select set_config('teste.f0', pg_temp.cf('{}')::text, false);
+select pg_temp.ok('F1 JSON vazio = sem filtro (12) e traz contagens + filtros; texto simples continua igual',
+  (r->>'total')::int = 12 and r->'contagens' is not null and r->'filtros'->>'o' = 'novos'
+  and (pg_temp.cf('pendente')->>'total')::int = 1 and pg_temp.cf('pendente')->'contagens' is not null, left(r::text, 300))
+  from (select current_setting('teste.f0')::jsonb r) x;
+select pg_temp.ok('F2 contagens.sit somam o total (análise + completos + com pendência + recusados + bloqueados = todos)',
+  (k->>'pendente')::int + (k->>'aprovado_ok')::int + (k->>'aprovado_pend')::int + (k->>'recusado')::int + (k->>'bloqueado')::int = (k->>'todos')::int
+  and (k->>'todos')::int = 12, k::text) from (select current_setting('teste.f0')::jsonb#>'{contagens,sit}' k) x;
+select pg_temp.ok('F3 combinados: com pendência + falta selfie + moto = só "Sem Docs Moto"; + cidade Santo André = 1; + São Paulo = 0',
+  pg_temp.nomes(pg_temp.cf('{"s":"aprovado_pend","f":["selfie"],"v":["moto"]}')) = 'Sem Docs Moto'
+  and (pg_temp.cf('{"s":"aprovado_pend","f":["selfie"],"v":["moto"],"c":["Santo André"]}')->>'total')::int = 1
+  and (pg_temp.cf('{"s":"aprovado_pend","f":["selfie"],"v":["moto"],"c":["São Paulo"]}')->>'total')::int = 0,
+  pg_temp.nomes(pg_temp.cf('{"s":"aprovado_pend","f":["selfie"],"v":["moto"]}')));
+select pg_temp.ok('F4 dentro do grupo vale qualquer um: falta pix OU dados = Sem Pix Moto + Recusado Um; caminhão OU carro = 1',
+  (select string_agg(x, ',' order by x) from unnest(string_to_array(pg_temp.nomes(pg_temp.cf('{"f":["pix","dados"]}')), ',')) x) = 'Recusado Um,Sem Pix Moto'
+  and (pg_temp.cf('{"v":["caminhao","carro"]}')->>'total')::int = 1,
+  pg_temp.nomes(pg_temp.cf('{"f":["pix","dados"]}')));
+select pg_temp.ok('F5 cidade sem diferença de maiúscula/espaço: "Santo André" (3, com " santo andré ") é a 2ª da lista de cidades',
+  (pg_temp.cf('{"c":["SANTO ANDRé"]}')->>'total')::int = 3
+  and r#>'{contagens,cid}' = '[{"c":"São Paulo","n":8},{"c":"Santo André","n":3},{"c":"Diadema","n":1}]'::jsonb, (r#>'{contagens,cid}')::text)
+  from (select current_setting('teste.f0')::jsonb r) x;
+select pg_temp.ok('F6 período: 7 dias = 4, 30 dias = 8 (contagens.periodo iguais)',
+  (pg_temp.cf('{"d":7}')->>'total')::int = 4 and (pg_temp.cf('{"d":30}')->>'total')::int = 8
+  and r#>'{contagens,periodo}' = '{"7":4,"30":8,"tudo":12}'::jsonb, (r#>'{contagens,periodo}')::text)
+  from (select current_setting('teste.f0')::jsonb r) x;
+select pg_temp.ok('F7 contagens batem com a lista: para cada chip (o que falta, veículo, cidade, período, tipo, situação) o número = total ao clicar',
+  not exists (
+    select 1 from (
+      select 'falta' g, k, (v)::int n, format('{"f":["%s"]}', k) f from jsonb_each_text(r#>'{contagens,falta}') e(k, v)
+      union all select 'veic', k, v::int, format('{"v":["%s"]}', k) from jsonb_each_text(r#>'{contagens,veic}') e(k, v)
+      union all select 'cid', c->>'c', (c->>'n')::int, jsonb_build_object('c', jsonb_build_array(c->>'c'))::text from jsonb_array_elements(r#>'{contagens,cid}') c
+      union all select 'per', k, v::int, case when k = 'tudo' then '{}' else format('{"d":%s}', k) end from jsonb_each_text(r#>'{contagens,periodo}') e(k, v)
+      union all select 'sit', k, v::int, case when k = 'todos' then '{}' else format('{"s":"%s"}', k) end from jsonb_each_text(r#>'{contagens,sit}') e(k, v)
+    ) c where (pg_temp.cf(c.f)->>'total')::int <> c.n)
+  and not exists (select 1 from jsonb_each_text(r#>'{contagens,tipos}') e(k, v)
+                  where (pg_temp.v(format('select public.adm_cadastros(null, %L, ''{}'', 50, 0)', nullif(k, '')))->>'total')::int <> v::int)
+  and (r#>>'{contagens,falta,selfie}')::int = 1 and (r#>>'{contagens,falta,dados}')::int = 1 and (r#>>'{contagens,falta,pix}')::int = 1
+  and (r#>>'{contagens,veic,moto}')::int = 8, (r->'contagens')::text)
+  from (select current_setting('teste.f0')::jsonb r) x;
+select pg_temp.ok('F8 cada grupo é contado com os OUTROS filtros: com moto + em análise, contagens.sit = as de "só moto" e veic = as de "só em análise"',
+  pg_temp.cf('{"s":"pendente","v":["moto"]}')#>'{contagens,sit}' = pg_temp.cf('{"v":["moto"]}')#>'{contagens,sit}'
+  and pg_temp.cf('{"s":"pendente","v":["moto"]}')#>'{contagens,veic}' = pg_temp.cf('{"s":"pendente"}')#>'{contagens,veic}'
+  and (pg_temp.cf('{"s":"pendente","v":["moto"]}')#>>'{contagens,sit,todos}')::int = (pg_temp.cf('{"v":["moto"]}')->>'total')::int);
+select pg_temp.ok('F9 ordem: novos, antigos, nome A-Z, mais pendências',
+  split_part(pg_temp.nomes(pg_temp.cf('{"o":"novos"}')), ',', 1) = 'Completo Moto'
+  and split_part(pg_temp.nomes(pg_temp.cf('{"o":"antigos"}')), ',', 1) = 'Caminhao Sem Antt'
+  and pg_temp.nomes(pg_temp.cf('{"o":"nome"}')) = (select string_agg(x, ',' order by lower(x)) from unnest(string_to_array(pg_temp.nomes(pg_temp.cf('{}')), ',')) x)
+  and split_part(pg_temp.nomes(pg_temp.cf('{"o":"pend"}')), ',', 1) = 'Sem Docs Moto',
+  pg_temp.nomes(pg_temp.cf('{"o":"pend"}')));
+select pg_temp.ok('F10 paginação no servidor com filtro e ordem: páginas de 2 cobrem os 7 "faltando" sem repetir',
+  (select count(*) = 7 and count(distinct l->>'user_id') = 7
+   from generate_series(0, 3) g, jsonb_array_elements(pg_temp.cf('{"s":"faltando","o":"pend"}', 2, g * 2)->'linhas') l)
+  and (pg_temp.cf('{"s":"faltando"}')->>'total')::int = 7);
+select pg_temp.ok('F11 "Limpar filtros" (JSON vazio) volta ao total; chaves estranhas são ignoradas; JSON quebrado dá erro claro',
+  (pg_temp.cf('{"s":"","f":[],"v":[],"c":[],"o":"x","zz":1}')->>'total')::int = 12
+  and pg_temp.erro($q$select public.adm_cadastros(null, null, '{quebrado', 50, 0)$q$) ~ 'Filtro inválido');
+
 -- ------------------------------------------------------------------ admin (config: pode bloquear, NÃO pode excluir)
 select pg_temp.como('f9000000-0000-0000-0000-0000000000a1');
 select pg_temp.ok('4  perm: admin segue config_sistema permissoes (bloquear sim, excluir não)',

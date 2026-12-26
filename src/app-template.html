@@ -538,16 +538,76 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 .olho-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;width:38px;height:34px;border-radius:8px;color:#5b6270;display:flex;align-items:center;justify-content:center;padding:0}
 .olho-btn:hover{background:#f0f1f3}.olho-btn svg{width:20px;height:20px}
 
-.cad-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:10px 16px 2px}
-.cad-kpi{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;cursor:pointer;min-height:64px;font:inherit;color:var(--ink);text-align:left}
+.cad-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:6px 16px 4px}
+.cad-kpi{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;cursor:pointer;min-height:60px;font:inherit;color:var(--ink);text-align:left}
 .cad-kpi span{font-size:12.5px;color:#5b6270;font-weight:600}.cad-kpi b{font-size:20px}.cad-kpi small{font-size:11.5px;color:#5b6270}
 .cad-kpi.on{border-color:#c2410c;box-shadow:0 0 0 2px rgba(194,65,12,.18)}.cad-kpi:focus-visible{outline:3px solid #c2410c;outline-offset:2px}
-.cad-kpi[data-k=""]{background:#f9fafb}
+.cad-kpi[data-k=""]{background:#f9fafb}.cad-kpi.atalho{border-style:dashed}
 .cad-kpi.alerta{border-color:#f0b4b4;background:#fff7f7}.cad-kpi.alerta b,.cad-kpi.alerta small{color:#c81e1e}
-.cad-kpi-nota{margin:4px 16px 2px;font-size:12.5px;color:#5b6270}
+/* 2ª rodada: convites recolhidos, ⓘ, barra de filtros fixa, chips, filtros ativos, folha do celular */
+#cadPanel{overflow:visible}#cadPanel>.panel-h{border-radius:var(--radius) var(--radius) 0 0}
+.cad-conv-h{display:flex;align-items:center;gap:8px;padding:8px 16px 4px}
+.cad-conv-b{display:inline-flex;align-items:center;gap:6px;min-height:44px;background:transparent;border:0;padding:0 10px 0 0;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;border-radius:8px}
+.cad-conv-n{color:#5b6270;font-weight:600;font-size:13.5px}#cadPanel .cad-conv-h .btn,#cadPanel .cad-vazio .btn{min-height:44px}
+.cad-seta{display:inline-block;transition:transform .15s;color:#5b6270;font-weight:700;font-size:14px}
+.cad-conv-b[aria-expanded="true"] .cad-seta{transform:rotate(90deg)}.cad-conv-l[hidden],.cad-kpi-nota[hidden]{display:none}
+.cad-tit{display:flex;align-items:center;gap:2px;padding:8px 16px 0;font-size:15px}
+.cad-info{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:#5b6270;font-size:19px;cursor:pointer;display:inline-grid;place-items:center;font-family:inherit}
+.cad-info[aria-expanded="true"]{color:#9a3412;background:#fff4ed}
+.cad-kpi-nota{margin:0 16px 6px;font-size:13px;color:#3f4552;background:#f6f7f9;border-radius:10px;padding:8px 12px;line-height:1.45}
 .cad-aviso{margin:8px 16px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff5f5;border:1px solid #f0b4b4;border-left:4px solid #c81e1e;color:#8a1f1f;border-radius:10px;padding:8px 12px;font-size:13px}
-.cad-aviso span{flex:1;min-width:220px}.cad-aviso .btn{min-height:44px}
-.cad-filtros select,.cad-filtros input{min-height:44px}
+.cad-aviso>span{flex:1;min-width:200px}.cad-aviso .btn{min-height:44px}
+.cad-barra{position:sticky;top:0;z-index:6;background:#fff;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cad-barra-lugar{margin-top:8px}.cad-barra.fixa{position:fixed;top:0;z-index:40;margin:0;border-top:0;box-shadow:0 8px 16px -12px rgba(0,0,0,.4)}
+.cad-busca{flex:1 1 220px;min-width:180px}.cad-busca input{width:100%;min-height:44px}
+.cad-dds{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cad-dd{position:relative}
+.cad-dd-b,.cad-filtros-b{min-height:44px;border:1px solid #cfd3da;background:#fff;border-radius:10px;padding:0 12px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.cad-dd-b:hover,.cad-chip:hover,.cad-filtros-b:hover{border-color:#8f96a3}
+.cad-dd-b.on,.cad-filtros-b.on{border-color:#c2410c;color:#9a3412;background:#fff7f2}
+.cad-dd-b[aria-expanded="true"]{border-color:#16181d}.cad-dd-b[aria-expanded="true"] .cad-seta{transform:rotate(180deg)}
+.cad-dd-b .n,.cad-filtros-b .n{background:#c2410c;color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;padding:0 6px;display:inline-grid;place-items:center}
+.cad-dd-p{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(16,24,40,.18);padding:10px;display:flex;flex-wrap:wrap;gap:6px;width:max-content;max-width:min(380px,80vw);max-height:340px;overflow:auto}
+.cad-dd:nth-last-child(-n+3) .cad-dd-p{left:auto;right:0}
+.cad-chip{min-height:44px;border:1px solid #cfd3da;background:#fff;color:var(--ink);border-radius:999px;padding:0 14px;font:inherit;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap}
+.cad-chip .n{color:#5b6270;font-weight:600;font-size:12.5px}
+.cad-chip.on{background:#c2410c;border-color:#c2410c;color:#fff}.cad-chip.on .n{color:#fff}
+.cad-chip-doc::before,.cad-chip-dado::before{content:"";width:8px;height:8px;border-radius:50%;background:#c81e1e;flex:none}.cad-chip-dado::before{background:#b45309}.cad-chip.on::before{background:#fff}
+.cad-chip:focus-visible,.cad-dd-b:focus-visible,.cad-filtros-b:focus-visible,.cad-ativo:focus-visible,.cad-limpar:focus-visible,.cad-info:focus-visible,.cad-conv-b:focus-visible,.cad-folha-x:focus-visible{outline:3px solid #c2410c;outline-offset:2px}
+.cad-ativos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 16px 2px;min-height:44px}
+.cad-nres{font-size:14px;margin-right:6px}
+.cad-ativo{min-height:44px;border:1px solid #f3c7a8;background:#fff4ed;color:#7c2d12;border-radius:999px;padding:0 6px 0 12px;font:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:4px;cursor:pointer;max-width:100%}
+.cad-ativo span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:17px;line-height:1}.cad-ativo:hover span{background:#fde0cc}
+.cad-limpar{min-height:44px;background:transparent;border:0;color:#c2410c;font:inherit;font-weight:700;font-size:13.5px;text-decoration:underline;cursor:pointer;padding:0 8px}
+.cad-vazio{padding:26px 16px;text-align:center;color:#5b6270}.cad-vazio .btn{min-height:44px}
+.cad-filtros-b{display:none}
+.cad-folha-fundo{position:fixed;inset:0;background:rgba(15,17,22,.5);z-index:120;display:none;align-items:flex-end}
+.cad-folha-fundo.on{display:flex}
+.cad-folha{background:#fff;width:100%;max-height:88vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;animation:cadSobe .18s ease-out;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -10px 30px rgba(0,0,0,.2)}
+@keyframes cadSobe{from{transform:translateY(48px);opacity:.5}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.cad-folha{animation:none}.cad-seta{transition:none}}
+.cad-folha-alca{width:40px;height:4px;border-radius:4px;background:#c9cdd4;margin:8px auto 2px}
+.cad-folha-h{display:flex;align-items:center;padding:0 8px 4px 16px;font-size:17px;border-bottom:1px solid var(--line)}
+.cad-folha-x{width:44px;height:44px;border:0;background:transparent;font-size:28px;line-height:1;cursor:pointer;color:#3f4552;border-radius:10px}
+.cad-folha-c{overflow-y:auto;padding:2px 16px 14px;flex:1;overscroll-behavior:contain}
+.cad-grupo h4{margin:14px 0 8px;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px;color:#5b6270}
+.cad-chips{display:flex;flex-wrap:wrap;gap:8px}
+.cad-folha-r{display:flex;gap:10px;padding:10px 16px 12px;border-top:1px solid var(--line)}
+.cad-folha-r .btn{min-height:48px;justify-content:center;font-size:15px}.cad-folha-r .cad-ver{flex:1}
+html.cad-travar,html.cad-travar body{overflow:hidden}
+@media(min-width:761px){.cad-folha-fundo{display:none!important}}
+@media(max-width:760px){
+  #cadPanel>.panel-h>.muted{display:none}
+  .cad-conv-h{padding:4px 12px 0}.cad-tit{padding:2px 12px 0}.cad-kpi-nota{margin:0 12px 6px}
+  .cad-kpis{display:flex;overflow-x:auto;gap:8px;padding:4px 12px 6px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .cad-kpis::-webkit-scrollbar{display:none}
+  .cad-kpi{flex:none;flex-direction:row;align-items:center;gap:7px;min-height:44px;border-radius:999px;padding:0 14px;scroll-snap-align:start}
+  .cad-kpi span{font-size:13.5px;color:var(--ink)}.cad-kpi b{font-size:15px}.cad-kpi small{display:none}
+  .cad-kpi.on{background:#c2410c;border-color:#c2410c;box-shadow:none}.cad-kpi.on span,.cad-kpi.on b{color:#fff}
+  .cad-aviso{margin:4px 12px;padding:6px 6px 6px 10px}.cad-aviso-l{display:none}.cad-aviso>span{min-width:0}
+  .cad-barra-lugar{margin-top:4px}.cad-barra{flex-wrap:nowrap;padding:8px 12px;box-shadow:0 6px 12px -10px rgba(0,0,0,.35)}
+  .cad-busca{min-width:0;flex:1 1 auto}.cad-dds{display:none}.cad-filtros-b{display:inline-flex;font-weight:700;font-size:14px;padding:0 14px}
+  .cad-ativos{padding:6px 12px 0}.cad-lf{display:none}
+}
 .cad-falta{display:flex;flex-wrap:wrap;gap:4px;max-width:260px}.cad-falta span{background:#fff0f0;color:#b01c1c;border:1px solid #f5c2c2;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
 .cad-falta span.dado{background:#fff8eb;color:#8a4a06;border-color:#f3d19c}
 .cad-docs{display:inline-block;font-weight:700;font-size:12.5px;white-space:nowrap;padding:2px 8px;border-radius:999px}.cad-docs.ok{background:#e7f6ee;color:#0b6b3d}.cad-docs.falta{background:#fff0f0;color:#b01c1c}
@@ -4388,36 +4448,122 @@ function ptDesenharLista(){
 }
 
 /* ---------- painel do administrador: convites e cadastros ---------- */
-/* lista paginada NO SERVIDOR (adm_cadastros, migração 89): busca, tipo e situação filtrados no banco, 50 por página,
-   sem select * em perfis e sem baixar logos (antes vinha a base inteira a cada clique e o PostgREST cortava em 1.000) */
-const CAD={filtro:"",tipo:"",q:"",pag:0,lim:50,convN:{}};
+/* lista paginada NO SERVIDOR (adm_cadastros, migração 89/95): busca, tipo, situação e (95, 2ª rodada) o que falta, veículo,
+   cidade, período e ordem filtrados no banco, 50 por página. Com o banco ainda na 89 só vão tipo/busca/situação.
+   Os filtros ficam guardados nesta aba (sessionStorage "rl_cad_f"). */
+const CAD={filtro:"",tipo:"",q:"",pag:0,lim:50,convN:{},falta:[],veic:[],cid:[],dias:0,ord:"novos",dd:"",nota:0,convAb:0};
+const CAD_FALTA=[["selfie","Selfie","doc"],["cnh","CNH","doc"],["veiculo","Documento do veículo","doc"],["validade","CNH vencida / validade","dado"],["pix","Chave PIX","dado"],["dados","Dados pessoais","dado"],["cnpj","Cartão CNPJ","doc"]];
+const CAD_DIAS=[[0,"Todo o período"],[7,"Últimos 7 dias"],[30,"Últimos 30 dias"]];
+const CAD_ORD=[["novos","Mais novos"],["antigos","Mais antigos"],["nome","Nome A-Z"],["pend","Mais pendências"]];
+const CAD_SIT_NOME={pendente:"Em análise",aprovado_ok:"Aprovados completos",aprovado_pend:"Aprovados com pendência",sem_docs:"Aprovados sem documento",aprovado:"Aprovados (todos)",faltando:"Com algo faltando",recusado:"Recusados",bloqueado:"Bloqueados"};
+const CAD_GUARDA=["filtro","tipo","falta","veic","cid","dias","ord"];
+function cadGuardar(){ try{ const o={}; CAD_GUARDA.forEach(k=>o[k]=CAD[k]); sessionStorage.setItem("rl_cad_f",JSON.stringify(o)); }catch(e){} }
+function cadRestaurar(){ if(CAD._rest) return; CAD._rest=1;
+  try{ const o=JSON.parse(sessionStorage.getItem("rl_cad_f")||"{}"), txt=v=>typeof v==="string"?v.slice(0,80):"", lst=v=>Array.isArray(v)?v.filter(x=>typeof x==="string").map(x=>x.slice(0,80)).slice(0,40):[];
+    CAD.filtro=CAD_SIT_NOME[o.filtro]?o.filtro:""; CAD.tipo=CAD_TIPOS.some(([k])=>k===o.tipo)?o.tipo:"";
+    CAD.falta=lst(o.falta).filter(k=>CAD_FALTA.some(x=>x[0]===k)); CAD.veic=lst(o.veic).filter(k=>CAD_VEIC[k]); CAD.cid=lst(o.cid).map(txt);
+    CAD.dias=[7,30].includes(o.dias)?o.dias:0; CAD.ord=CAD_ORD.some(([k])=>k===o.ord)?o.ord:"novos"; }catch(e){} }
+const cadExtra=()=>!!(CAD.falta.length||CAD.veic.length||CAD.cid.length||CAD.dias||CAD.ord!=="novos");
+/* filtros do botão "Filtros (n)" (a situação já está nos contadores e a busca fica sempre à vista) */
+const cadNFolha=()=>(CAD.tipo?1:0)+CAD.falta.length+CAD.veic.length+CAD.cid.length+(CAD.dias?1:0);
+const cadNAtivos=()=>cadNFolha()+(CAD.filtro?1:0)+(CAD.q?1:0);
 function cadBuscar(v){ CAD.q=v; CAD.pag=0; CAD._foco=1; clearTimeout(CAD._tb); CAD._tb=setTimeout(renderCadastros,400); }
-function cadIr(k,v){ CAD[k]=v; CAD.pag=0; renderCadastros(); }
+function cadIr(k,v){ CAD[k]=v; CAD.pag=0; if(k!=="filtro") CAD.dd=CAD.dd&&["dias","ord","tipo"].includes(k)?"":CAD.dd; cadGuardar(); cadMudou(); }
+function cadAlternar(k,v){ const a=CAD[k], i=a.indexOf(v); if(i<0) a.push(v); else a.splice(i,1); CAD.pag=0; cadGuardar(); cadMudou(); }
+function cadTirar(k,v){ if(Array.isArray(CAD[k])) CAD[k]=CAD[k].filter(x=>x!==v); else CAD[k]=k==="dias"?0:""; if(k==="q"){ const i=$("#cadQ"); if(i) i.value=""; } CAD.pag=0; cadGuardar(); cadMudou(); }
+function cadLimpar(){ Object.assign(CAD,{filtro:"",tipo:"",q:"",falta:[],veic:[],cid:[],dias:0,pag:0,dd:""}); cadGuardar(); cadMudou(); }
+/* repinta a folha na hora (o número de resultados chega com a resposta do banco) */
+function cadMudou(){ CAD.carregando=1; if(CAD.folha) cadFolhaPintar(); else if(renderCadastros._pintar) cadPintar(); renderCadastros(); }
 function cadPagina(d){ CAD.pag=Math.max(0,CAD.pag+d); renderCadastros(); }
+function cadDd(n){ CAD.dd=CAD.dd===n?"":n; renderCadastros._pintar&&renderCadastros._pintar(); }
+function cadNotaTg(){ CAD.nota=!CAD.nota; const b=$("#cadNotaB"), n=$("#cadNota"); if(b) b.setAttribute("aria-expanded",String(!!CAD.nota)); if(n) n.hidden=!CAD.nota; }
+function cadConvTg(){ CAD.convAb=!CAD.convAb; const b=$("#cadConvB"), c=$("#cadConvL"); if(b) b.setAttribute("aria-expanded",String(!!CAD.convAb)); if(c) c.hidden=!CAD.convAb; }
+document.addEventListener("click",e=>{ if(CAD.dd&&!e.target.closest(".cad-dd")){ CAD.dd=""; renderCadastros._pintar&&renderCadastros._pintar(); } });
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(CAD.folha){ cadFolhaFechar(); return; } if(CAD.dd){ const n=CAD.dd; CAD.dd=""; renderCadastros._pintar&&renderCadastros._pintar(); const b=$(`.cad-dd[data-dd="${n}"] > button`); if(b) b.focus(); } });
+/* um chip de filtro: alterna (k é lista) ou escolhe (k é valor único); n = quantos o banco achou com os OUTROS filtros */
+function cadChip(k,v,l,on,n,extra){ const fn=Array.isArray(CAD[k])?`cadAlternar('${k}',${JSON.stringify(v).replace(/"/g,"&quot;")})`:`cadIr('${k}',${JSON.stringify(on&&k!=="ord"&&k!=="dias"?"":v).replace(/"/g,"&quot;")})`;
+  return `<button type="button" class="cad-chip${on?" on":""}${extra?" "+extra:""}" data-f="${esc(k+":"+v)}" aria-pressed="${!!on}" onclick="${fn}">${esc(l)}${n!=null?`<span class="n">${n}</span>`:""}</button>`; }
+function cadGrupos(){ const C=CAD.C||{}, T=C.tipos||CAD.T||{}, cN=(o,k)=>o&&o[k]!=null?Number(o[k]):null;
+  const cids=(C.cid||[]).slice(); CAD.cid.forEach(c=>{ if(!cids.some(x=>x.c.toLowerCase().trim()===c.toLowerCase().trim())) cids.unshift({c,n:0}); });
+  const g=[], tipo=["tipo","Tipo",CAD_TIPOS.filter(([k])=>k).map(([k,l])=>cadChip("tipo",k,l,CAD.tipo===k,cN(T,k)))];
+  if(CAD.v95===false) return [tipo];
+  {
+    g.push(["falta","O que falta",CAD_FALTA.filter(([k])=>k!=="cnpj"||cN(C.falta,k)||CAD.falta.includes(k)).map(([k,l,t])=>cadChip("falta",k,l,CAD.falta.includes(k),cN(C.falta,k),"cad-chip-"+t))]);
+    g.push(["veic","Veículo",Object.entries(CAD_VEIC).map(([k,l])=>cadChip("veic",k,(VEIC_ICO[k]||"")+" "+l,CAD.veic.includes(k),cN(C.veic,k)))]);
+    g.push(["cid","Cidade",cids.length?cids.map(x=>cadChip("cid",x.c,x.c,CAD.cid.some(c=>c.toLowerCase().trim()===x.c.toLowerCase().trim()),x.n)):[`<span class="muted small">Nenhuma cidade preenchida.</span>`]]);
+    g.push(["dias","Cadastrados em",CAD_DIAS.map(([k,l])=>cadChip("dias",k,l,CAD.dias===k,cN(C.periodo,k?String(k):"tudo")))]);
+    g.push(tipo);
+    g.push(["ord","Ordenar por",CAD_ORD.map(([k,l])=>cadChip("ord",k,l,CAD.ord===k,null))]); }
+  return g; }
+/* linha de filtros ativos com × e "Limpar filtros" */
+function cadAtivosHtml(){ const it=[];
+  if(CAD.q) it.push(["q","",`Busca: “${CAD.q}”`]);
+  if(CAD.filtro) it.push(["filtro","",CAD_SIT_NOME[CAD.filtro]||CAD.filtro]);
+  if(CAD.tipo) it.push(["tipo","",(CAD_TIPOS.find(([k])=>k===CAD.tipo)||[,CAD.tipo])[1]]);
+  CAD.falta.forEach(k=>it.push(["falta",k,"Falta: "+(CAD_FALTA.find(x=>x[0]===k)||[,k])[1]]));
+  CAD.veic.forEach(k=>it.push(["veic",k,CAD_VEIC[k]||k]));
+  CAD.cid.forEach(c=>it.push(["cid",c,c]));
+  if(CAD.dias) it.push(["dias","",(CAD_DIAS.find(([k])=>k===CAD.dias)||[,""])[1]]);
+  const n=CAD.total||0;
+  return `<div class="cad-ativos" aria-live="polite"><b class="cad-nres" data-n="${n}">${n} ${n===1?"resultado":"resultados"}</b>${it.map(([k,v,l])=>`<button type="button" class="cad-ativo" data-k="${k}" aria-label="Remover filtro ${esc(l)}" onclick="cadTirar('${k}',${JSON.stringify(v).replace(/"/g,"&quot;")})">${esc(l)}<span aria-hidden="true">×</span></button>`).join("")}${it.length?`<button type="button" class="cad-limpar" onclick="cadLimpar()">Limpar<span class="cad-lf"> filtros</span></button>`:""}${CAD.ord!=="novos"?`<span class="muted small">ordem: ${esc((CAD_ORD.find(([k])=>k===CAD.ord)||[,""])[1])}</span>`:""}</div>`; }
+/* barra única do computador: cada grupo vira um botão que abre a lista de chips */
+function cadBarraHtml(){ return cadGrupos().map(([k,l,chips])=>{ const n=k==="tipo"?(CAD.tipo?1:0):k==="dias"?(CAD.dias?1:0):k==="ord"?0:CAD[k].length, ab=CAD.dd===k;
+  const rot=k==="ord"?`Ordenar: ${(CAD_ORD.find(([o])=>o===CAD.ord)||[,""])[1]}`:k==="dias"?(CAD.dias?(CAD_DIAS.find(([d])=>d===CAD.dias)||[,""])[1]:"Período"):l;
+  return `<div class="cad-dd" data-dd="${k}"><button type="button" class="cad-dd-b${n?" on":""}" aria-expanded="${ab}" aria-haspopup="true" onclick="cadDd('${k}')">${esc(rot)}${n&&k!=="dias"?` <span class="n">${n}</span>`:""}<span class="cad-seta" aria-hidden="true">▾</span></button>${ab?`<div class="cad-dd-p" role="group" aria-label="${esc(l)}">${chips.join("")}</div>`:""}</div>`; }).join(""); }
+/* depois de repintar, o foco volta para o mesmo chip/botão (teclado e leitor de tela não se perdem) */
+function cadFocoAntes(raiz){ const a=document.activeElement; if(!a||!raiz||!raiz.contains(a)) return null; return a.dataset&&a.dataset.f?`[data-f="${CSS.escape(a.dataset.f)}"]`:a.id?"#"+CSS.escape(a.id):null; }
+function cadFocoDepois(raiz,sel){ if(!sel||!raiz) return; const e=raiz.querySelector(sel); if(e) e.focus(); }
+/* folha de baixo para cima (celular) */
+function cadFolhaAbrir(){ let el=$("#cadFolha"); if(!el){ el=document.createElement("div"); el.id="cadFolha"; el.className="cad-folha-fundo"; el.onclick=e=>{ if(e.target===el) cadFolhaFechar(); }; document.body.appendChild(el); }
+  CAD.folha=1; cadFolhaPintar(); el.classList.add("on"); document.documentElement.classList.add("cad-travar"); setTimeout(()=>{ const b=el.querySelector(".cad-folha-x"); if(b) b.focus(); },40); }
+function cadFolhaFechar(){ CAD.folha=0; const el=$("#cadFolha"); if(el) el.classList.remove("on"); document.documentElement.classList.remove("cad-travar"); const b=$("#cadFiltrosB"); if(b) b.focus(); }
+function cadFolhaPintar(){ const el=$("#cadFolha"); if(!el) return; const corpo=el.querySelector(".cad-folha-c"), st=corpo?corpo.scrollTop:0, fsel=cadFocoAntes(el), n=CAD.total||0, nf=cadNFolha();
+  el.innerHTML=`<div class="cad-folha" role="dialog" aria-modal="true" aria-labelledby="cadFolhaT"><div class="cad-folha-alca" aria-hidden="true"></div>
+    <div class="cad-folha-h"><b id="cadFolhaT">Filtros${nf?` (${nf})`:""}</b><div class="spacer"></div><button type="button" class="cad-folha-x" aria-label="Fechar filtros" onclick="cadFolhaFechar()">×</button></div>
+    <div class="cad-folha-c">${cadGrupos().map(([k,l,chips])=>`<section class="cad-grupo" data-g="${k}"><h4>${esc(l)}</h4><div class="cad-chips">${chips.join("")}</div></section>`).join("")}
+      ${CAD.v95===false?`<p class="muted small">O que falta, veículo, cidade, período e ordem aparecem depois de aplicar a migração 95 no banco.</p>`:""}</div>
+    <div class="cad-folha-r"><button type="button" class="btn sec" onclick="cadLimpar()" ${cadNAtivos()?"":"disabled"}>Limpar</button><button type="button" class="btn cad-ver" onclick="cadFolhaFechar()">${CAD.carregando?"Atualizando…":`Ver ${n} ${n===1?"resultado":"resultados"}`}</button></div></div>`;
+  const c2=el.querySelector(".cad-folha-c"); if(c2) c2.scrollTop=st; cadFocoDepois(el,fsel); }
 async function renderCadastros(){
   const pn=$("#cadPanel"); if(!pn) return;
   if(!SB || !window.RL_CENTRAL || !["admin","dono"].includes(S.papel)){ pn.style.display="none"; return; } pn.style.display="";
+  cadRestaurar();
   if(!renderCadastros._exp||Date.now()-renderCadastros._exp>60000){ renderCadastros._exp=Date.now(); try{ await sbc.rpc("expirar_bloqueios"); }catch(e){} }
   const n0=(renderCadastros._n=(renderCadastros._n||0)+1);
+  /* JSON só quando há filtro novo e o banco já mostrou que tem a 95 (na 89 um JSON não casaria com nada) */
+  const json=cadExtra()&&CAD.v95!==false;
+  const pfFiltro=json?JSON.stringify({s:CAD.filtro||"",f:CAD.falta,v:CAD.veic,c:CAD.cid,d:CAD.dias||null,o:CAD.ord}):(CAD.filtro||null);
   const [cv,pf]=await Promise.all([
     sbc.from("convites").select("codigo,tipo,descricao,usos_max,usos,expira_em,ativo,criado_em,para_user,ambos").is("excluido_em",null).order("criado_em",{ascending:false}),
-    sbc.rpc("adm_cadastros",{p_q:CAD.q||null,p_tipo:CAD.tipo||null,p_filtro:CAD.filtro||null,p_limite:CAD.lim,p_offset:CAD.pag*CAD.lim})]);
-  if(n0!==renderCadastros._n) return;   /* chegou uma resposta mais nova (digitando na busca) */
+    sbc.rpc("adm_cadastros",{p_q:CAD.q||null,p_tipo:CAD.tipo||null,p_filtro:pfFiltro,p_limite:CAD.lim,p_offset:CAD.pag*CAD.lim})]);
+  if(n0!==renderCadastros._n) return;   /* chegou uma resposta mais nova (digitando na busca ou clicando em filtros) */
+  CAD.carregando=0;
   if(cv.error||pf.error){ $("#cadBox").innerHTML=`<p class="small" style="color:var(--bad);padding:12px 16px">${esc((cv.error||pf.error).message)}</p>`; return; }
-  const R=pf.data||{}, K=R.kpis||{}, T=R.tipos||{};
+  const R=pf.data||{}, K=R.kpis||{};
+  if(R.contagens) CAD.v95=true;
+  else { CAD.v95=false; if(json||cadExtra()){ Object.assign(CAD,{falta:[],veic:[],cid:[],dias:0,ord:"novos"}); cadGuardar(); return renderCadastros(); } }
+  CAD.C=R.contagens||null; CAD.T=R.tipos||{};
   CAD.convites=cv.data||[]; CAD.perfis=R.linhas||[]; CAD.total=Number(R.total)||0; CAD.convN=R.convites||{};
   if(CAD.pag>0 && !CAD.perfis.length && CAD.total){ CAD.pag=Math.floor((CAD.total-1)/CAD.lim); return renderCadastros(); }
   const pend=Number(K.pendente)||0;
   $("#cadPend").textContent=pend?`${pend} aguardando aprovação`:"";
-  const lista=CAD.perfis;
-  /* contadores que SOMAM O TOTAL (migração 95): cada cadastro conta em um grupo só. Antes "Aprovados" e "Com pendência"
-     contavam o mesmo cadastro duas vezes (18 aprovados + 8 com pendência com 18 no total). Sem a 95 no banco: 4 grupos, também somando. */
-  const nova=K.aprovado_ok!=null, semDocs=Number(K.aprovado_sem_docs)||0;
-  const kpis=[["Todos","",K.todos,"",0],["Em análise","pendente",K.pendente,"aguardando aprovação",1],
-    ...(nova?[["Aprovados completos","aprovado_ok",K.aprovado_ok,"nada faltando",1],["Aprovados com pendência","aprovado_pend",K.aprovado_pend,semDocs?`${semDocs} sem documento`:"falta algum dado",1]]
-            :[["Aprovados","aprovado",K.aprovado,"",1]]),
-    ["Recusados","recusado",K.recusado,"",1],["Bloqueados","bloqueado",K.bloqueado,"",1]].map(([l,k,n,d,so])=>[l,k,Number(n)||0,d,so]);
-  CAD.perm=await cadPermCarregar(R.perm);
+  CAD.K=K; CAD.perm=await cadPermCarregar(R.perm);
+  if(n0!==renderCadastros._n) return;
+  renderCadastros._pintar=cadPintar; cadPintar();
+  if(CAD.folha) cadFolhaPintar();
+}
+function cadPintar(){
+  const K=CAD.K||{}, C=CAD.C, lista=CAD.perfis||[];
+  /* contadores que SOMAM O TOTAL (migração 95): cada cadastro conta em um grupo só. Com a 95 (2ª rodada) contam com os OUTROS
+     filtros ativos (tipo, busca, o que falta…): "Todos" = resultados sem a situação. Sem a 95 no banco: 4 grupos, base inteira. */
+  const nova=K.aprovado_ok!=null, Sx=C&&C.sit?C.sit:K, semDocsG=Number(K.aprovado_sem_docs)||0, semDocs=C&&C.sit?Number(C.sit.sem_docs)||0:semDocsG;
+  const kpis=[["Todos","",Sx.todos,"",0],["Em análise","pendente",Sx.pendente,"aguardando aprovação",1],
+    ...(nova?[["Aprovados completos","aprovado_ok",Sx.aprovado_ok,"nada faltando",1],["Aprovados com pendência","aprovado_pend",Sx.aprovado_pend,semDocs?`${semDocs} sem documento`:"falta algum dado",1]]
+            :[["Aprovados","aprovado",Sx.aprovado,"",1]]),
+    ["Recusados","recusado",Sx.recusado,"",1],["Bloqueados","bloqueado",Sx.bloqueado,"",1],
+    /* atalhos que NÃO entram na soma (o mesmo cadastro já está num grupo acima) */
+    ...(nova?[["Sem documento","sem_docs",semDocs,"aprovados sem doc. obrigatório",2]]:[]),
+    ["Algo faltando","faltando",Sx.faltando,"em qualquer situação",2]].map(([l,k,n,d,so])=>[l,k,Number(n)||0,d,so]);
   const conv=CAD.convites.map(c=>{ const venc=c.expira_em&&new Date(c.expira_em)<new Date(); const ok=c.ativo&&!venc&&c.usos<c.usos_max;
     return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Motoboy / motorista":"Empresa / pessoa"}${c.ambos?`<div class="muted small">pega e solta</div>`:""}${c.para_user?`<div class="muted small">pessoal</div>`:""}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
       <td><span class="tag ${ok?"s-Concluída":"s-Cancelada"}">${ok?"Ativo":!c.ativo?"Desativado":venc?"Vencido":"Esgotado"}</span></td>
@@ -4425,21 +4571,24 @@ async function renderCadastros(){
         <button class="btn ghost sm" onclick="cadConviteQuem('${esc(c.codigo)}')">👥 Quem entrou (${Number(CAD.convN[c.codigo])||0})</button>
         <button class="btn ghost sm" onclick="cadConviteAtivo('${esc(c.codigo)}',${!c.ativo})">${c.ativo?"Desativar":"Reativar"}</button>
         <button class="btn ghost sm" style="color:var(--bad)" onclick="cadConviteExcluir('${esc(c.codigo)}')">🗑 Excluir</button></td></tr>`; }).join("");
+  const nAtivos=CAD.convites.filter(c=>c.ativo&&!(c.expira_em&&new Date(c.expira_em)<new Date())&&c.usos<c.usos_max).length;
   const de=CAD.total?CAD.pag*CAD.lim+1:0, ate=CAD.pag*CAD.lim+lista.length;
-  const pag=CAD.total>CAD.lim?`<div class="row" style="padding:8px 16px 4px;gap:8px"><span class="muted small">Mostrando ${de}–${ate} de ${CAD.total}</span><div class="spacer"></div>
-      <button class="btn sec sm" ${CAD.pag>0?"":"disabled"} onclick="cadPagina(-1)">‹ Anterior</button><button class="btn sec sm" ${ate<CAD.total?"":"disabled"} onclick="cadPagina(1)">Próxima ›</button></div>`
-    :`<div class="muted small" style="padding:6px 16px 0">${CAD.total} cadastro${CAD.total===1?"":"s"} nesta lista</div>`;
+  const pag=CAD.total>CAD.lim?`<div class="row cad-pag" style="padding:8px 16px 4px;gap:8px"><span class="muted small">Mostrando ${de}–${ate} de ${CAD.total}</span><div class="spacer"></div>
+      <button class="btn sec sm" ${CAD.pag>0?"":"disabled"} onclick="cadPagina(-1)">‹ Anterior</button><button class="btn sec sm" ${ate<CAD.total?"":"disabled"} onclick="cadPagina(1)">Próxima ›</button></div>`:"";
+  const nf=cadNFolha(), fsel=cadFocoAntes($("#cadBox"));
   $("#cadBox").innerHTML=`
-    <div style="padding:12px 16px 4px" class="row"><b>Convites</b><div class="spacer"></div><button class="btn sm" onclick="cadNovoConvite()">+ Novo convite</button></div>
-    <div class="tbl-wrap">${CAD.convites.length?`<table><tr><th>Código</th><th>Para</th><th>Usos</th><th>Validade</th><th>Situação</th><th></th></tr>${conv}</table>`:`<p class="muted small" style="padding:0 16px">Nenhum convite ainda. Crie um e mande o link no grupo de WhatsApp.</p>`}</div>
-    <div style="padding:14px 16px 0" class="row"><b>Cadastros</b></div>
-    <div class="cad-kpis">${kpis.map(([l,k,n,d,so])=>`<button type="button" data-k="${k}" data-n="${n}" data-soma="${so}" class="cad-kpi ${CAD.filtro===k?"on":""} ${k==="aprovado_pend"&&n?"alerta":""}" aria-pressed="${CAD.filtro===k}" onclick="cadIr('filtro','${k}')"><span>${l}</span><b>${n}</b>${d?`<small>${esc(d)}</small>`:""}</button>`).join("")}</div>
-    <p class="cad-kpi-nota">${nova?"Cada cadastro conta em um grupo só: os 5 grupos somam o total. <b>Com pendência</b> = aprovado, mas falta algum dado ou documento obrigatório.":"Cada cadastro conta em um grupo só: os 4 grupos somam o total."}${Number(K.faltando)?` Com algo faltando em qualquer situação: <b>${Number(K.faltando)}</b>.`:""}</p>
-    ${semDocs?`<div class="cad-aviso" role="status"><span>⚠️ <b>${semDocs} aprovado${semDocs>1?"s":""} sem documento obrigatório</b> (selfie, CNH ou documento do veículo). Hoje o sistema deixa quem está aprovado e com PIX completo pegar frete mesmo assim.</span><button type="button" class="btn sm" onclick="cadIr('filtro','sem_docs')">Ver quais</button></div>`:""}
-    <div style="padding:4px 16px 4px;gap:8px;flex-wrap:wrap" class="row cad-filtros">
-      <select aria-label="Tipo de cadastro" style="width:auto" onchange="cadIr('tipo',this.value)">${CAD_TIPOS.map(([k,l])=>`<option value="${k}" ${CAD.tipo===k?"selected":""}>${l} (${Number(T[k])||0})</option>`).join("")}</select>
-      <input class="search" id="cadQ" aria-label="Buscar cadastro" placeholder="Buscar nome, e-mail, cidade, placa, telefone…" value="${esc(CAD.q)}" oninput="cadBuscar(this.value)" style="flex:1;min-width:200px">
-      <select id="cadFiltroSel" aria-label="Situação" style="width:auto" onchange="cadIr('filtro',this.value)">${CAD_FILTROS.filter(([k])=>nova||!["aprovado_ok","aprovado_pend","sem_docs"].includes(k)).map(([k,l])=>`<option value="${k}" ${CAD.filtro===k?"selected":""}>${l}</option>`).join("")}</select></div>
+    <div class="cad-conv-h"><button type="button" id="cadConvB" class="cad-conv-b" aria-expanded="${!!CAD.convAb}" aria-controls="cadConvL" onclick="cadConvTg()"><b>Convites</b> <span class="cad-conv-n">(${nAtivos} ${nAtivos===1?"ativo":"ativos"}${CAD.convites.length>nAtivos?` de ${CAD.convites.length}`:""})</span><span class="cad-seta" aria-hidden="true">›</span></button><div class="spacer"></div><button class="btn sm cad-novo" onclick="cadNovoConvite()">+ Novo convite</button></div>
+    <div id="cadConvL" class="tbl-wrap cad-conv-l" ${CAD.convAb?"":"hidden"}>${CAD.convites.length?`<table><tr><th>Código</th><th>Para</th><th>Usos</th><th>Validade</th><th>Situação</th><th></th></tr>${conv}</table>`:`<p class="muted small" style="padding:0 16px 8px">Nenhum convite ainda. Crie um e mande o link no grupo de WhatsApp.</p>`}</div>
+    <div class="cad-tit"><b>Cadastros</b><button type="button" id="cadNotaB" class="cad-info" aria-label="Como os contadores funcionam" aria-expanded="${!!CAD.nota}" aria-controls="cadNota" onclick="cadNotaTg()">ⓘ</button></div>
+    <p id="cadNota" class="cad-kpi-nota" ${CAD.nota?"":"hidden"}>${nova?"Cada cadastro conta em um grupo só: Em análise + Aprovados completos + Aprovados com pendência + Recusados + Bloqueados somam o total (“Todos”). <b>Com pendência</b> = aprovado, mas falta algum dado ou documento obrigatório. “Sem documento” e “Algo faltando” são atalhos e não entram na soma.":"Cada cadastro conta em um grupo só: os 4 grupos somam o total."}${C?" Os números já levam em conta os outros filtros ativos (tipo, busca, o que falta, veículo, cidade, período).":""}</p>
+    <div class="cad-kpis" role="group" aria-label="Situação">${kpis.map(([l,k,n,d,so])=>`<button type="button" data-k="${k}" data-n="${n}" data-soma="${so===1?1:0}" class="cad-kpi ${so===2?"atalho":""} ${CAD.filtro===k?"on":""} ${k==="aprovado_pend"&&n?"alerta":""}" aria-pressed="${CAD.filtro===k}" onclick="cadIr('filtro','${k}')"><span>${l}</span><b>${n}</b>${d?`<small>${esc(d)}</small>`:""}</button>`).join("")}</div>
+    ${semDocsG?`<div class="cad-aviso" role="status"><span>⚠️ <b>${semDocsG} aprovado${semDocsG>1?"s":""} sem documento obrigatório</b><span class="cad-aviso-l"> (selfie, CNH ou documento do veículo). Hoje o sistema deixa quem está aprovado e com PIX completo pegar frete mesmo assim.</span></span><button type="button" class="btn sm" onclick="cadIr('filtro','sem_docs')">Ver quais</button></div>`:""}
+    <div class="cad-barra-lugar"><div class="cad-barra">
+      <div class="cad-busca"><input class="search" id="cadQ" type="search" aria-label="Buscar cadastro" placeholder="Buscar nome, e-mail, cidade, placa, telefone…" value="${esc(CAD.q)}" oninput="cadBuscar(this.value)"></div>
+      <button type="button" id="cadFiltrosB" class="cad-filtros-b${nf?" on":""}" aria-haspopup="dialog" onclick="cadFolhaAbrir()"><span aria-hidden="true">☰</span> Filtros${nf?` <span class="n">${nf}</span>`:""}</button>
+      <div class="cad-dds">${cadBarraHtml()}</div>
+    </div></div>
+    ${cadAtivosHtml()}
     ${pag}
     ${lista.length?`<div class="tbl-wrap cad-tab"><table><tr><th>Nome e WhatsApp</th><th>Tipo e veículo</th><th title="documentos obrigatórios enviados / obrigatórios">Docs obrig.</th><th>O que falta</th><th>Situação</th><th><span class="sr">Ações</span></th></tr>${lista.map(p=>`<tr class="clic ${cadAlerta(p)?"cad-tr-alerta":""}" data-uid="${p.user_id}" onclick="cadAbrir('${p.user_id}')">
       <td><b>${esc(p.nome)}</b><div class="muted small">${esc(p.cidade||"")}${p.cidade&&p.telefone?" · ":""}<span style="white-space:nowrap">${esc(fmtTel(p.telefone))}</span></div></td>
@@ -4451,17 +4600,29 @@ async function renderCadastros(){
       <div class="cc-sub">${cadTipoNome(p)}${ptRecebe(p)&&p.veiculo?" · "+esc((CAD_VEIC[p.veiculo]||"")+" "+fmtPlaca(p.placa)):""}${p.cidade?" · "+esc(p.cidade):""}</div>
       ${cadAlerta(p)?cadAlertaHtml(p):""}
       <div class="cc-falta">${cadDocsHtml(p)}${cadFaltaHtml(p)}</div>
-      <div class="cc-acs">${cadPriHtml(p)}${cadMaisHtml(p)}</div></div>`).join("")}</div>`:`<p class="muted small" style="padding:0 16px 12px">Nenhum cadastro nesta lista.</p>`}
-    ${CAD.total>CAD.lim?pag:""}`;
+      <div class="cc-acs">${cadPriHtml(p)}${cadMaisHtml(p)}</div></div>`).join("")}</div>`
+    :`<div class="cad-vazio"><p>Nenhum cadastro com esses filtros.</p>${cadNAtivos()?`<button type="button" class="btn sec" onclick="cadLimpar()">Limpar filtros</button>`:""}</div>`}
+    ${pag}`;
   if(CAD._foco){ CAD._foco=0; const i=$("#cadQ"); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
+  else if(fsel) cadFocoDepois($("#cadBox"),fsel);
+  if(CAD.dd&&CAD._ddFoco!==CAD.dd){ CAD._ddFoco=CAD.dd; const p=$(`.cad-dd[data-dd="${CAD.dd}"] .cad-dd-p`); const a=p&&(p.querySelector(".cad-chip.on")||p.querySelector(".cad-chip")); if(a) a.focus(); }
+  if(!CAD.dd) CAD._ddFoco="";
+  cadFixar();
 }
+/* busca + filtros fixos no topo ao rolar. position:sticky não pega aqui (html/body com overflow-x:hidden viram caixa de
+   rolagem), então a barra vira position:fixed enquanto o topo da lista está acima da tela e o painel ainda está à vista */
+function cadFixar(){ const l=$(".cad-barra-lugar"), b=l&&l.firstElementChild, pn=$("#cadPanel"); if(!b) return;
+  const r=l.getBoundingClientRect(), h=b.offsetHeight, pr=pn.getBoundingClientRect(), fixa=r.width>0&&r.top<0&&pr.bottom>h+60;
+  if(fixa){ b.classList.add("fixa"); b.style.left=r.left+"px"; b.style.width=r.width+"px"; l.style.height=h+"px"; }
+  else if(b.classList.contains("fixa")){ b.classList.remove("fixa"); b.style.left=b.style.width=l.style.height=""; } }
+window.addEventListener("scroll",()=>{ if(CAD._fx) return; CAD._fx=requestAnimationFrame(()=>{ CAD._fx=0; cadFixar(); }); },{passive:true});
+window.addEventListener("resize",()=>cadFixar(),{passive:true});
 /* um cadastro que não está na página aberta (ex.: "Quem entrou" de um convite) */
 async function cadUm(uid){ let p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]; if(p) return p;
   const r=await sbc.rpc("adm_cadastros",{p_user:uid}); p=((r.data&&r.data.linhas)||[])[0]; if(p){ CAD.extra=CAD.extra||{}; CAD.extra[uid]=p; } return p; }
 /* ---- situação de cada cadastro na lista (painel-cad) ----
    docs_falta / ndocs_ok vêm do banco (95); com o banco ainda na 89, saem de "falta" (mesmos nomes) */
 const CAD_DOC_NOMES=["Selfie","CNH","Documento com foto do responsável","Documento do veículo","Registro ANTT","Cartão CNPJ ou contrato social"];
-const CAD_FILTROS=[["","Todas as situações"],["pendente","Em análise"],["aprovado_ok","Aprovados completos"],["aprovado_pend","Aprovados com pendência"],["sem_docs","Aprovados sem documento obrigatório"],["aprovado","Aprovados (todos)"],["faltando","Com algo faltando (qualquer situação)"],["recusado","Recusados"],["bloqueado","Bloqueados"]];
 function cadDocsFalta(p){ return Array.isArray(p.docs_falta)?p.docs_falta:cadFaltando(p).filter(x=>CAD_DOC_NOMES.includes(x)); }
 function cadDadosFalta(p){ const d=cadDocsFalta(p); return cadFaltando(p).filter(x=>!d.includes(x)); }
 const cadSemDocs=p=>p.status==="aprovado"&&!p.equipe&&cadDocsFalta(p).length>0;

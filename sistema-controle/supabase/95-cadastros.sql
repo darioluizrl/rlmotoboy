@@ -3,7 +3,8 @@
 -- Não muda regra de negócio (quem pode pegar frete continua igual). Só acrescenta ao jsonb de adm_cadastros —
 -- todas as chaves antigas continuam lá com o mesmo significado (o app antigo usa ndocs/ndocs_nec/falta/kpis).
 --
--- Custo medido no espelho (10 mil cadastros, dono, 1ª página): ~85 ms na 89 → ~110 ms aqui.
+-- Custo medido no espelho (10 mil cadastros, dono, 1ª página): ~85 ms na 89 → ~110 ms na 1ª rodada da 95 → ~125–140 ms
+-- com os filtros e as contagens da 2ª rodada (testes/cadastros-medir.sql; com filtros que cortam a lista, ~120 ms).
 --
 -- O que muda:
 --   1. Contadores que SOMAM O TOTAL. Antes "Aprovados" (18) e "Com pendência" (8) contavam o mesmo cadastro duas vezes.
@@ -19,6 +20,18 @@
 --   4. perm: o que quem chamou pode fazer na lista — {bloquear, excluir}. Dono sempre true; admin segue
 --      config_sistema 'permissoes' (admin_bloquear / admin_excluir; sem a chave = true, igual a _perm_admin da 50).
 --      É só para a tela esconder os botões: bloquear_cadastro/excluir_cadastro continuam conferindo no banco.
+--   5. (2ª rodada) Filtros combinados, sem mudar a assinatura (o teste admin.sql confere a assinatura da 89):
+--      p_filtro pode ser um texto simples (como antes) OU um objeto JSON (texto começando com "{"):
+--        {"s": situação (mesmos valores de antes), "f": ["selfie","cnh","veiculo","validade","pix","dados","cnpj"] (o que falta),
+--         "v": ["moto","carro","utilitario","caminhao"], "c": ["São Paulo", ...] (cidade, sem diferença de maiúscula/espaços),
+--         "d": 7 | 30 (cadastrados nos últimos N dias), "o": "novos" | "antigos" | "nome" | "pend" (ordem)}
+--      Dentro de um grupo vale QUALQUER um (ou); entre grupos, TODOS (e). Uma chave que não existe = sem filtro.
+--      Com o banco ainda na 89 um p_filtro JSON não casa com nada (total 0) — o site só manda JSON depois de ver "contagens".
+--      Resposta ganha "contagens" (cada grupo contado com TODOS os outros filtros aplicados, menos o dele mesmo):
+--        sit {todos, pendente, aprovado_ok, aprovado_pend, recusado, bloqueado, aprovado, faltando, sem_docs},
+--        falta {selfie, cnh, veiculo, validade, pix, dados, cnpj}, veic {moto, carro, utilitario, caminhao},
+--        cid [{c, n}] (até 40 cidades, mais cadastros primeiro), tipos {'' , motoboy, ...}, periodo {"7", "30", "tudo"}
+--      e "filtros" (o que o banco entendeu). kpis/tipos antigos continuam sobre a base inteira, como antes.
 begin;
 
 -- Lista de cadastros paginada (parte da versão da 89; mesmas entradas, mesmas chaves de saída + as novas acima).
@@ -31,8 +44,18 @@ declare
   pul int := greatest(coalesce(p_offset, 0), 0);
   q text := nullif(btrim(coalesce(p_q, '')), ''); qd text := regexp_replace(coalesce(p_q, ''), '\D', '', 'g');
   so_um boolean := p_user is not null or p_convite is not null;
+  fj jsonb; sit text := p_filtro; ff text[]; fv text[]; fc text[]; fd int; ord text := 'novos';
 begin
   if not public.is_admin() then raise exception 'Apenas administradores'; end if;
+  if left(btrim(coalesce(p_filtro, '')), 1) = '{' then
+    begin fj := p_filtro::jsonb; exception when others then raise exception 'Filtro inválido'; end;
+    sit := nullif(fj->>'s', '');
+    select array_agg(x) into ff from jsonb_array_elements_text(case when jsonb_typeof(fj->'f') = 'array' then fj->'f' else '[]' end) x;
+    select array_agg(x) into fv from jsonb_array_elements_text(case when jsonb_typeof(fj->'v') = 'array' then fj->'v' else '[]' end) x;
+    select array_agg(lower(btrim(x))) into fc from jsonb_array_elements_text(case when jsonb_typeof(fj->'c') = 'array' then fj->'c' else '[]' end) x;
+    fd := case when (fj->>'d') ~ '^\d{1,4}$' and (fj->>'d')::int > 0 then (fj->>'d')::int end;
+    ord := case when fj->>'o' in ('novos', 'antigos', 'nome', 'pend') then fj->>'o' else 'novos' end;
+  end if;
   dono := public.is_dono();
   ver_tudo := dono or public.tem_permissao('ver_ocorrencias');
   select c.valor into pm from public.config_sistema c where c.chave = 'permissoes';
@@ -57,27 +80,45 @@ begin
     from public.perfis p left join d on d.user_id = p.user_id
     where (ver_tudo or p.user_id = eu) and (p_user is null or p.user_id = p_user)
       and (p_convite is null or p.convite = p_convite)
-  ), base as (
-    -- só os documentos de "falta" (o resto de "falta" é dado: PIX, cidade, placa…); array_remove mantém a ordem
-    select b0.*, array_remove(array[case when 'Selfie' = any(b0.falta) then 'Selfie' end,
-                                    case when 'CNH' = any(b0.falta) then 'CNH' end,
-                                    case when 'Documento com foto do responsável' = any(b0.falta) then 'Documento com foto do responsável' end,
-                                    case when 'Documento do veículo' = any(b0.falta) then 'Documento do veículo' end,
-                                    case when 'Registro ANTT' = any(b0.falta) then 'Registro ANTT' end,
-                                    case when 'Cartão CNPJ ou contrato social' = any(b0.falta) then 'Cartão CNPJ ou contrato social' end], null) as docs_falta
-    from b0
+  ), m as materialized (
+    -- uma coluna por grupo de filtro (m_*): a lista usa todas; as contagens de cada grupo usam todas menos a dele
+    select b.*, x.*,
+           lower(btrim(coalesce(b.cidade, ''))) as cid_k,
+           public._cad_tipo_tem(p_tipo, b.recebe, b.envia, b.pessoa, b.equipe, b.veiculo) as m_tipo,
+           (coalesce(sit, '') = ''
+            or (sit = 'faltando' and cardinality(b.falta) > 0)
+            or (sit = 'aprovado_ok' and b.status = 'aprovado' and cardinality(b.falta) = 0)
+            or (sit = 'aprovado_pend' and b.status = 'aprovado' and cardinality(b.falta) > 0)
+            or (sit = 'sem_docs' and b.status = 'aprovado' and cardinality(x.docs_falta) > 0)
+            or b.status = sit) as m_sit,
+           (q is null or b.nome ilike '%' || q || '%' or coalesce(b.marca_nome, '') ilike '%' || q || '%' or coalesce(b.email, '') ilike '%' || q || '%'
+            or coalesce(b.cidade, '') ilike '%' || q || '%' or replace(coalesce(b.placa, ''), '-', '') ilike '%' || replace(q, '-', '') || '%'
+            or (length(qd) >= 4 and q !~ '[[:alpha:]]' and (b.telefone like '%' || qd || '%' or b.documento like '%' || qd || '%'))) as m_q,
+           (ff is null or ('selfie' = any(ff) and x.fa_selfie) or ('cnh' = any(ff) and x.fa_cnh) or ('veiculo' = any(ff) and x.fa_veiculo)
+            or ('validade' = any(ff) and x.fa_validade) or ('pix' = any(ff) and x.fa_pix) or ('dados' = any(ff) and x.fa_dados)
+            or ('cnpj' = any(ff) and x.fa_cnpj)) as m_falta,
+           (fv is null or b.veiculo = any(fv)) as m_veic,
+           (fc is null or lower(btrim(coalesce(b.cidade, ''))) = any(fc)) as m_cid,
+           (fd is null or b.criado_em >= now() - make_interval(days => fd)) as m_dias
+    from b0 b cross join lateral (select
+           -- só os documentos de "falta" (o resto de "falta" é dado: PIX, cidade, placa…); array_remove mantém a ordem
+           array_remove(array[case when 'Selfie' = any(b.falta) then 'Selfie' end,
+                              case when 'CNH' = any(b.falta) then 'CNH' end,
+                              case when 'Documento com foto do responsável' = any(b.falta) then 'Documento com foto do responsável' end,
+                              case when 'Documento do veículo' = any(b.falta) then 'Documento do veículo' end,
+                              case when 'Registro ANTT' = any(b.falta) then 'Registro ANTT' end,
+                              case when 'Cartão CNPJ ou contrato social' = any(b.falta) then 'Cartão CNPJ ou contrato social' end], null) as docs_falta,
+           -- grupos do "O que falta" (chips da tela)
+           (b.falta && array['Selfie']) as fa_selfie,
+           (b.falta && array['CNH', 'Documento com foto do responsável']) as fa_cnh,
+           (b.falta && array['Documento do veículo', 'Registro ANTT']) as fa_veiculo,
+           (b.falta && array['Validade da CNH', 'CNH vencida']) as fa_validade,
+           (b.falta && array['Chave PIX', 'Titular do PIX', 'Banco do PIX']) as fa_pix,
+           (b.falta && array['Nome', 'CPF', 'CNPJ', 'WhatsApp', 'Cidade', 'Veículo', 'Placa', 'Modelo do veículo']) as fa_dados,
+           (b.falta && array['Cartão CNPJ ou contrato social']) as fa_cnpj
+           offset 0) x   -- offset 0: calcula uma vez por linha (sem copiar as expressões para cada uso)
   ), f as (
-    select b.* from base b
-    where public._cad_tipo_tem(p_tipo, b.recebe, b.envia, b.pessoa, b.equipe, b.veiculo)
-      and (coalesce(p_filtro, '') = ''
-           or (p_filtro = 'faltando' and cardinality(b.falta) > 0)
-           or (p_filtro = 'aprovado_ok' and b.status = 'aprovado' and cardinality(b.falta) = 0)
-           or (p_filtro = 'aprovado_pend' and b.status = 'aprovado' and cardinality(b.falta) > 0)
-           or (p_filtro = 'sem_docs' and b.status = 'aprovado' and cardinality(b.docs_falta) > 0)
-           or b.status = p_filtro)
-      and (q is null or b.nome ilike '%' || q || '%' or coalesce(b.marca_nome, '') ilike '%' || q || '%' or coalesce(b.email, '') ilike '%' || q || '%'
-           or coalesce(b.cidade, '') ilike '%' || q || '%' or replace(coalesce(b.placa, ''), '-', '') ilike '%' || replace(q, '-', '') || '%'
-           or (length(qd) >= 4 and q !~ '[[:alpha:]]' and (b.telefone like '%' || qd || '%' or b.documento like '%' || qd || '%')))
+    select * from m where m_tipo and m_sit and m_q and m_falta and m_veic and m_cid and m_dias
   )
   select jsonb_build_object(
     'total', (select count(*) from f),
@@ -90,10 +131,36 @@ begin
         'faltando', count(*) filter (where cardinality(falta) > 0),
         'aprovado_ok', count(*) filter (where status = 'aprovado' and cardinality(falta) = 0),
         'aprovado_pend', count(*) filter (where status = 'aprovado' and cardinality(falta) > 0),
-        'aprovado_sem_docs', count(*) filter (where status = 'aprovado' and cardinality(docs_falta) > 0)) from base) end,
-    'tipos', case when so_um then null else (select jsonb_object_agg(t, (select count(*) from base b where public._cad_tipo_tem(t, b.recebe, b.envia, b.pessoa, b.equipe, b.veiculo)))
-        from unnest(array['', 'motoboy', 'motorista', 'empresa', 'pessoa', 'ambos', 'equipe']) t) end,
-    'convites', case when so_um then null else coalesce((select jsonb_object_agg(convite, n) from (select convite, count(*) n from base where convite is not null group by convite) c), '{}'::jsonb) end,
+        'aprovado_sem_docs', count(*) filter (where status = 'aprovado' and cardinality(docs_falta) > 0)) from m) end,
+    'tipos', case when so_um then null else (select jsonb_build_object('', count(*), 'motoboy', count(*) filter (where public._cad_tipo_tem('motoboy', recebe, envia, pessoa, equipe, veiculo)), 'motorista', count(*) filter (where public._cad_tipo_tem('motorista', recebe, envia, pessoa, equipe, veiculo)), 'empresa', count(*) filter (where public._cad_tipo_tem('empresa', recebe, envia, pessoa, equipe, veiculo)), 'pessoa', count(*) filter (where public._cad_tipo_tem('pessoa', recebe, envia, pessoa, equipe, veiculo)), 'ambos', count(*) filter (where public._cad_tipo_tem('ambos', recebe, envia, pessoa, equipe, veiculo)), 'equipe', count(*) filter (where public._cad_tipo_tem('equipe', recebe, envia, pessoa, equipe, veiculo))) from m) end,
+    'convites', case when so_um then null else coalesce((select jsonb_object_agg(convite, n) from (select convite, count(*) n from m where convite is not null group by convite) c), '{}'::jsonb) end,
+    'filtros', jsonb_build_object('s', coalesce(sit, ''), 'f', coalesce(to_jsonb(ff), '[]'), 'v', coalesce(to_jsonb(fv), '[]'), 'c', coalesce(to_jsonb(fc), '[]'),
+                                  'd', fd, 'o', ord),
+    'contagens', case when so_um then null else jsonb_build_object(
+      'sit', (select jsonb_build_object('todos', count(*),
+          'pendente', count(*) filter (where status = 'pendente'), 'aprovado', count(*) filter (where status = 'aprovado'),
+          'recusado', count(*) filter (where status = 'recusado'), 'bloqueado', count(*) filter (where status = 'bloqueado'),
+          'faltando', count(*) filter (where cardinality(falta) > 0),
+          'aprovado_ok', count(*) filter (where status = 'aprovado' and cardinality(falta) = 0),
+          'aprovado_pend', count(*) filter (where status = 'aprovado' and cardinality(falta) > 0),
+          'sem_docs', count(*) filter (where status = 'aprovado' and cardinality(docs_falta) > 0))
+        from m where m_tipo and m_q and m_falta and m_veic and m_cid and m_dias),
+      'falta', (select jsonb_build_object('selfie', count(*) filter (where fa_selfie), 'cnh', count(*) filter (where fa_cnh),
+          'veiculo', count(*) filter (where fa_veiculo), 'validade', count(*) filter (where fa_validade), 'pix', count(*) filter (where fa_pix),
+          'dados', count(*) filter (where fa_dados), 'cnpj', count(*) filter (where fa_cnpj))
+        from m where m_tipo and m_sit and m_q and m_veic and m_cid and m_dias),
+      'veic', (select jsonb_build_object('moto', count(*) filter (where veiculo = 'moto'), 'carro', count(*) filter (where veiculo = 'carro'),
+          'utilitario', count(*) filter (where veiculo = 'utilitario'), 'caminhao', count(*) filter (where veiculo = 'caminhao'))
+        from m where m_tipo and m_sit and m_q and m_falta and m_cid and m_dias),
+      'cid', coalesce((select jsonb_agg(jsonb_build_object('c', c, 'n', n) order by n desc, c) from (
+          -- nome mais usado de cada cidade (sem diferença de maiúscula/espaços); as escolhidas entram mesmo fora das 40
+          select mode() within group (order by btrim(cidade)) c, count(*) n, cid_k from m
+          where cid_k <> '' and m_tipo and m_sit and m_q and m_falta and m_veic and m_dias group by cid_k
+          order by (fc is not null and cid_k = any(fc)) desc, count(*) desc, cid_k limit 40) x), '[]'::jsonb),
+      'tipos', (select jsonb_build_object('', count(*), 'motoboy', count(*) filter (where public._cad_tipo_tem('motoboy', recebe, envia, pessoa, equipe, veiculo)), 'motorista', count(*) filter (where public._cad_tipo_tem('motorista', recebe, envia, pessoa, equipe, veiculo)), 'empresa', count(*) filter (where public._cad_tipo_tem('empresa', recebe, envia, pessoa, equipe, veiculo)), 'pessoa', count(*) filter (where public._cad_tipo_tem('pessoa', recebe, envia, pessoa, equipe, veiculo)), 'ambos', count(*) filter (where public._cad_tipo_tem('ambos', recebe, envia, pessoa, equipe, veiculo)), 'equipe', count(*) filter (where public._cad_tipo_tem('equipe', recebe, envia, pessoa, equipe, veiculo))) from m where m_sit and m_q and m_falta and m_veic and m_cid and m_dias),
+      'periodo', (select jsonb_build_object('7', count(*) filter (where criado_em >= now() - interval '7 days'),
+          '30', count(*) filter (where criado_em >= now() - interval '30 days'), 'tudo', count(*))
+        from m where m_tipo and m_sit and m_q and m_falta and m_veic and m_cid)) end,
     'linhas', coalesce((select jsonb_agg(jsonb_build_object(
         'user_id', z.user_id, 'nome', z.nome, 'email', z.email, 'tipo', z.tipo, 'pessoa', z.pessoa, 'documento', z.documento,
         'telefone', z.telefone, 'cidade', z.cidade, 'veiculo', z.veiculo, 'placa', z.placa, 'modelo', z.modelo, 'cnh_validade', z.cnh_validade,
@@ -102,8 +169,10 @@ begin
         'criado_em', z.criado_em, 'atualizado_em', z.atualizado_em, 'envia', z.envia, 'recebe', z.recebe, 'equipe', z.equipe,
         'bloqueado_ate', z.bloqueado_ate, 'bloqueio_motivo', z.bloqueio_motivo, 'ndocs', z.ndocs, 'ndocs_nec', z.ndocs_nec, 'falta', to_jsonb(z.falta),
         'ndocs_ok', z.ndocs_ok, 'docs_falta', to_jsonb(z.docs_falta))
-        order by z.criado_em desc, z.user_id)
-      from (select * from f order by criado_em desc, user_id limit lim offset pul) z), '[]'::jsonb)
+        order by z.k1 asc nulls last, z.k2 desc nulls last, z.k3 asc nulls last, z.k4 desc nulls last, z.user_id)
+      from (select f.*, case when ord = 'nome' then lower(f.nome) end k1, case when ord = 'pend' then cardinality(f.falta) end k2,
+                   case when ord = 'antigos' then f.criado_em end k3, case when ord <> 'antigos' then f.criado_em end k4
+            from f order by k1 asc nulls last, k2 desc nulls last, k3 asc nulls last, k4 desc nulls last, user_id limit lim offset pul) z), '[]'::jsonb)
   ) into r;
   return r;
 end $function$;

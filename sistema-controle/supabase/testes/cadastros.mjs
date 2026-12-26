@@ -2,7 +2,8 @@
    Roda: node sistema-controle/supabase/testes/cadastros.mjs [raiz] [--prints DIR]   (na raiz do repositório, depois de node build.js)
    Precisa de playwright (/opt/node-tools) e @sparticuz/chromium (/home/user/render). Termina com código 1 se algo falhar.
    O modo demo não tem adm_cadastros: o teste simula aqui a função da migração 95 (mesmas chaves de saída; nada vai a banco nenhum).
-   --prints DIR  só tira os prints (dono, celular 390×844 e computador 1366×768) em DIR e não confere nada (serve para o "antes"). */
+   --prints DIR  só tira os prints (dono, celular 390×844 e computador 1366×768) em DIR e não confere nada.
+   2ª rodada (filtros): o que falta, veículo, cidade, período e ordem vão ao "banco" em p_filtro JSON; folha de filtros no celular. */
 import http from 'http'; import fs from 'fs'; import path from 'path';
 import chromium from '/home/user/render/node_modules/@sparticuz/chromium/build/index.js';
 import { chromium as pw } from '/opt/node-tools/node_modules/playwright/index.mjs';
@@ -45,9 +46,26 @@ function adm_cadastros(db,a){
       bloqueado_ate:status==="bloqueado"?new Date(+h+3*864e5).toISOString():null,bloqueio_motivo:status==="bloqueado"?"Atraso repetido":null,
       ndocs:new Set(docs).size,ndocs_nec:req.length,ndocs_ok:req.filter(t=>docs.includes(t)).length,falta,docs_falta}; });
   const tipoTem=(t,b)=>!t||(t==="motoboy"?b.recebe&&(!b.veiculo||b.veiculo==="moto"):t==="motorista"?b.recebe&&b.veiculo&&b.veiculo!=="moto":t==="empresa"?b.envia&&b.pessoa==="pj":t==="pessoa"?b.envia&&b.pessoa!=="pj":t==="ambos"?b.envia&&b.recebe:t==="equipe"?b.equipe:true);
-  const ap=b=>b.status==="aprovado", fl=a.p_filtro||"";
-  const f=base.filter(b=>tipoTem(a.p_tipo,b)&&(!fl||(fl==="faltando"&&b.falta.length)||(fl==="aprovado_ok"&&ap(b)&&!b.falta.length)||(fl==="aprovado_pend"&&ap(b)&&b.falta.length)||(fl==="sem_docs"&&ap(b)&&b.docs_falta.length)||b.status===fl)
-    &&(!a.p_q||(b.nome+" "+b.cidade).toLowerCase().includes(String(a.p_q).toLowerCase()))&&(!a.p_user||b.user_id===a.p_user));
+  const ap=b=>b.status==="aprovado";
+  /* p_filtro: texto simples (como antes) ou JSON (2ª rodada) — mesma regra da 95 */
+  let fl=a.p_filtro||"", J=null; if(!db.__sem95&&String(fl).trim().startsWith("{")){ J=JSON.parse(fl); fl=J.s||""; }
+  const ff=J&&J.f&&J.f.length?J.f:null, fv=J&&J.v&&J.v.length?J.v:null, fc=J&&J.c&&J.c.length?J.c.map(x=>x.trim().toLowerCase()):null, fd=J&&J.d>0?J.d:null, ord=J&&["novos","antigos","nome","pend"].includes(J.o)?J.o:"novos";
+  const G={selfie:["Selfie"],cnh:["CNH","Documento com foto do responsável"],veiculo:["Documento do veículo","Registro ANTT"],validade:["Validade da CNH","CNH vencida"],pix:["Chave PIX","Titular do PIX","Banco do PIX"],dados:["Nome","CPF","CNPJ","WhatsApp","Cidade","Veículo","Placa","Modelo do veículo"],cnpj:["Cartão CNPJ ou contrato social"]};
+  const tem=(b,g)=>b.falta.some(x=>G[g].includes(x));
+  const sitOk=(s,b)=>!s||(s==="faltando"&&b.falta.length)||(s==="aprovado_ok"&&ap(b)&&!b.falta.length)||(s==="aprovado_pend"&&ap(b)&&b.falta.length)||(s==="sem_docs"&&ap(b)&&b.docs_falta.length)||b.status===s;
+  const M=b=>({tipo:tipoTem(a.p_tipo,b),sit:!!sitOk(fl,b),q:!a.p_q||(b.nome+" "+b.cidade).toLowerCase().includes(String(a.p_q).toLowerCase()),
+    falta:!ff||ff.some(g=>G[g]&&tem(b,g)),veic:!fv||fv.includes(b.veiculo),cid:!fc||fc.includes((b.cidade||"").trim().toLowerCase()),dias:!fd||new Date(b.criado_em)>=new Date(h-fd*864e5),user:!a.p_user||b.user_id===a.p_user});
+  const menos=(b,k)=>{ const m=M(b); return Object.entries(m).every(([kk,v])=>kk===k||v); };
+  const f=base.filter(b=>menos(b,null)).sort((x,y)=>ord==="nome"?x.nome.toLowerCase().localeCompare(y.nome.toLowerCase()):ord==="pend"?(y.falta.length-x.falta.length)||(y.criado_em<x.criado_em?-1:1):ord==="antigos"?(x.criado_em<y.criado_em?-1:1):(y.criado_em<x.criado_em?-1:1));
+  const cnt=(k,fn)=>base.filter(b=>menos(b,k)&&fn(b)).length;
+  const cidM={}; base.filter(b=>menos(b,"cid")&&(b.cidade||"").trim()).forEach(b=>{ const k=b.cidade.trim().toLowerCase(); (cidM[k]=cidM[k]||{c:b.cidade.trim(),n:0}).n++; });
+  const contagens={sit:{todos:cnt("sit",()=>1),pendente:cnt("sit",b=>b.status==="pendente"),aprovado:cnt("sit",ap),recusado:cnt("sit",b=>b.status==="recusado"),bloqueado:cnt("sit",b=>b.status==="bloqueado"),
+      faltando:cnt("sit",b=>b.falta.length),aprovado_ok:cnt("sit",b=>ap(b)&&!b.falta.length),aprovado_pend:cnt("sit",b=>ap(b)&&b.falta.length),sem_docs:cnt("sit",b=>ap(b)&&b.docs_falta.length)},
+    falta:Object.fromEntries(Object.keys(G).map(g=>[g,cnt("falta",b=>tem(b,g))])),
+    veic:Object.fromEntries(["moto","carro","utilitario","caminhao"].map(v=>[v,cnt("veic",b=>b.veiculo===v)])),
+    cid:Object.values(cidM).sort((x,y)=>y.n-x.n||x.c.localeCompare(y.c)).slice(0,40),
+    tipos:Object.fromEntries(["","motoboy","motorista","empresa","pessoa","ambos","equipe"].map(t=>[t,cnt("tipo",b=>tipoTem(t,b))])),
+    periodo:{"7":cnt("dias",b=>new Date(b.criado_em)>=new Date(h-7*864e5)),"30":cnt("dias",b=>new Date(b.criado_em)>=new Date(h-30*864e5)),tudo:cnt("dias",()=>1)}};
   const u=db.session&&db.session.user, dono=!!u&&db.membros.some(m=>m.user_id===u.id&&m.papel==="dono");
   const pm=((db.config_sistema||[]).find(c=>c.chave==="permissoes")||{}).valor||{};
   const n=fn=>base.filter(fn).length, so=!!(a.p_user||a.p_convite);
@@ -61,19 +79,21 @@ function adm_cadastros(db,a){
       faltando:n(b=>b.falta.length),aprovado_ok:n(b=>ap(b)&&!b.falta.length),aprovado_pend:n(b=>ap(b)&&b.falta.length),aprovado_sem_docs:n(b=>ap(b)&&b.docs_falta.length)},
     tipos:so?null:Object.fromEntries(["","motoboy","motorista","empresa","pessoa","ambos","equipe"].map(t=>[t,n(b=>tipoTem(t,b))])),
     convites:{"P-H5ABG3":base.length},
+    filtros:{s:fl,f:ff||[],v:fv||[],c:fc||[],d:fd,o:ord}, contagens:so?null:contagens,
     linhas:f.slice(a.p_offset||0,(a.p_offset||0)+(a.p_limite||50))};
 }
 const EXTRA=`adm_cadastros:${adm_cadastros.toString()},\n`;
-const AUDIT=`(()=>{ const lum=c=>{ const m=c.match(/[\\d.]+/g); if(!m) return null; let [r,g,b,a]=m.map(Number); if(a===undefined)a=1; const f=v=>{v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}; return {L:.2126*f(r)+.7152*f(g)+.0722*f(b),a}; };
+const AUDIT_DE=sel=>`(()=>{ const lum=c=>{ const m=c.match(/[\\d.]+/g); if(!m) return null; let [r,g,b,a]=m.map(Number); if(a===undefined)a=1; const f=v=>{v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}; return {L:.2126*f(r)+.7152*f(g)+.0722*f(b),a}; };
  const bgOf=el=>{ while(el){ const s=getComputedStyle(el); const c=lum(s.backgroundColor); if(s.backgroundImage&&s.backgroundImage!=='none'&&!el.classList.contains('tbl-wrap')) return null; if(c&&c.a>0.9) return c; el=el.parentElement; } return lum('rgb(255,255,255)'); };
- let n=0, ex=[]; document.querySelectorAll('#cadPanel *').forEach(el=>{ const r=el.getBoundingClientRect(), s=getComputedStyle(el); if(!r.width||!r.height||s.visibility==='hidden'||s.display==='none') return;
+ let n=0, ex=[]; document.querySelectorAll('${sel} *').forEach(el=>{ const r=el.getBoundingClientRect(), s=getComputedStyle(el); if(!r.width||!r.height||s.visibility==='hidden'||s.display==='none') return;
   if(![...el.childNodes].some(x=>x.nodeType===3&&x.textContent.trim().length>1)) return;
   const fg=lum(s.color), bg=bgOf(el); if(!fg||!bg) return; const hi=Math.max(fg.L,bg.L), lo=Math.min(fg.L,bg.L), k=(hi+.05)/(lo+.05), fs=parseFloat(s.fontSize);
   const need=(fs>=24||(+s.fontWeight>=700&&fs>=18.66))?3:4.5; if(k<need-0.05){ n++; ex.push(el.textContent.trim().slice(0,30)+' '+k.toFixed(2)); } }); return {n,ex:ex.slice(0,5)}; })()`;
+const AUDIT=AUDIT_DE('#cadPanel');
 let falhas=0; const ok=(c,m)=>{ console.log((c?'OK   ':'FALHA ')+m); if(!c) falhas++; };
 /* um navegador por janela: no chromium de processo único, fechar um contexto derruba o navegador */
 const EXE=await chromium.executablePath();
-async function abrir(user,w,h,semExcluir,sem95){
+async function abrir(user,w,h,semExcluir,sem95,sessao){
   const br=await pw.launch({ executablePath: EXE, args: chromium.args, headless:true });
   const ctx=await br.newContext({viewport:{width:w,height:h}}); ctx.close=()=>br.close(); const p=await ctx.newPage(); const erros=[];
   p.on('pageerror',e=>erros.push(e.message)); p.on('console',m=>{ if(m.type()==='error'&&!/Failed to load resource|ERR_FAILED|net::/.test(m.text())) erros.push('console: '+m.text()); });
@@ -84,28 +104,34 @@ async function abrir(user,w,h,semExcluir,sem95){
     if(!db.users.find(u=>u.id==='adm')){ db.users.push({id:'adm',email:'admin@demo.soltoupegou'}); db.membros.push({user_id:'adm',email:'admin@demo.soltoupegou',papel:'admin',ativo:true,permissoes:{ver_ocorrencias:true}}); }
     db.config_sistema=(db.config_sistema||[]).filter(c=>c.chave!=='permissoes'); db.config_sistema.push({chave:'permissoes',valor:{admin_bloquear:true,admin_excluir:!sem}});
     localStorage.setItem('__demodb',JSON.stringify(db)); }, [!!semExcluir,!!sem95]);
+  if(sessao) await p.evaluate(v=>sessionStorage.setItem('rl_cad_f',v), JSON.stringify(sessao));
   await p.goto(BASE+'?demo_u='+user); await p.waitForTimeout(2500);
   await p.evaluate(()=>show('equipe')); await p.waitForTimeout(1500);
   return {p,ctx,erros};
 }
 async function prints(dir){
   fs.mkdirSync(dir,{recursive:true});
-  for(const [nome,w,h] of [['celular',390,844],['computador',1366,768]]){
-    const {p,ctx}=await abrir('dono',w,h);
+  { const {p,ctx}=await abrir('dono',390,844);
     await p.evaluate(()=>{ const el=document.querySelector('#cadPanel'); if(el) el.scrollIntoView({block:'start'}); }); await p.waitForTimeout(400);
-    await p.screenshot({path:path.join(dir,`cadastros-dono-${nome}.png`)});
-    /* a lista de cadastros em si (a parte de baixo do painel, depois dos convites) */
-    await p.evaluate(()=>{ const el=document.querySelector('.cad-kpis'); if(el) el.scrollIntoView({block:'start'}); window.scrollBy(0,-60); }); await p.waitForTimeout(400);
-    await p.screenshot({path:path.join(dir,`cadastros-dono-${nome}-lista.png`)});
-    if(nome==='celular') await p.screenshot({path:path.join(dir,`cadastros-dono-${nome}-inteiro.png`),fullPage:true});
-    /* depois: menu "⋯" e a confirmação de excluir (no "antes" não existem) */
-    if(await p.evaluate(()=>typeof cadMenu==='function')){
-      await p.evaluate(()=>cadMenu('c-2')); await p.waitForTimeout(400); await p.screenshot({path:path.join(dir,`cadastros-dono-${nome}-menu.png`)});
-      await p.evaluate(()=>cadExcluir('c-2')); await p.waitForTimeout(400); await p.screenshot({path:path.join(dir,`cadastros-dono-${nome}-excluir.png`)});
-      await p.evaluate(()=>{ closeModal(); cadAbrir('c-2'); }); await p.waitForTimeout(800); await p.screenshot({path:path.join(dir,`cadastros-dono-${nome}-detalhe.png`)});
-      await p.evaluate(()=>closeModal()); }
-    await ctx.close();
-  }
+    await p.screenshot({path:path.join(dir,'cadastros-dono-celular-lista.png')});
+    await p.screenshot({path:path.join(dir,'cadastros-dono-celular-inteiro.png'),fullPage:true});
+    await p.evaluate(()=>window.scrollBy(0,900)); await p.waitForTimeout(400);
+    await p.screenshot({path:path.join(dir,'cadastros-dono-celular-rolando.png')});
+    if(await p.evaluate(()=>typeof cadFolhaAbrir==='function')){
+      await p.evaluate(()=>{ cadFolhaAbrir(); }); await p.waitForTimeout(300);
+      await p.evaluate(()=>cadAlternar('falta','selfie')); await p.waitForTimeout(900);
+      await p.screenshot({path:path.join(dir,'cadastros-dono-celular-filtros.png')});
+      await p.evaluate(()=>cadFolhaFechar()); await p.waitForTimeout(700);
+      await p.evaluate(()=>{ const el=document.querySelector('#cadPanel'); if(el) el.scrollIntoView({block:'start'}); }); await p.waitForTimeout(300);
+      await p.screenshot({path:path.join(dir,'cadastros-dono-celular-filtrado.png')}); }
+    await ctx.close(); }
+  { const {p,ctx}=await abrir('dono',1366,768);
+    if(await p.evaluate(()=>typeof cadAlternar==='function')){ await p.evaluate(()=>cadAlternar('falta','selfie')); await p.waitForTimeout(500); await p.evaluate(()=>cadAlternar('veic','moto')); await p.waitForTimeout(800); }
+    await p.evaluate(()=>{ const el=document.querySelector('.cad-tit'); if(el) el.scrollIntoView({block:'start'}); window.scrollBy(0,-20); }); await p.waitForTimeout(400);
+    await p.screenshot({path:path.join(dir,'cadastros-dono-computador-lista.png')});
+    if(await p.evaluate(()=>typeof cadDd==='function')){ await p.evaluate(()=>{ document.querySelector('.cad-dd[data-dd="falta"] > button').click(); }); await p.waitForTimeout(400);
+      await p.screenshot({path:path.join(dir,'cadastros-dono-computador-o-que-falta.png')}); }
+    await ctx.close(); }
   console.log('prints em '+dir);
 }
 if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
@@ -117,7 +143,9 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   const todos=k.find(x=>x.k===''), soma=k.filter(x=>x.soma).reduce((s,x)=>s+x.n,0);
   ok(!!todos&&soma===todos.n&&k.filter(x=>x.soma).length>=5, `1 contadores somam o total (${k.filter(x=>x.soma).map(x=>x.n).join('+')} = ${soma} / Todos ${todos&&todos.n})`);
   ok(k.some(x=>x.k==='aprovado_ok')&&k.some(x=>x.k==='aprovado_pend'), `1 contadores "Aprovados completos" e "Aprovados com pendência" separados (${k.map(x=>x.txt).join(' | ')})`);
-  ok(await p.evaluate(()=>/soma/i.test((document.querySelector('.cad-kpi-nota')||{}).textContent||'')), '1 a regra dos contadores está escrita na tela');
+  ok(await p.evaluate(()=>document.getElementById('cadNota').hidden&&!!document.getElementById('cadNotaB')), '1 a nota dos contadores começa recolhida atrás do "ⓘ"');
+  await p.evaluate(()=>document.getElementById('cadNotaB').click()); await p.waitForTimeout(100);
+  ok(await p.evaluate(()=>{ const n=document.getElementById('cadNota'); return !n.hidden&&n.getBoundingClientRect().height>0&&/soma/i.test(n.textContent)&&document.getElementById('cadNotaB').getAttribute('aria-expanded')==='true'; }), '1 tocar no "ⓘ" mostra a regra dos contadores (aria-expanded)');
   const docs=await p.evaluate(()=>[...document.querySelectorAll('.cad-tab [data-docs]')].map(x=>x.dataset.docs.split('/').map(Number)));
   ok(docs.length>0&&docs.every(([a,n])=>a<=n), `2 docs nunca passam do necessário (${docs.map(d=>d.join('/')).join(' ')})`);
   ok(await p.evaluate(()=>{ const l=[...document.querySelectorAll('.cad-tab tr[data-uid]')].find(r=>r.textContent.includes('Guilherme Teixeira')); return !!l&&l.querySelector('[data-docs]').dataset.docs==='2/2'; }), '2 pessoa com comprovante opcional mostra 2/2 (antes 3/2)');
@@ -130,7 +158,8 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   await p.evaluate(()=>cadIr('filtro','aprovado_pend')); await p.waitForTimeout(700);
   const pend=await p.evaluate(()=>({n:document.querySelectorAll('.cad-tab tr[data-uid]').length,todos:[...document.querySelectorAll('.cad-tab tr[data-uid]')].every(r=>r.querySelector('.cad-alerta')),kpi:+(document.querySelector('.cad-kpis [data-k="aprovado_pend"]')||{dataset:{n:-1}}).dataset.n}));
   ok(pend.n>0&&pend.n===pend.kpi&&pend.todos, `3 filtro "Aprovados com pendência" lista só eles, todos com alerta (${pend.n} = contador ${pend.kpi})`);
-  ok(await p.evaluate(()=>[...document.querySelectorAll('#cadFiltroSel option')].some(o=>o.value==='sem_docs')), '3 filtro "Aprovados sem documento" na lista de filtros');
+  ok(await p.evaluate(()=>!document.querySelector('#cadPanel select')&&!!document.querySelector('.cad-kpis [data-k="sem_docs"][data-soma="0"]')&&!!document.querySelector('.cad-kpis [data-k="faltando"][data-soma="0"]')),
+    '3 situação só nos contadores (sem select duplicado); "Sem documento" e "Algo faltando" são atalhos fora da soma');
   await p.evaluate(()=>cadIr('filtro','')); await p.waitForTimeout(700);
   const soltos=await p.evaluate(()=>[...document.querySelectorAll('.cad-tab tr[data-uid], .cad-cards .cad-card')].filter(r=>[...r.querySelectorAll('button,a')].some(x=>/Bloquear|Excluir/.test(x.textContent)&&!/Desbloquear/.test(x.textContent))).length);
   ok(soltos===0, `4 Bloquear/Excluir não aparecem soltos nas linhas (${soltos} linha(s) com eles)`);
@@ -150,8 +179,57 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   await p.evaluate(()=>cadAbrir('c-2')); await p.waitForTimeout(800);
   ok(await p.evaluate(()=>/Aprovado sem documentos/.test(document.getElementById('modal').textContent)&&[...document.querySelectorAll('#modal a')].some(a=>/Pedir documento/.test(a.textContent))), '3 detalhe do cadastro mostra o alerta e "Pedir documento"');
   await p.evaluate(()=>closeModal());
+  /* ---- 2ª rodada: filtros (computador) ---- */
+  const nres=()=>p.evaluate(()=>+document.querySelector('.cad-nres').dataset.n);
+  const linhas=()=>p.evaluate(()=>[...document.querySelectorAll('.cad-tab tr[data-uid]')].map(r=>r.textContent.replace(/\s+/g,' ')));
+  const espera=()=>p.waitForTimeout(450);
+  ok(await p.evaluate(()=>{ const b=document.querySelector('.cad-barra'); return !!b&&['tipo','falta','veic','cid','dias','ord'].every(k=>b.querySelector(`.cad-dd[data-dd="${k}"]`))&&!!b.querySelector('#cadQ')&&getComputedStyle(document.getElementById('cadFiltrosB')).display==='none'; }),
+    'F computador: busca e filtros (tipo, o que falta, veículo, cidade, período, ordem) numa barra só; sem o botão "Filtros" do celular');
+  await p.click('.cad-dd[data-dd="falta"] > button'); await p.waitForTimeout(200);
+  const pop=await p.evaluate(()=>[...document.querySelectorAll('.cad-dd[data-dd="falta"] .cad-chip')].map(c=>({t:c.textContent,n:+(c.querySelector('.n')||{textContent:'-1'}).textContent})));
+  ok(pop.length>=6&&['Selfie','CNH','Documento do veículo','validade','Chave PIX','Dados pessoais'].every(t=>pop.some(c=>c.t.includes(t)))&&pop.every(c=>c.n>=0), `F "O que falta" tem os chips com contagem (${pop.map(c=>c.t).join(' | ')})`);
+  await p.click('.cad-dd[data-dd="falta"] .cad-chip[data-f="falta:selfie"]'); await espera();
+  ok(await p.evaluate(()=>!!document.querySelector('.cad-dd[data-dd="falta"] .cad-dd-p')&&document.activeElement&&document.activeElement.dataset.f==='falta:selfie'), 'F depois de escolher, a lista continua aberta e o foco fica no chip (teclado)');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  ok(await p.evaluate(()=>!document.querySelector('.cad-dd-p')), 'F Esc fecha a lista');
+  await p.evaluate(()=>cadAlternar('veic','moto')); await espera();
+  let L=await linhas(), n1=await nres();
+  ok(n1===3&&L.length===3&&L.every(t=>/Selfie/.test(t)&&/Moto/.test(t)), `F combinados: falta Selfie + Moto = 3 (Igor, Gabriel, Vinícius): ${n1} — ${L.map(t=>t.slice(0,22)).join(' | ')}`);
+  await p.evaluate(()=>cadAlternar('cid','Santo André')); await espera();
+  L=await linhas(); ok(await nres()===1&&/Vinícius/.test(L[0]||''), `F + cidade Santo André = 1 (Vinícius): ${await nres()}`);
+  const at=await p.evaluate(()=>[...document.querySelectorAll('.cad-ativos .cad-ativo')].map(b=>b.textContent));
+  ok(at.length===3&&at.some(t=>/Selfie/.test(t))&&at.some(t=>/Moto/.test(t))&&at.some(t=>/Santo André/.test(t))&&await p.evaluate(()=>!!document.querySelector('.cad-ativos .cad-limpar')), `F linha de filtros ativos com × e "Limpar filtros" (${at.join(' | ')})`);
+  await p.evaluate(()=>document.querySelector('.cad-ativo[data-k="cid"]').click()); await espera();
+  ok(await nres()===3&&await p.evaluate(()=>document.querySelectorAll('.cad-ativo').length===2), 'F tirar um filtro pelo × volta para 3');
+  /* contagens batem: o número ao lado de cada chip = resultados ao clicar só nele */
+  await p.evaluate(()=>cadLimpar()); await espera();
+  const chips=await p.evaluate(()=>{ const r=[]; for(const g of ['falta','veic','cid','dias','tipo']){ cadDd(g); document.querySelectorAll(`.cad-dd[data-dd="${g}"] .cad-chip`).forEach(c=>r.push({f:c.dataset.f,n:+(c.querySelector('.n')||{textContent:'-1'}).textContent})); } cadDd(''); return r; });
+  const ruins=[];
+  for(const c of chips){ const [k,...v]=c.f.split(':'); const val=v.join(':');
+    await p.evaluate(([k,val])=>{ cadLimpar(); if(Array.isArray(CAD[k])) cadAlternar(k,val); else cadIr(k,k==='dias'?+val:val); },[k,val]); await espera();
+    const n=await nres(); if(n!==c.n) ruins.push(`${c.f} ${c.n}≠${n}`); }
+  ok(chips.length>=15&&!ruins.length, `F contagens batem: ${chips.length} chips, número ao lado = resultados ao clicar (${ruins.join(' | ')||'todos iguais'})`);
+  await p.evaluate(()=>cadLimpar()); await espera();
+  /* contadores de situação contam com os outros filtros e continuam somando */
+  await p.evaluate(()=>cadAlternar('veic','moto')); await espera();
+  const km=await p.evaluate(()=>[...document.querySelectorAll('.cad-kpis [data-k]')].map(x=>({k:x.dataset.k,n:+x.dataset.n,soma:x.dataset.soma==='1'})));
+  ok(km.find(x=>x.k==='').n===await nres()&&km.filter(x=>x.soma).reduce((s,x)=>s+x.n,0)===km.find(x=>x.k==='').n, `F com "Moto", "Todos" = resultados (${km.find(x=>x.k==='').n}) e os grupos continuam somando`);
+  /* ordem e período */
+  await p.evaluate(()=>{ cadLimpar(); cadIr('ord','nome'); }); await espera();
+  L=await linhas(); const nomes=L.map(t=>t.trim());
+  ok(nomes.length===18&&nomes.every((t,i)=>!i||nomes[i-1].localeCompare(t)<=0), `F ordem Nome A-Z (${nomes.slice(0,3).map(t=>t.slice(0,15)).join(' | ')}…)`);
+  await p.evaluate(()=>{ cadIr('ord','novos'); cadIr('dias',7); }); await espera();
+  ok(await nres()===5, `F período "últimos 7 dias" = 5 (${await nres()})`);
+  /* lembra os filtros na aba (sessionStorage) */
+  await p.evaluate(()=>{ cadLimpar(); cadAlternar('falta','cnh'); cadIr('filtro','aprovado_pend'); }); await espera();
+  const antes=await nres();
+  await p.reload(); await p.waitForTimeout(2500); await p.evaluate(()=>show('equipe')); await p.waitForTimeout(1500);
+  ok(await nres()===antes&&await p.evaluate(()=>CAD.falta.join()==='cnh'&&CAD.filtro==='aprovado_pend'&&document.querySelectorAll('.cad-ativo').length===2), `F filtros lembrados ao recarregar a página (${antes} resultados, CNH + com pendência)`);
+  await p.evaluate(()=>document.querySelector('.cad-limpar').click()); await espera();
+  ok(await nres()===18&&await p.evaluate(()=>!document.querySelector('.cad-ativo')&&!CAD.falta.length&&!CAD.filtro&&JSON.parse(sessionStorage.getItem('rl_cad_f')).falta.length===0), '"Limpar filtros" volta aos 18 e limpa o que estava guardado');
+  await p.evaluate(()=>{ cadAlternar('falta','selfie'); cadAlternar('veic','moto'); cadDd('cid'); }); await espera();
   const a=await p.evaluate(AUDIT); ok(a.n===0, `6 computador: contraste AA no painel (${a.n}${a.n?': '+a.ex.join(' | '):''})`);
-  const peq=await p.evaluate(()=>[...document.querySelectorAll('#cadPanel button, #cadPanel a.btn, #cadPanel select, #cadPanel input')].filter(e=>{ const r=e.getBoundingClientRect(); return r.width&&r.height&&e.closest('.cad-tab,.cad-kpis,.cad-filtros')&&r.height<44; }).map(e=>e.textContent.trim().slice(0,20)||e.id||e.tagName));
+  const peq=await p.evaluate(()=>[...document.querySelectorAll('#cadPanel button, #cadPanel a.btn, #cadPanel select, #cadPanel input')].filter(e=>{ const r=e.getBoundingClientRect(); return r.width&&r.height&&e.closest('.cad-tab,.cad-kpis,.cad-barra,.cad-ativos,.cad-conv-h,.cad-tit')&&r.height<44; }).map(e=>e.textContent.trim().slice(0,20)||e.id||e.tagName));
   ok(peq.length===0, `6 computador: alvos da lista com 44 px ou mais (${peq.slice(0,6).join(' | ')})`);
   ok(erros.length===0, `computador: sem erro no console (${erros.slice(0,3).join(' | ')})`);
   await ctx.close(); }
@@ -163,9 +241,40 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   ok(cel.tab==='none'&&cel.cards>0&&cel.larg<=cel.vw, `5 celular: cartões no lugar da tabela (${cel.cards} cartões, tabela ${cel.tab}, cabe na tela ${Math.round(cel.larg)}/${cel.vw})`);
   const c=await p.evaluate(()=>{ const x=[...document.querySelectorAll('.cad-cards .cad-card')].find(c=>c.textContent.includes('Igor Martins')); return x?{txt:x.textContent,pri:!!x.querySelector('.cad-pri'),mais:!!x.querySelector('.cad-mais'),al:!!x.querySelector('.cad-alerta')}:null; });
   ok(!!c&&/Moto/.test(c.txt)&&/Selfie/.test(c.txt)&&c.pri&&c.mais&&c.al, '5 cartão tem nome, tipo/veículo, situação com alerta, o que falta, ação principal e "⋯"');
-  const kc=await p.evaluate(()=>{ const r=document.querySelector('.cad-kpis').getBoundingClientRect(); return {r:r.right,vw:innerWidth,sw:document.querySelector('.cad-kpis').scrollWidth,cw:document.querySelector('.cad-kpis').clientWidth}; });
-  ok(kc.sw<=kc.cw+1, `5 celular: contadores cabem sem rolar de lado (${kc.sw}/${kc.cw})`);
-  const peq=await p.evaluate(()=>[...document.querySelectorAll('.cad-cards button, .cad-cards a.btn, .cad-kpis button, .cad-filtros select, .cad-filtros input')].filter(e=>{ const r=e.getBoundingClientRect(); return r.width&&r.height<44; }).map(e=>e.textContent.trim().slice(0,20)||e.tagName));
+  const kc=await p.evaluate(()=>{ const k=document.querySelector('.cad-kpis'), b=[...k.querySelectorAll('.cad-kpi')]; return {sw:k.scrollWidth,cw:k.clientWidth,ox:getComputedStyle(k).overflowX,tops:new Set(b.map(x=>Math.round(x.getBoundingClientRect().top))).size,h:Math.max(...b.map(x=>x.getBoundingClientRect().height)),min:Math.min(...b.map(x=>x.getBoundingClientRect().height))}; });
+  ok(kc.sw>kc.cw&&/auto|scroll/.test(kc.ox)&&kc.tops===1&&kc.h<=56&&kc.min>=44, `5 celular: contadores numa faixa só, rolável para o lado, chips de ${Math.round(kc.min)}–${Math.round(kc.h)} px (${kc.sw}/${kc.cw})`);
+  ok(await p.evaluate(()=>document.getElementById('cadNota').hidden&&document.getElementById('cadConvL').hidden&&/Convites/.test(document.getElementById('cadConvB').textContent)&&/ativo/.test(document.getElementById('cadConvB').textContent)), '5 celular: nota atrás do "ⓘ" e convites recolhidos num resumo "Convites (n ativos) ›"');
+  await p.evaluate(()=>document.getElementById('cadConvB').click()); await p.waitForTimeout(100);
+  ok(await p.evaluate(()=>!document.getElementById('cadConvL').hidden&&document.getElementById('cadConvB').getAttribute('aria-expanded')==='true'), '5 celular: tocar em "Convites" abre a lista');
+  await p.evaluate(()=>document.getElementById('cadConvB').click()); await p.waitForTimeout(100);
+  const sobe=await p.evaluate(()=>Math.round(document.querySelector('.cad-cards .cad-card').getBoundingClientRect().top-document.getElementById('cadPanel').getBoundingClientRect().top));
+  ok(sobe<480, `5 celular: a lista começa perto do topo do painel (1º cartão a ${sobe} px; na 1ª rodada eram ~1.300)`);
+  await p.evaluate(()=>window.scrollTo(0,document.querySelector('.cad-cards').getBoundingClientRect().top+scrollY+900)); await p.waitForTimeout(300);
+  const fixa=await p.evaluate(()=>{ const b=document.querySelector('.cad-barra').getBoundingClientRect(); const q=document.getElementById('cadQ').getBoundingClientRect(); return {top:Math.round(b.top),q:Math.round(q.top),fb:Math.round(document.getElementById('cadFiltrosB').getBoundingClientRect().top)}; });
+  ok(fixa.top>=0&&fixa.top<=4&&fixa.q>0&&fixa.q<70&&fixa.fb>0&&fixa.fb<70, `5 celular: busca e "Filtros" ficam fixas no topo ao rolar a lista (barra em ${fixa.top} px, busca em ${fixa.q} px)`);
+  /* folha de filtros */
+  ok(await p.evaluate(()=>getComputedStyle(document.querySelector('.cad-dds')).display==='none'&&/^\W*Filtros$/.test(document.getElementById('cadFiltrosB').textContent.trim())), 'F celular: os filtros ficam no botão "Filtros" (sem a barra do computador)');
+  await p.click('#cadFiltrosB'); await p.waitForTimeout(400);
+  const fo=await p.evaluate(()=>{ const f=document.querySelector('#cadFolha .cad-folha'); if(!f) return null; const r=f.getBoundingClientRect(); return {dlg:f.getAttribute('role'),modal:f.getAttribute('aria-modal'),bottom:Math.round(r.bottom),top:Math.round(r.top),vh:innerHeight,grupos:[...f.querySelectorAll('.cad-grupo')].map(g=>g.dataset.g),ver:f.querySelector('.cad-ver').textContent,foco:document.activeElement&&document.activeElement.className}; });
+  ok(!!fo&&fo.dlg==='dialog'&&fo.modal==='true'&&fo.bottom===fo.vh&&fo.top>40&&['tipo','falta','veic','cid','dias','ord'].every(g=>fo.grupos.includes(g))&&/Ver 18 resultados/.test(fo.ver)&&/cad-folha-x/.test(fo.foco),
+    `F celular: "Filtros" abre a folha de baixo para cima com os grupos e "Ver N resultados" (${fo&&fo.grupos.join(',')} · ${fo&&fo.ver} · topo ${fo&&fo.top})`);
+  await p.click('#cadFolha .cad-chip[data-f="falta:selfie"]'); await p.waitForTimeout(80);
+  ok(await p.evaluate(()=>document.querySelector('#cadFolha .cad-chip[data-f="falta:selfie"]').getAttribute('aria-pressed')==='true'), 'F celular: o chip marca na hora (antes da resposta)');
+  await p.waitForTimeout(600);
+  ok(await p.evaluate(()=>/Ver 3 resultados/.test(document.querySelector('#cadFolha .cad-ver').textContent)&&/Filtros \(1\)/.test(document.getElementById('cadFolhaT').textContent)), `F celular: a folha mostra "Ver 3 resultados" e "Filtros (1)" (${await p.evaluate(()=>document.querySelector('#cadFolha .cad-ver').textContent)})`);
+  const pf=await p.evaluate(()=>[...document.querySelectorAll('#cadFolha button')].filter(e=>{ const r=e.getBoundingClientRect(); return r.width&&r.height<44; }).map(e=>e.textContent.trim().slice(0,20)));
+  ok(pf.length===0, `F celular: alvos da folha com 44 px ou mais (${pf.slice(0,5).join(' | ')})`);
+  const af=await p.evaluate(AUDIT_DE('#cadFolha')); ok(af.n===0, `F celular: contraste AA na folha (${af.n}${af.n?': '+af.ex.join(' | '):''})`);
+  await p.click('#cadFolha .cad-ver'); await p.waitForTimeout(400);
+  ok(await p.evaluate(()=>!document.getElementById('cadFolha').classList.contains('on')&&document.querySelectorAll('.cad-cards .cad-card').length===3&&/Filtros\s*1/.test(document.getElementById('cadFiltrosB').textContent)&&document.activeElement===document.getElementById('cadFiltrosB')),
+    'F celular: "Ver resultados" fecha a folha, a lista tem 3 e o botão mostra "Filtros 1" (foco volta ao botão)');
+  await p.click('#cadFiltrosB'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  ok(await p.evaluate(()=>!document.getElementById('cadFolha').classList.contains('on')&&!document.documentElement.classList.contains('cad-travar')), 'F celular: Esc fecha a folha e destrava a rolagem');
+  await p.click('#cadFiltrosB'); await p.waitForTimeout(300); await p.click('#cadFolha .cad-folha-r .btn.sec'); await p.waitForTimeout(600);
+  ok(await p.evaluate(()=>/Ver 18 resultados/.test(document.querySelector('#cadFolha .cad-ver').textContent)), 'F celular: "Limpar" na folha volta para 18');
+  await p.evaluate(()=>cadFolhaFechar()); await p.waitForTimeout(200);
+  await p.evaluate(()=>window.scrollTo(0,0)); await p.waitForTimeout(200);
+  const peq=await p.evaluate(()=>[...document.querySelectorAll('.cad-cards button, .cad-cards a.btn, .cad-kpis button, .cad-barra button, .cad-barra input, .cad-ativos button, .cad-conv-h button, .cad-tit button')].filter(e=>{ const r=e.getBoundingClientRect(); return r.width&&r.height<44; }).map(e=>e.textContent.trim().slice(0,20)||e.tagName));
   ok(peq.length===0, `6 celular: alvos de toque com 44 px ou mais (${peq.slice(0,6).join(' | ')})`);
   const a=await p.evaluate(AUDIT); ok(a.n===0, `6 celular: contraste AA no painel (${a.n}${a.n?': '+a.ex.join(' | '):''})`);
   ok(erros.length===0, `celular: sem erro no console (${erros.slice(0,3).join(' | ')})`);
@@ -190,7 +299,14 @@ if(PRINTS){ await prints(PRINTS); srv.close(); process.exit(0); }
   const docs=await p.evaluate(()=>[...document.querySelectorAll('.cad-tab [data-docs]')].map(x=>x.dataset.docs.split('/').map(Number)));
   ok(docs.length>0&&docs.every(([a,n])=>a<=n), 'sem a 95: docs nunca passam do necessário (calculado de "falta")');
   ok(await p.evaluate(()=>[...document.querySelectorAll('.cad-tab tr[data-uid]')].some(r=>/Aprovado sem documentos/.test(r.textContent))), 'sem a 95: alerta "Aprovado sem documentos" continua aparecendo');
+  ok(await p.evaluate(()=>CAD.v95===false&&!document.querySelector('.cad-dd[data-dd="falta"]')&&!!document.querySelector('.cad-dd[data-dd="tipo"]')), 'sem a 95: só aparece o filtro de tipo (o que falta, veículo, cidade… ficam escondidos)');
   ok(erros.length===0, `sem a 95: sem erro no console (${erros.slice(0,3).join(' | ')})`);
+  await ctx.close(); }
+
+/* sem a 95 e com filtros novos guardados na aba: não pode ficar com a lista vazia */
+{ const {p,ctx,erros}=await abrir('dono',1366,768,false,true,{falta:['cnh'],veic:['moto'],ord:'nome',filtro:'pendente'});
+  ok(await p.evaluate(()=>+document.querySelector('.cad-nres').dataset.n===2&&!CAD.falta.length&&!CAD.veic.length&&CAD.filtro==='pendente'), `sem a 95 com filtros novos guardados: descarta os novos e mostra a lista (${await p.evaluate(()=>document.querySelector('.cad-nres').dataset.n)} em análise)`);
+  ok(erros.length===0, `sem a 95 com filtros guardados: sem erro no console (${erros.slice(0,3).join(' | ')})`);
   await ctx.close(); }
 
 srv.close();
