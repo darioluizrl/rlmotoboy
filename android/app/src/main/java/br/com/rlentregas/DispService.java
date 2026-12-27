@@ -25,11 +25,6 @@ import android.os.PowerManager;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.util.HashSet;
 import java.util.Locale;
@@ -55,7 +50,18 @@ public class DispService extends Service implements LocationListener {
     static final String CANAL_SERV_VELHO2 = "sp_servicos2";
     static final int ID_FIXO = 1;
     static final long INTERVALO_MS = 30_000;      // procura serviços a cada 30 s
+    static final long TETO_ERRO_MS = 300_000;     // em erro/sem rede: 30 → 60 → 120 → 240 → 300 s (±20%)
+    /* A página (WebView) avisa o nativo quando ELA MESMA acabou de buscar a lista (servicos_proximos) ou os avisos
+       (avisos_novos). Com o app na frente e a página em dia, o nativo não repete disp_ping/avisos_ping.
+       Página antiga (sem esse aviso) = o nativo continua como antes. */
+    static final long PAGINA_DISP_VALE_MS = 75_000;     // a página busca a lista a cada 30 s
+    static final long PAGINA_AVISOS_VALE_MS = 45_000;   // a página busca avisos a cada 8–20 s
     static volatile boolean appNaFrente = false;   // a tela do app já mostra a lista; não precisa avisar
+    static volatile long paginaDispEm = 0, paginaAvisosEm = 0;   // SystemClock.elapsedRealtime() do último aviso da página
+    static volatile int paginaQtd = -1;                          // quantos serviços a página está mostrando
+    static volatile long paginaAvUlt = -1;                       // último aviso que a página já mostrou
+    static final Set<String> paginaVistos = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile DispService vivo;                    // o serviço rodando (para acordar quando o app sai da frente)
 
     private LocationManager lm;
     private HandlerThread fio;
@@ -66,6 +72,11 @@ public class DispService extends Service implements LocationListener {
     private final Set<String> meusVistos = new HashSet<>();
     private boolean primeiraBusca = true;
     private long avUlt = -1;                       // último aviso (mensagem etc.) já visto
+    private int falhas = 0;                        // erros seguidos (sem rede, servidor ocupado): aumenta a espera
+    private long retryAfter = 0;
+    private boolean pulouDisp = false;             // algum ciclo deixou a busca com a página (app na frente)
+    private boolean escolhidoPorAvisos = false;    // depois disso, o "você foi escolhido" vem pelos avisos
+    private android.net.ConnectivityManager.NetworkCallback redeVoltou;
     private PowerManager.WakeLock wl;              // mantém o processador acordado com a tela apagada
 
     /** Liga (ou atualiza o token) a partir da página do app. */
@@ -94,6 +105,42 @@ public class DispService extends Service implements LocationListener {
         fio = new HandlerThread("sp-disp");
         fio.start();
         h = new Handler(fio.getLooper());
+        vivo = this;
+        ouvirRede();
+    }
+
+    /** A página avisa que acabou de buscar a lista de serviços (ids que ela já mostrou). */
+    static void paginaBuscouServicos(java.util.Collection<String> ids) {
+        paginaVistos.addAll(ids); paginaQtd = ids.size();
+        paginaDispEm = android.os.SystemClock.elapsedRealtime();
+    }
+
+    /** A página avisa que acabou de buscar os avisos (até qual ela já mostrou). */
+    static void paginaBuscouAvisos(long ult) {
+        if (ult > paginaAvUlt) paginaAvUlt = ult;
+        paginaAvisosEm = android.os.SystemClock.elapsedRealtime();
+    }
+
+    /** O app saiu da frente (minimizou, apagou a tela): o nativo volta a buscar já, sem esperar o próximo ciclo. */
+    static void saiuDaFrente() {
+        DispService s = vivo;
+        if (s == null || s.h == null) return;
+        s.h.post(() -> { if (s.falhas == 0 && s.token != null && s.url != null) { s.h.removeCallbacksAndMessages(null); s.ciclo(); } });
+    }
+
+    /** Internet voltou depois de falhas: tenta em 1–5 s em vez de esperar a espera longa. */
+    private void ouvirRede() {
+        if (Build.VERSION.SDK_INT < 24) return;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            redeVoltou = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) {
+                    h.post(() -> { if (falhas > 0 && token != null) { h.removeCallbacksAndMessages(null); h.postDelayed(DispService.this::ciclo, Rede.atrasoVolta()); } });
+                }
+            };
+            cm.registerDefaultNetworkCallback(redeVoltou);
+        } catch (Exception ignored) { redeVoltou = null; }
     }
 
     @Override
@@ -149,43 +196,81 @@ public class DispService extends Service implements LocationListener {
     @Override public void onProviderDisabled(String s) {}
 
     private void ciclo() {
+        if (url == null || chave == null || token == null) return;   // ainda não ligou (onStartCommand lê o token)
+        boolean erro = false;
+        retryAfter = 0;
+        long agora = android.os.SystemClock.elapsedRealtime();
+        boolean frente = appNaFrente;
+        juntarDaPagina();
+        boolean pulaDisp = frente && paginaDispEm > 0 && agora - paginaDispEm < PAGINA_DISP_VALE_MS;
+        boolean pulaAv = frente && paginaAvisosEm > 0 && agora - paginaAvisosEm < PAGINA_AVISOS_VALE_MS;
         try {
-            if (ultima == null) {
+            if (pulaDisp) {
+                // a página está na frente e acabou de buscar a lista (e mandou a posição): não repete
+                pulouDisp = true;
+                int q = paginaQtd;
+                if (q >= 0) atualizarFixo("Você está disponível", q == 0 ? "Nenhum serviço perto agora. Avisamos quando aparecer."
+                        : q + (q == 1 ? " serviço perto de você" : " serviços perto de você"));
+            } else if (ultima == null) {
                 atualizarFixo("Você está disponível", "Procurando sua localização… confira se o GPS está ligado.");
             } else {
                 JSONObject r = ping(ultima.getLatitude(), ultima.getLongitude());
-                if (r != null) {
-                    if (!r.optBoolean("ok", false)) {
-                        String m = r.optString("motivo");
-                        if ("indisponivel".equals(m) || "token".equals(m)) { pararTudo(); return; }
-                    } else {
-                        tratarServicos(r.optJSONArray("servicos"));
-                        tratarMeus(r.optJSONArray("meus"));
-                    }
+                if (r == null) {
+                    erro = true;
+                } else if (!r.optBoolean("ok", false)) {
+                    String m = r.optString("motivo");
+                    if ("indisponivel".equals(m) || "token".equals(m)) { pararTudo(); return; }
+                } else {
+                    // primeira busca depois de a página ter cuidado da lista: o "é seu!" já apareceu na página;
+                    // o que tiver acontecido no intervalo vem pelos avisos (tipo "escolhido")
+                    boolean absorver = pulouDisp;
+                    if (absorver) { pulouDisp = false; escolhidoPorAvisos = true; }
+                    tratarServicos(r.optJSONArray("servicos"));
+                    tratarMeus(r.optJSONArray("meus"), absorver);
                 }
             }
         } catch (Exception ignored) {}
-        try { ciclarAvisos(); } catch (Exception ignored) {}
-        h.postDelayed(this::ciclo, INTERVALO_MS);
+        if (!pulaAv) {
+            try { if (!ciclarAvisos()) erro = true; } catch (Exception ignored) { erro = true; }
+        }
+        falhas = erro ? Math.min(falhas + 1, 10) : 0;
+        h.removeCallbacksAndMessages(null);
+        h.postDelayed(this::ciclo, Rede.espera(INTERVALO_MS, falhas, TETO_ERRO_MS, 0.10, retryAfter));
     }
 
-    /** Mensagens do chat, suporte, interessado novo, pagamento… Não depende de localização: roda a cada ciclo. */
-    private void ciclarAvisos() throws Exception {
+    /** O que a página já mostrou passa a contar como visto aqui (não toca de novo ao minimizar). */
+    private void juntarDaPagina() {
+        if (!paginaVistos.isEmpty()) {
+            java.util.List<String> l = new java.util.ArrayList<>(paginaVistos);
+            paginaVistos.removeAll(l);
+            vistos.addAll(l);
+            primeiraBusca = false;   // a lista que existia a pessoa já viu na página
+        }
+        long pu = paginaAvUlt;
+        if (pu > avUlt) avUlt = pu;
+    }
+
+    /** Mensagens do chat, suporte, interessado novo, pagamento… Não depende de localização: roda a cada ciclo.
+     *  Devolve false se não conseguiu falar com o servidor. */
+    private boolean ciclarAvisos() throws Exception {
         JSONObject b = new JSONObject();
         b.put("p_token", token); b.put("p_depois", avUlt);
         JSONObject r = chamar("avisos_ping", b);
-        if (r == null || !r.optBoolean("ok", false)) return;
+        if (r == null) return false;
+        if (!r.optBoolean("ok", false)) return true;
         long ult = r.optLong("ult", avUlt);
         JSONArray it = r.optJSONArray("itens");
         if (avUlt >= 0 && it != null && !appNaFrente) {
             for (int i = 0; i < it.length(); i++) {
                 JSONObject a = it.optJSONObject(i); if (a == null) continue;
-                if ("escolhido".equals(a.optString("tipo"))) continue;   // esse já é avisado por tratarMeus
+                if ("escolhido".equals(a.optString("tipo")) && !escolhidoPorAvisos) continue;   // esse já é avisado por tratarMeus
                 boolean msg = "chat".equals(a.optString("tipo")) || "suporte".equals(a.optString("tipo"));
                 avisar(3000 + (int) (a.optLong("id") % 100000), a.optString("titulo"), a.optString("texto"), false, msg ? CANAL_MSG : CANAL_SERV);
             }
         }
+        escolhidoPorAvisos = false;
         avUlt = Math.max(avUlt, ult);
+        return true;
     }
 
     private JSONObject ping(double lat, double lon) {
@@ -196,26 +281,12 @@ public class DispService extends Service implements LocationListener {
         } catch (Exception e) { return null; }
     }
 
+    /** null = não conseguiu (sem rede, servidor ocupado ou erro): conta como falha e aumenta a espera. */
     private JSONObject chamar(String rpc, JSONObject b) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/" + rpc).openConnection();
-            c.setRequestMethod("POST");
-            c.setConnectTimeout(15_000); c.setReadTimeout(20_000);
-            c.setDoOutput(true);
-            c.setRequestProperty("Content-Type", "application/json");
-            c.setRequestProperty("apikey", chave);
-            if (chave.startsWith("eyJ")) c.setRequestProperty("Authorization", "Bearer " + chave);
-            try (OutputStream o = c.getOutputStream()) { o.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
-            if (c.getResponseCode() != 200) return null;
-            try (InputStream in = c.getInputStream()) {
-                byte[] buf = new byte[8192]; StringBuilder sb = new StringBuilder(); int n;
-                while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
-                return new JSONObject(sb.toString());
-            }
-        } catch (Exception e) {
-            return null;
-        } finally { if (c != null) c.disconnect(); }
+        Rede.Resposta r = Rede.rpc(url, chave, rpc, b.toString());
+        if (r.retryAfterMs > retryAfter) retryAfter = r.retryAfterMs;
+        if (r.codigo != 200) return null;
+        try { return new JSONObject(r.texto); } catch (Exception e) { return null; }
     }
 
     private void tratarServicos(JSONArray l) {
@@ -240,12 +311,12 @@ public class DispService extends Service implements LocationListener {
         avisar(100 + (int) (System.currentTimeMillis() % 1000), titulo, txt, true);
     }
 
-    private void tratarMeus(JSONArray l) {
+    private void tratarMeus(JSONArray l, boolean absorver) {
         if (l == null) return;
         for (int i = 0; i < l.length(); i++) {
             JSONObject s = l.optJSONObject(i); if (s == null) continue;
             String id = s.optString("id");
-            if (meusVistos.add(id) && !appNaFrente)
+            if (meusVistos.add(id) && !appNaFrente && !absorver)
                 avisar(2000 + i, "✅ O serviço #" + s.optLong("numero") + " é seu!", "A empresa escolheu você. Abra o app para ver os detalhes.");
         }
     }
@@ -334,6 +405,13 @@ public class DispService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        if (vivo == this) vivo = null;
+        try {
+            if (redeVoltou != null && Build.VERSION.SDK_INT >= 24) {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(redeVoltou);
+            }
+        } catch (Exception ignored) {}
         try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
         if (h != null) h.removeCallbacksAndMessages(null);
         try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception ignored) {}

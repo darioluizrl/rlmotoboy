@@ -1,6 +1,9 @@
 // recarga-pix · recarga de créditos por PIX (Mercado Pago)
 //  acao "criar"  { valor }  -> cria o PIX (mínimo R$ 10) e devolve QR Code e copia-e-cola
-//  acao "status" { id }     -> diz se já foi pago (e confere no Mercado Pago, caso o aviso ainda não tenha chegado)
+//  acao "status" { id }     -> diz se já foi pago. Lê a tabela recargas_pix (quem confirma é o mp-webhook).
+//                              Só pergunta ao Mercado Pago (segunda chance, se o aviso atrasar) quando a recarga
+//                              está pendente há mais de 60 s E a última pergunta tem mais de 30 s (mp_consultado_em,
+//                              migração 91). A confirmação e o crédito continuam no _recarga_confirmar, iguais.
 //  O token do Mercado Pago fica só nos segredos do Supabase (MP_ACCESS_TOKEN).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -12,6 +15,8 @@ const CORS = {
 const res = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const MP = "https://api.mercadopago.com/v1/payments";
+const MP_ESPERA_MS = 60_000;     // recarga pendente há menos de 60 s: nem pergunta (o webhook costuma chegar antes)
+const MP_INTERVALO_MS = 30_000;  // no máximo 1 pergunta ao Mercado Pago a cada 30 s por recarga
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -27,12 +32,23 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return res(400, { erro: "Dados inválidos" }); }
 
   if (b.acao === "status") {
-    const { data: r } = await adm.from("recargas_pix").select("*").eq("id", String(b.id || "")).eq("user_id", u.user.id).maybeSingle();
+    const { data: r } = await adm.from("recargas_pix").select("id,status,creditos,valor,mp_id,criado_em")
+      .eq("id", String(b.id || "")).eq("user_id", u.user.id).maybeSingle();
     if (!r) return res(404, { erro: "Recarga não encontrada" });
-    if (r.status === "pendente" && tok && r.mp_id) {
-      const p = await fetch(`${MP}/${r.mp_id}`, { headers: { Authorization: `Bearer ${tok}` } }).then((x) => x.json()).catch(() => null);
-      if (p?.status === "approved") { await adm.rpc("_recarga_confirmar", { p_recarga: r.id, p_mp_id: String(p.id), p_valor: Number(p.transaction_amount) }); r.status = "pago"; }
-      else if (p && ["cancelled", "rejected", "expired"].includes(p.status)) { await adm.from("recargas_pix").update({ status: "expirado" }).eq("id", r.id); r.status = "expirado"; }
+    if (r.status === "pendente" && tok && r.mp_id && Date.now() - Date.parse(String(r.criado_em)) > MP_ESPERA_MS) {
+      // "pega a vez" de perguntar: só uma chamada a cada 30 s por recarga, mesmo com várias abas/pedidos ao mesmo tempo
+      // (o UPDATE com a condição na hora é atômico: se outra chamada acabou de perguntar, este não atualiza nada)
+      const agora = new Date();
+      const limite = new Date(agora.getTime() - MP_INTERVALO_MS).toISOString();
+      const { data: vez, error: ev } = await adm.from("recargas_pix").update({ mp_consultado_em: agora.toISOString() })
+        .eq("id", r.id).eq("status", "pendente").or(`mp_consultado_em.is.null,mp_consultado_em.lt.${limite}`).select("id");
+      // sem a migração 91 (coluna não existe) o UPDATE dá erro: pergunta como antes (o app só chama 1×/min)
+      const perguntar = ev ? true : (vez?.length ?? 0) > 0;
+      if (perguntar) {
+        const p = await fetch(`${MP}/${r.mp_id}`, { headers: { Authorization: `Bearer ${tok}` } }).then((x) => x.json()).catch(() => null);
+        if (p?.status === "approved") { await adm.rpc("_recarga_confirmar", { p_recarga: r.id, p_mp_id: String(p.id), p_valor: Number(p.transaction_amount) }); r.status = "pago"; }
+        else if (p && ["cancelled", "rejected", "expired"].includes(p.status)) { await adm.from("recargas_pix").update({ status: "expirado" }).eq("id", r.id).eq("status", "pendente"); r.status = "expirado"; }
+      }
     }
     return res(200, { status: r.status, creditos: r.creditos, valor: r.valor });
   }

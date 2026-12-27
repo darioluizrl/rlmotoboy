@@ -1,0 +1,120 @@
+N=50 alvo=15.65/s clientes=10 duracao=45s cpu_postgres=4.0%_de_1_nucleo
+number of transactions actually processed: 740
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 0 (0.000%)
+number of transactions above the 1000.0 ms latency limit: 0/740 (0.000%)
+latency average = 3.188 ms
+latency stddev = 3.441 ms
+rate limit schedule lag: avg 0.155 (max 3.837) ms
+tps = 16.452135 (without initial connection time)
+-- admin:
+latency average = 15.152 ms
+tps = 0.371210 (without initial connection time)
+-- por script (latência média ms):
+m_disp=7.378 m_avping=2.227 m_avnovos=1.810 m_prox=5.830 m_pos=2.890 m_com=1.914 m_estou=3.214 m_trab=2.529 m_sup=1.849 f_rast=2.209 s_mapa=2.253 c_ver=6.744 c_prev=10.080 
+
+N=100 alvo=31.3/s clientes=10 duracao=45s cpu_postgres=6.2%_de_1_nucleo
+number of transactions actually processed: 1311
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 0 (0.000%)
+number of transactions above the 1000.0 ms latency limit: 0/1311 (0.000%)
+latency average = 2.881 ms
+latency stddev = 2.891 ms
+rate limit schedule lag: avg 0.153 (max 3.025) ms
+tps = 29.169372 (without initial connection time)
+-- admin:
+latency average = 14.454 ms
+tps = 0.437349 (without initial connection time)
+-- por script (latência média ms):
+m_disp=5.944 m_avping=1.629 m_avnovos=1.569 m_prox=5.602 m_pos=2.728 m_com=1.538 m_estou=2.056 m_trab=2.144 m_sup=1.588 f_rast=1.993 s_mapa=2.315 c_ver=7.357 c_prev=8.083 
+
+N=200 alvo=62.6/s clientes=10 duracao=45s cpu_postgres=12.1%_de_1_nucleo
+number of transactions actually processed: 2831
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 0 (0.000%)
+number of transactions above the 1000.0 ms latency limit: 0/2831 (0.000%)
+latency average = 2.937 ms
+latency stddev = 3.199 ms
+rate limit schedule lag: avg 0.155 (max 5.963) ms
+tps = 62.957540 (without initial connection time)
+-- admin:
+latency average = 14.349 ms
+tps = 0.538084 (without initial connection time)
+-- por script (latência média ms):
+m_disp=6.913 m_avping=1.614 m_avnovos=1.592 m_prox=6.096 m_pos=2.627 m_com=1.571 m_estou=2.186 m_trab=2.290 m_sup=1.847 f_rast=1.943 s_mapa=1.915 c_ver=8.204 c_prev=8.516 
+
+N=400 alvo=125.2/s clientes=10 duracao=45s cpu_postgres=23.4%_de_1_nucleo
+number of transactions actually processed: 5642
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 0 (0.000%)
+number of transactions above the 1000.0 ms latency limit: 0/5642 (0.000%)
+latency average = 3.528 ms
+latency stddev = 5.520 ms
+rate limit schedule lag: avg 0.150 (max 18.869) ms
+tps = 125.446522 (without initial connection time)
+-- admin:
+latency average = 18.702 ms
+tps = 0.395158 (without initial connection time)
+-- por script (latência média ms):
+m_disp=8.768 m_avping=1.747 m_avnovos=1.737 m_prox=7.943 m_pos=2.956 m_com=1.835 m_estou=2.226 m_trab=2.323 m_sup=1.770 f_rast=1.952 s_mapa=1.939 c_ver=10.588 c_prev=10.790 
+
+N=800 alvo=250.4/s clientes=10 duracao=45s cpu_postgres=51.0%_de_1_nucleo
+number of transactions actually processed: 11312
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 0 (0.000%)
+number of transactions above the 1000.0 ms latency limit: 0/11312 (0.000%)
+latency average = 8.209 ms
+latency stddev = 19.489 ms
+rate limit schedule lag: avg 1.800 (max 154.366) ms
+tps = 251.199605 (without initial connection time)
+-- admin:
+latency average = 22.800 ms
+tps = 0.475412 (without initial connection time)
+-- por script (latência média ms):
+m_disp=20.024 m_avping=4.336 m_avnovos=4.349 m_prox=21.435 m_pos=5.349 m_com=5.585 m_estou=5.351 m_trab=5.085 m_sup=3.821 f_rast=4.915 s_mapa=5.057 c_ver=20.865 c_prev=21.656 
+
+N=1200 alvo=375.6/s clientes=10 duracao=45s cpu_postgres=79.3%_de_1_nucleo
+number of transactions actually processed: 17125
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 0 (0.000%)
+number of transactions above the 1000.0 ms latency limit: 0/17125 (0.000%)
+latency average = 39.655 ms
+latency stddev = 76.582 ms
+rate limit schedule lag: avg 27.222 (max 432.651) ms
+tps = 380.423904 (without initial connection time)
+-- admin:
+latency average = 109.959 ms
+tps = 0.562574 (without initial connection time)
+-- por script (latência média ms):
+m_disp=70.284 m_avping=31.013 m_avnovos=31.985 m_prox=69.947 m_pos=34.982 m_com=31.891 m_estou=34.558 m_trab=30.690 m_sup=32.892 f_rast=31.298 s_mapa=33.527 c_ver=58.604 c_prev=54.950 
+
+N=1600 alvo=500.8/s clientes=10 duracao=45s cpu_postgres=97.2%_de_1_nucleo
+number of transactions actually processed: 22172
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 43 (0.194%)
+number of transactions above the 1000.0 ms latency limit: 107/22172 (0.483%)
+latency average = 217.159 ms
+latency stddev = 228.045 ms
+rate limit schedule lag: avg 198.599 (max 999.983) ms
+tps = 492.216740 (without initial connection time)
+-- admin:
+latency average = 183.900 ms
+tps = 0.408982 (without initial connection time)
+-- por script (latência média ms):
+m_disp=272.500 m_avping=203.526 m_avnovos=205.331 m_prox=261.694 m_pos=215.229 m_com=198.254 m_estou=206.232 m_trab=217.076 m_sup=201.835 f_rast=207.181 s_mapa=195.073 c_ver=233.966 c_prev=234.534 
+
+N=2000 alvo=626.0/s clientes=10 duracao=45s cpu_postgres=99.0%_de_1_nucleo
+number of transactions actually processed: 23431
+number of failed transactions: 0 (0.000%)
+number of transactions skipped: 4415 (15.855%)
+number of transactions above the 1000.0 ms latency limit: 6544/23431 (27.929%)
+latency average = 935.581 ms
+latency stddev = 153.757 ms
+rate limit schedule lag: avg 916.383 (max 1000.000) ms
+tps = 520.417659 (without initial connection time)
+-- admin:
+latency average = 191.984 ms
+tps = 0.371851 (without initial connection time)
+-- por script (latência média ms):
+m_disp=986.387 m_avping=920.392 m_avnovos=922.244 m_prox=987.847 m_pos=929.842 m_com=924.771 m_estou=917.873 m_trab=928.540 m_sup=921.532 f_rast=926.886 s_mapa=914.441 c_ver=959.072 c_prev=958.628 
+

@@ -1,0 +1,120 @@
+# Cópia semanal do banco (pg_dump 17 → criptografado com gpg AES256 → artefato por 30 dias).
+#
+# ATENÇÃO: este repositório é PÚBLICO. Qualquer conta logada no GitHub baixa os artefatos e lê o registro
+# das execuções. O arquivo sai daqui SEMPRE criptografado (sem a BACKUP_SENHA ninguém abre), e o registro só
+# mostra data, tamanhos e contagens. Mesmo assim, o RECOMENDADO é rodar este workflow num repositório
+# PRIVADO separado, só para backups (copie este arquivo para lá e crie os segredos lá).
+#
+# Começa DESLIGADO:
+#   - só roda sozinho (domingo 04:17 de Brasília) se a variável de repositório BACKUP_LIGADO for "sim"
+#     (Settings → Secrets and variables → Actions → Variables);
+#   - à mão: Actions → "Backup semanal do banco" → Run workflow (só na branch principal);
+#   - sem o segredo SUPABASE_DB_URL não faz nada; com ele e sem a senha de criptografia, FALHA.
+# Segredos (Settings → Secrets and variables → Actions → New repository secret):
+#   SUPABASE_DB_URL  endereço do "Session pooler" da Supabase (Connect → Session pooler), com a senha do banco
+#   BACKUP_SENHA     frase longa e aleatória (aceita também o nome BACKUP_PASSPHRASE). Guarde uma cópia FORA
+#                    do GitHub: sem ela a cópia não abre.
+# Abrir uma cópia: gpg --decrypt banco-AAAA-MM-DD.dump.gpg > banco.dump  e  pg_restore (Postgres 17) num banco local.
+# Ensaio de restauração: 1 vez por mês (backup nunca restaurado não está provado).
+
+name: Backup semanal do banco
+
+on:
+  schedule:
+    - cron: '17 7 * * 0'   # domingo 07:17 UTC = 04:17 de Brasília (fora da hora cheia)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || vars.BACKUP_LIGADO == 'sim')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SENHA: ${{ secrets.BACKUP_SENHA || secrets.BACKUP_PASSPHRASE }}
+      ESQUEMAS: ${{ vars.BACKUP_ESQUEMAS || 'public auth storage' }}
+    steps:
+      - name: Conferir os segredos (sem mostrar nada)
+        id: cfg
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${DB_URL:-}" ]; then
+            echo "::notice::SUPABASE_DB_URL não existe: backup não configurado, nada a fazer."
+            echo "rodar=nao" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ -z "${SENHA:-}" ] || [ "${#SENHA}" -lt 20 ]; then
+            echo "::error::Falta a senha de criptografia (BACKUP_SENHA, 20+ caracteres). Sem ela o backup NÃO roda."
+            exit 1
+          fi
+          # esconde do registro cada pedaço do endereço (servidor, usuário, senha), além do endereço inteiro
+          python3 - <<'PY' > /tmp/mascaras
+          import os, urllib.parse
+          u = urllib.parse.urlsplit(os.environ["DB_URL"])
+          for x in (u.hostname, u.username, u.password, os.environ["DB_URL"]):
+              if x: print(x)
+          PY
+          while IFS= read -r m; do echo "::add-mask::$m"; done < /tmp/mascaras
+          rm -f /tmp/mascaras
+          echo "rodar=sim" >> "$GITHUB_OUTPUT"
+
+      - name: Instalar pg_dump 17 (repositório oficial do PostgreSQL)
+        if: steps.cfg.outputs.rodar == 'sim'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Copiar, conferir e criptografar
+        if: steps.cfg.outputs.rodar == 'sim'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          B=/usr/lib/postgresql/17/bin
+          D=$(date -u +%Y-%m-%d)
+          mkdir -p saida
+          ARQ="$RUNNER_TEMP/banco.dump"
+          ESQ=(); for e in $ESQUEMAS; do ESQ+=(-n "$e"); done
+          # erros do pg_dump vão para um arquivo; o registro só mostra a última linha, sem endereço
+          if ! "$B/pg_dump" --dbname="$DB_URL" -Fc --no-owner "${ESQ[@]}" -f "$ARQ" 2> "$RUNNER_TEMP/erro.txt"; then
+            echo "::error::pg_dump falhou: $(tail -n 1 "$RUNNER_TEMP/erro.txt" | sed -E 's#postgres(ql)?://[^ ]*#***#g; s/"[^"]*"/"***"/g')"
+            rm -f "$ARQ" "$RUNNER_TEMP/erro.txt"; exit 1
+          fi
+          rm -f "$RUNNER_TEMP/erro.txt"
+          TAM=$(stat -c %s "$ARQ")
+          if [ "$TAM" -lt 102400 ]; then echo "::error::cópia pequena demais ($TAM bytes)"; rm -f "$ARQ"; exit 1; fi
+          LISTA=$("$B/pg_restore" --list "$ARQ")
+          for t in servicos perfis membros; do
+            if ! grep -qE "TABLE public $t " <<< "$LISTA"; then echo "::error::a cópia não tem a tabela $t"; rm -f "$ARQ"; exit 1; fi
+          done
+          NT=$(grep -cE " TABLE DATA " <<< "$LISTA" || true)
+          unset LISTA
+          printf '%s' "$SENHA" | gpg --batch --yes --quiet --symmetric --cipher-algo AES256 --pinentry-mode loopback --passphrase-fd 0 \
+            -o "saida/banco-$D.dump.gpg" "$ARQ"
+          shred -u "$ARQ" 2>/dev/null || rm -f "$ARQ"
+          TC=$(stat -c %s "saida/banco-$D.dump.gpg")
+          mb(){ awk -v b="$1" 'BEGIN{printf "%.1f", b/1048576}'; }
+          echo "data=$D  copia=$(mb "$TAM") MB  criptografada=$(mb "$TC") MB  tabelas_com_dados=$NT"
+
+      - name: Guardar o arquivo CRIPTOGRAFADO (30 dias)
+        if: steps.cfg.outputs.rodar == 'sim'
+        uses: actions/upload-artifact@v4
+        with:
+          name: banco-criptografado-${{ github.run_number }}
+          path: saida/*.dump.gpg
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
