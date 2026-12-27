@@ -1,0 +1,14 @@
+import { DB } from "./fake.mjs";
+let H; globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "http://x", SUPABASE_SERVICE_ROLE_KEY: "s", MP_ACCESS_TOKEN: "t" })[k] }, serve: (h) => { H = h; } };
+let mpStatus = "pending";
+globalThis.fetch = async (u) => { DB.mpCalls++; return { json: async () => ({ id: "mp1", status: mpStatus, transaction_amount: 10 }) }; };
+await import("./index.mjs");
+const chamar = () => H(new Request("http://x", { method: "POST", headers: { Authorization: "Bearer j" }, body: JSON.stringify({ acao: "status", id: "r1" }) })).then((r) => r.json());
+const nova = (idadeS) => { DB.rec = { id: "r1", user_id: "u1", status: "pendente", creditos: 13, valor: 10, mp_id: "mp1", criado_em: new Date(Date.now() - idadeS * 1000).toISOString(), mp_consultado_em: null }; DB.mpCalls = 0; };
+nova(10); for (let i = 0; i < 5; i++) await chamar(); console.log("recarga de 10 s, 5 chamadas → perguntas ao MP:", DB.mpCalls, "(esperado 0)");
+nova(90); for (let i = 0; i < 5; i++) await chamar(); console.log("recarga de 90 s, 5 chamadas seguidas → perguntas ao MP:", DB.mpCalls, "(esperado 1)");
+DB.rec.mp_consultado_em = new Date(Date.now() - 31000).toISOString(); await chamar(); console.log("31 s depois → total:", DB.mpCalls, "(esperado 2)");
+nova(90); await Promise.all([chamar(), chamar(), chamar()]); console.log("3 chamadas ao mesmo tempo → perguntas:", DB.mpCalls, "(esperado 1)");
+nova(90); mpStatus = "approved"; const x = await chamar(); console.log("MP aprovado → status:", x.status, "confirmar chamado:", DB.confirm, "(esperado pago, 1)");
+const y = await chamar(); console.log("já pago → status:", y.status, "perguntas:", DB.mpCalls, "(esperado pago, 1: não pergunta mais)");
+mpStatus = "pending"; DB.colunaExiste = false; nova(90); await chamar(); await chamar(); console.log("sem a migração 91, 2 chamadas → perguntas:", DB.mpCalls, "(esperado 2, como antes)");

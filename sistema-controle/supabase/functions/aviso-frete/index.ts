@@ -1,6 +1,7 @@
 // aviso-frete · avisa no celular dos motoboys que saiu frete novo (Firebase Cloud Messaging)
 //  POST { servico_id }  -> chamado pela página logo depois de soltar o frete (servico_soltar)
 //  Só quem soltou o frete (ou um admin) pode pedir o aviso, e cada frete avisa uma vez só.
+//  Destinos limitados pelo raio de "todos" e pelo teto push_max, e enviados em lotes paralelos.
 //  Manda mensagem só de dados: o app monta o aviso no canal "Novos serviços" e não repete
 //  para quem já está com o Disponível ligado (esse já recebe pelo aviso de sempre).
 //  A conta de serviço do Firebase fica só nos segredos do Supabase (FCM_SERVICE_ACCOUNT).
@@ -45,6 +46,7 @@ Deno.serve(async (req) => {
   if (!primeira) return res(200, { avisados: 0, motivo: "já avisado" });
 
   const { data: alvos } = await adm.rpc("_push_destinos", { p_servico: sid });
+  // já vêm na ordem: mais perto primeiro (raio de "todos" e teto push_max, 97-aviso-frete-push.sql)
   const tokens = [...new Set(((alvos as { token: string }[]) || []).map((a) => a.token))];
   if (!tokens.length) return res(200, { avisados: 0 });
 
@@ -64,22 +66,34 @@ Deno.serve(async (req) => {
     texto: `${valor}${km}. Abra o app e ligue o Disponível para mandar sua proposta.`,
   };
 
-  let ok = 0, apagados = 0;
+  // Envio em lotes paralelos: até PARALELO pedidos ao mesmo tempo (o FCM aceita bem mais), com prazo
+  // para a função não passar do tempo limite. Destinos já vêm limitados pelo raio e pelo teto (97).
   const envio = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
-  for (let i = 0; i < tokens.length; i += 20) {
-    await Promise.all(tokens.slice(i, i + 20).map(async (token) => {
-      const r = await fetch(envio, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${acesso}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ message: { token, data: dados, android: { priority: "high", ttl: "900s" } } }),
-      }).catch(() => null);
-      if (r?.ok) { ok++; return; }
-      const txt = r ? await r.text().catch(() => "") : "";
-      // celular desinstalou o app ou o token venceu: tira da lista
-      if (r && (r.status === 404 || txt.includes("UNREGISTERED"))) {
-        await adm.from("push_tokens").delete().eq("token", token); apagados++;
-      }
-    }));
+  const PARALELO = 50, PRAZO_MS = 100_000, inicio = Date.now();
+  let ok = 0, falhas = 0, i = 0;
+  const mortos: string[] = [];
+  const umEnvio = async (token: string) => {
+    const r = await fetch(envio, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${acesso}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token, data: dados, android: { priority: "high", ttl: "900s" } } }),
+    }).catch(() => null);
+    if (r?.ok) { ok++; return; }
+    falhas++;
+    const txt = r ? await r.text().catch(() => "") : "";
+    // celular desinstalou o app ou o token venceu: sai da lista
+    if (r && (r.status === 404 || txt.includes("UNREGISTERED"))) mortos.push(token);
+  };
+  const trabalhador = async () => {
+    while (i < tokens.length && Date.now() - inicio < PRAZO_MS) await umEnvio(tokens[i++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(PARALELO, tokens.length) }, trabalhador));
+  let removidos = 0;
+  if (mortos.length) {
+    const { data: n } = await adm.rpc("_push_tokens_apagar", { p_tokens: mortos });
+    removidos = Number(n || 0);
   }
-  return res(200, { avisados: ok, removidos: apagados, total: tokens.length });
+  const naoEnviados = tokens.length - i;
+  console.log(JSON.stringify({ servico: s.numero, destinos: tokens.length, avisados: ok, falhas, removidos, nao_enviados: naoEnviados, ms: Date.now() - inicio }));
+  return res(200, { avisados: ok, falhas, removidos, total: tokens.length, nao_enviados: naoEnviados });
 });

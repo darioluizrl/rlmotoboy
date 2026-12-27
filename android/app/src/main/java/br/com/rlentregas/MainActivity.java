@@ -223,6 +223,24 @@ public class MainActivity extends Activity {
         public void segurar(boolean sim) { if (paginaInterna()) segurarApp = sim; }
         @JavascriptInterface
         public boolean ligado() { return DispService.ligado(MainActivity.this); }
+        /** A página acabou de buscar a lista de serviços perto (ids em JSON): com o app na frente o nativo não repete
+         *  o disp_ping, e não toca de novo, ao minimizar, para os serviços que a pessoa já viu na tela. */
+        @JavascriptInterface
+        public void paginaServicos(String idsJson) {
+            if (!paginaInterna() || idsJson == null || idsJson.length() > 200_000) return;
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(idsJson);
+                java.util.ArrayList<String> l = new java.util.ArrayList<>();
+                for (int i = 0; i < a.length() && i < 1000; i++) { String id = a.optString(i, ""); if (id.matches("^[0-9a-f-]{36}$")) l.add(id); }
+                DispService.paginaBuscouServicos(l);
+            } catch (Exception ignored) {}
+        }
+        /** A página acabou de buscar os avisos (até o aviso "ult"): com o app na frente o nativo não repete o avisos_ping. */
+        @JavascriptInterface
+        public void paginaAvisos(String ult) {
+            if (!paginaInterna()) return;
+            try { DispService.paginaBuscouAvisos(Long.parseLong(ult)); } catch (Exception ignored) {}
+        }
         /** Token do aviso de frete novo (Firebase) deste aparelho, ou vazio se o app foi gerado sem Firebase.
          *  A página salva no banco (push_token_salvar) depois do login do motoboy aprovado. */
         @JavascriptInterface
@@ -395,6 +413,6 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    @Override protected void onPause() { super.onPause(); DispService.appNaFrente = false; web.onPause(); CookieManager.getInstance().flush(); }
+    @Override protected void onPause() { super.onPause(); DispService.appNaFrente = false; DispService.saiuDaFrente(); web.onPause(); CookieManager.getInstance().flush(); }
     @Override protected void onResume() { super.onResume(); DispService.appNaFrente = true; web.onResume(); }
 }
