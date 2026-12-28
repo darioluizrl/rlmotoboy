@@ -1,4 +1,4 @@
-package br.com.rlentregas;
+package br.com.soltoupegou;
 
 import java.io.IOException;
 import java.io.InputStream;

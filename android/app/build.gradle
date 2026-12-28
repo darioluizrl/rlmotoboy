@@ -14,11 +14,11 @@ def ksFile = System.getenv("RL_KEYSTORE_FILE")
 def ksPass = System.getenv("RL_KEYSTORE_PASSWORD")
 
 android {
-    namespace 'br.com.rlentregas'
+    namespace 'br.com.soltoupegou'
     compileSdk 35
 
     defaultConfig {
-        applicationId "rlentregas.com.br"   // nome registrado no Android Developer Console
+        applicationId "br.com.soltoupegou"   // precisa estar registrado no Android Developer Console (verificação do desenvolvedor)
         minSdk 24
         targetSdk 35
         versionCode Integer.parseInt(System.getenv("RL_VERSION_CODE") ?: "1")

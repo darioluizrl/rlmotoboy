@@ -9,3 +9,4 @@ Falar o endereço com o microfone, como no Google Maps (1.0.20) — 2026-12-04
 Gravar e enviar áudio no chat de suporte (microfone) — 2026-12-05
 Escala 10 mil: conexão reaproveitada, espera crescente em erro/sem rede e o nativo não repete as buscas da página com o app na frente — 2026-12-26
 Aviso de frete novo pelo Firebase, chega com o Disponível desligado — 2026-12-27
+Pacote novo br.com.soltoupegou (sem RL): é outro app no Android, instala ao lado do antigo; o antigo mostra aviso para baixar o novo e depois apagar — 2026-12-28

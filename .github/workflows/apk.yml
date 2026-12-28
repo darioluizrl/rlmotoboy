@@ -39,13 +39,13 @@ jobs:
         env:
           GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          # Arquivo google-services.json do app Android "rlentregas.com.br" no console do Firebase,
+          # Arquivo google-services.json do app Android "br.com.soltoupegou" no console do Firebase,
           # guardado inteiro no segredo GOOGLE_SERVICES_JSON. Sem o segredo o APK sai igual a antes,
           # só não recebe o aviso de frete novo com o Disponível desligado.
           if [ -n "$GS" ]; then
             printf '%s' "$GS" > android/app/google-services.json
-            grep -q '"package_name": *"rlentregas.com.br"' android/app/google-services.json \
-              || { echo "::error::O google-services.json não é do app rlentregas.com.br"; exit 1; }
+            grep -q '"package_name": *"br.com.soltoupegou"' android/app/google-services.json \
+              || { echo "::error::O google-services.json não é do app br.com.soltoupegou"; exit 1; }
           else
             echo "::warning::Sem o segredo GOOGLE_SERVICES_JSON: APK sem aviso de frete novo."
           fi
@@ -81,7 +81,7 @@ jobs:
           mkdir -p download
           cp android/app/build/outputs/apk/release/app-release.apk download/soltoupegou.apk
           cp android/app/build/outputs/apk/release/app-release.apk download/megaentregas.apk   # nome antigo: links já enviados continuam funcionando
-          echo "{\"versao\":\"1.0.${{ github.run_number }}\",\"data\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > download/versao.json
+          echo "{\"versao\":\"1.0.${{ github.run_number }}\",\"pacote\":\"br.com.soltoupegou\",\"data\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > download/versao.json
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add download/soltoupegou.apk download/megaentregas.apk download/versao.json

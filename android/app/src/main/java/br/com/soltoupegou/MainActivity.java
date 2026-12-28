@@ -1,4 +1,4 @@
-package br.com.rlentregas;
+package br.com.soltoupegou;
 
 import android.Manifest;
 import android.app.Activity;
@@ -26,7 +26,7 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 /**
- * Central RL — app Android.
+ * Soltou, Pegou — app Android.
  * Abre o sistema online da Central numa tela própria. Como o conteúdo vem da internet,
  * toda melhoria publicada no site chega no app sem precisar instalar um APK novo.
  */
@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
      *  pode falhar. Por isso o app continua abrindo direto pelo endereço "cru" do GitHub Pages. */
     private static final String INICIO = "https://darioluizrl.github.io/rlmotoboy/central/";
     private static final String[] HOSTS_INTERNOS = {
-        "darioluizrl.github.io", "rlentregas.com.br", "www.rlentregas.com.br", "soltoupegou.com.br", "www.soltoupegou.com.br"
+        "darioluizrl.github.io", "soltoupegou.com.br", "www.soltoupegou.com.br"
     };
     private static final int REQ_LOCAL = 10;
     private static final int REQ_ARQUIVO = 11;
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " CentralRL-App/1");
+        s.setUserAgentString(s.getUserAgentString() + " SoltouPegou-App/1");
         s.setUserAgentString(s.getUserAgentString() + " SPNativo/2");
         web.addJavascriptInterface(new Ponte(), "SPNativo");
         CookieManager.getInstance().setAcceptCookie(true);

@@ -8,7 +8,7 @@ Nada disso funciona sozinho: cada passo abaixo precisa ser feito, nesta ordem.
 
 1. **Firebase** (console do Firebase, conta Google da RL)
    - Criar um projeto (ex.: "soltou-pegou"). O plano gratuito (Spark) basta para o Cloud Messaging.
-   - Adicionar um app Android com o pacote **rlentregas.com.br** e baixar o `google-services.json`.
+   - Adicionar um app Android com o pacote **br.com.soltoupegou** e baixar o `google-services.json`.
    - Em Configurações do projeto > Contas de serviço, gerar uma chave privada (arquivo JSON).
 2. **GitHub** (Settings > Secrets and variables > Actions)
    - Criar o segredo `GOOGLE_SERVICES_JSON` com o conteúdo inteiro do `google-services.json`.

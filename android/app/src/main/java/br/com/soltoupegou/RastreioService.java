@@ -1,4 +1,4 @@
-package br.com.rlentregas;
+package br.com.soltoupegou;
 
 import android.Manifest;
 import android.app.Notification;

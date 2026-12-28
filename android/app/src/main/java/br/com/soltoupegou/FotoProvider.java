@@ -1,4 +1,4 @@
-package br.com.rlentregas;
+package br.com.soltoupegou;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -11,7 +11,7 @@ import java.io.FileNotFoundException;
 
 /** Entrega à câmera do celular um arquivo temporário (cache do app) onde ela grava a foto. */
 public class FotoProvider extends ContentProvider {
-    public static final String AUTH = "rlentregas.com.br.fotos";
+    public static final String AUTH = "br.com.soltoupegou.fotos";
 
     public static File dir(android.content.Context c) {
         File d = new File(c.getCacheDir(), "fotos");

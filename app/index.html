@@ -2294,7 +2294,7 @@ function telaLogin(modo, email){
   const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="400px";
   const CT_=!!window.RL_CENTRAL;
   $("#login").classList.toggle("sp-fundo",CT_);
-  if(/CentralRL-App|iPhone|iPad|iPod/.test(navigator.userAgent)) document.body.classList.add("no-app");
+  if(/CentralRL-App|SoltouPegou-App|iPhone|iPad|iPod/.test(navigator.userAgent)) document.body.classList.add("no-app");
   const topo=`<div style="text-align:center;padding:22px 20px 6px"><img src="${CT_?LOGO_ME:LOGO}" style="width:84px;height:84px;border-radius:${CT_?20:14}px"><h2 style="margin:10px 0 2px">${CT_?"Soltou, Pegou":"RL Motoboy"}</h2><p class="muted small" style="margin:0">${CT_?"Entregas rápidas":"Controle Logístico"}</p></div>`;
   if(modo==="removido"||modo==="bloqueado"){
     box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0;text-align:center">Olá, <b>${esc(email||"")}</b>.<br>${modo==="removido"?"Seu acesso a este sistema foi <b>encerrado</b>.":"Seu acesso está <b>bloqueado</b> no momento."}</p>
@@ -6875,6 +6875,10 @@ async function apkConferir(){
   if(!window.SPNativo||document.getElementById("apkAviso")) return;
   let atual=0; try{ atual=Number(String(SPNativo.versao()||"").split(".").pop())||0; }catch(e){}   // app antigo (1.0.8 ou menos) não informa a versão: conta como desatualizado
   let r=null; try{ r=await (await fetch(APK_URL+"versao.json?t="+Date.now(),{cache:"no-store"})).json(); }catch(e){ return; }
+  /* app antigo (pacote rlentregas.com.br, manda "CentralRL-App" no navegador): o app novo é outro app no Android
+     (br.com.soltoupegou). Não instala por cima: instala o novo, entra de novo e apaga o antigo. */
+  const antigo=/CentralRL-App/.test(navigator.userAgent)&&!/SoltouPegou-App/.test(navigator.userAgent);
+  if(antigo&&r&&r.pacote==="br.com.soltoupegou"){ apkMigrar(r); return; }
   const nova=Number(String(r&&r.versao||"").split(".").pop())||0; if(!nova||nova<=atual) return;
   try{ if(sessionStorage.getItem("apk_depois")===String(nova)) return; }catch(e){}
   const d=document.createElement("div"); d.id="apkAviso"; d.setAttribute("role","alert");
@@ -6883,6 +6887,15 @@ async function apkConferir(){
   document.body.appendChild(d);
   const ir=$("#apkIr"); if(ir) ir.onclick=()=>{ try{ SPNativo.baixarAtualizacao(); }catch(e){} };
   $("#apkDepois").onclick=()=>{ try{ sessionStorage.setItem("apk_depois",String(nova)); }catch(e){} d.remove(); };
+}
+function apkMigrar(r){
+  try{ if(sessionStorage.getItem("apk_migrar_depois")==="1") return; }catch(e){}
+  const d=document.createElement("div"); d.id="apkAviso"; d.setAttribute("role","alert");
+  d.style.cssText="position:fixed;left:10px;right:10px;top:10px;z-index:10001;background:#16181d;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;font-size:14px";
+  d.innerHTML=`<div style="flex:1"><b>📲 App novo do Soltou, Pegou (${esc(r.versao)})</b><div style="opacity:.8;font-size:12.5px;margin-top:2px">Instale o app novo, entre com o seu e-mail e senha e depois apague este app. Com o app novo você recebe aviso de frete mesmo com o Disponível desligado.</div></div>${SPNativo.baixarAtualizacao?`<button class="btn" id="apkIr" style="white-space:nowrap">Baixar</button>`:""}<button class="btn sec" id="apkDepois" style="white-space:nowrap">Depois</button>`;
+  document.body.appendChild(d);
+  const ir=$("#apkIr"); if(ir) ir.onclick=()=>{ try{ SPNativo.baixarAtualizacao(); }catch(e){} };
+  $("#apkDepois").onclick=()=>{ try{ sessionStorage.setItem("apk_migrar_depois","1"); }catch(e){} d.remove(); };
 }
 window.addEventListener("load",()=>setTimeout(apkConferir,2500));
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") setTimeout(apkConferir,800); });
