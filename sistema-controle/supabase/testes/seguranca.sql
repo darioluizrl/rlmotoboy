@@ -63,6 +63,10 @@ insert into public.creditos_mov (user_id, tipo, creditos, obs) values
  ('c0000000-0000-0000-0000-000000000001', 'cortesia', 10, 'teste'),
  ('b0000000-0000-0000-0000-000000000001', 'cortesia', 10, 'teste');
 insert into public.localizacoes (user_id, lat, lon) values ('b0000000-0000-0000-0000-000000000001', -23.5500, -46.6300);
+-- 100: com "Exigir documentos para pegar frete" ligado, quem pega precisa da selfie, CNH e documento do veículo (sem a 100: nada muda)
+insert into public.documentos (user_id, tipo, caminho)
+select 'b0000000-0000-0000-0000-000000000001', t, 'b0000000-0000-0000-0000-000000000001/' || t || '.jpg' from unnest(array['selfie','cnh','crlv']) t
+where to_regprocedure('public._docs_faltando_pegar(uuid)') is not null;
 
 -- ================================================================== FALHA 1: _aviso falso
 set role authenticated; select pg_temp.como('c0000000-0000-0000-0000-000000000002');

@@ -143,6 +143,10 @@ select tst.como('medio1'); select public.registrar_cadastro('TESTE-MOTO', '{"nom
 select tst.como('furg1');  select public.registrar_cadastro('TESTE-MOTO', '{"nome":"Furgao Um Teste","documento":"99999999909","telefone":"11988880008","veiculo":"furgao","placa":"HHH8H88","pix_tipo":"telefone","pix_chave":"11988880008","pix_nome":"Furgao Um","pix_banco":"Banco Teste"}');
 select tst.como('admin'); select public.decidir_cadastro(tst.id(n), true) from unnest(array['util1','medio1','furg1']) n;
 reset role;
+-- 100: com "Exigir documentos para pegar frete" ligado, quem pega precisa da selfie, CNH e documento do veículo (sem a 100: nada muda)
+insert into public.documentos (user_id, tipo, caminho)
+select p.user_id, t, p.user_id || '/' || t || '.jpg' from public.perfis p, unnest(array['selfie','cnh','crlv']) t
+where p.recebe and to_regprocedure('public._docs_faltando_pegar(uuid)') is not null;
 select tst.ok((select veiculo from public.perfis where user_id = tst.id('medio1')) = 'utilitario_medio', 'C1 cadastro do médio gravado');
 select tst.ok(public._veic_compat('furgao') = array['utilitario_medio','furgao'] and public._veic_compat('caminhao') = array['furgao','caminhao'], 'C2 Iveco/Master pega médio e Iveco/Master; caminhão pega Iveco/Master e caminhão');
 set role authenticated;

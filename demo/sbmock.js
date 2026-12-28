@@ -49,7 +49,7 @@
     if(this.op==="insert"){
       const rows=(Array.isArray(this.v)?this.v:[this.v]).map(x=>({...x}));
       if(this.t==="convites"){ if(!isAdmin(db)) return err("new row violates row-level security policy"); rows.forEach(r=>{r.usos=0;r.ativo=true;r.criado_em=new Date().toISOString();}); }
-      if(this.t==="documentos"){ const p=db.perfis.find(p=>p.user_id===u.id); if(!p||!["pendente","recusado"].includes(p.status)) return err("new row violates row-level security policy for table \"documentos\"");
+      if(this.t==="documentos"){ const p=db.perfis.find(p=>p.user_id===u.id); if(!p||!["pendente","recusado","aprovado"].includes(p.status)) return err("new row violates row-level security policy for table \"documentos\"");
         rows.forEach(r=>{ r.id=uid(); r.user_id=u.id; r.criado_em=new Date().toISOString(); if(!r.caminho.startsWith(u.id+"/")) throw new Error("rls"); }); }
       tab.push(...rows); save(db); return {data:null,error:null}; }
     const alvo=rlsSelect(db,this.t,tab).filter(r=>this.f.every(f=>f(r)));
@@ -65,8 +65,12 @@
     ["frete.extra_maximo","frete","simples","num",100,0,100,"R$",true,"Máximo acima da tabela"],["frete.max_paradas","frete","avancado","int",20,1,30,"entregas",true,"Máximo de entregas por serviço"],
     ["agenda.dias_maximo","agenda","simples","int",60,1,180,"dias",true,"Agendar com até"],["viagem.km_minimo","viagem","avancado","num",90,20,500,"km",true,"Viagem longa a partir de"],
     ["viagem.valor_km","viagem","simples","num",1,0.1,20,"R$/km",true,"Viagem com encaixe: valor por km"],["viagem.prazo_hora","viagem","avancado","int",18,8,23,"h",true,"Viagem com encaixe: entregar até"],
+    ["viagem.so_moto","viagem","avancado","bool",true,null,null,null,true,"Viagem com encaixe só para moto"],["cadastro.exigir_docs_para_pegar","cadastro","simples","bool",true,null,null,null,true,"Exigir documentos para pegar frete"],
     ["alertas.sem_candidato_min","alertas","avancado","int",10,2,120,"min",false,"Alerta de frete sem interessado"],["comunicados.dono_publica_direto","comunicados","simples","bool",false,null,null,null,false,"Comunicado do dono sem aprovação"],
     ["suporte.min_alta","suporte","avancado","int",5,1,120,"min",false,"Suporte: prioridade alta depois de"],["suporte.min_urgente","suporte","avancado","int",15,2,240,"min",false,"Suporte: urgente depois de"]];
+  /* 100: documentos de quem pega (mesma regra de _docs_faltando_pegar) */
+  function docsFaltaPegar(db,uid){ const p=db.perfis.find(x=>x.user_id===uid); if(!p||p.equipe) return []; const t=new Set((db.documentos||[]).filter(d=>d.user_id===uid).map(d=>d.tipo));
+    return [["selfie","Selfie"],["cnh","CNH"],["crlv","Documento do veículo"]].concat(p.veiculo==="caminhao"?[["antt","Registro ANTT"]]:[]).filter(([k])=>!t.has(k)).map(([,n])=>n); }
   function cfgParams(db){ if(!db.cfg_parametros){ db.cfg_parametros=CFG_PARAMS.map(([chave,grupo,nivel,tipo,v,minimo,maximo,unidade,publico,rotulo])=>({chave,grupo,nivel,tipo,valor:v,padrao:v,minimo,maximo,unidade,publico,rotulo,ajuda:null,atualizado_em:null})); } return db.cfg_parametros; }
   function cfgHist(db,origem,chave,antes,depois,acao,motivo){ db.cfg_historico=db.cfg_historico||[]; const u=me(db); db.cfg_historico.push({id:db.cfg_historico.length+1,origem,chave,antes:antes===undefined?null:antes,depois,por:u?u.id:null,por_email:u?u.email:null,acao,motivo,em:new Date().toISOString()}); }
   /* tabela por veículo (migrações 95/96): mesmo padrão do servidor (_veic_padrao = SP_VEIC_PADRAO do app) e a mesma regra de gravar
@@ -166,6 +170,8 @@
     /* Painel do dono (migração 97): mínimo para o demo do dono mostrar o painel. Mesmas chaves de saída do contrato. */
     cfg_painel(db){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const P=cfgParams(db);
       return {parametros:P.map(x=>({...x})),regras:Object.fromEntries((db.config_sistema||[]).map(c=>[c.chave,{valor:c.valor,em:c.atualizado_em||null}])),historico_n:(db.cfg_historico||[]).length}; },
+    dono_docs_pegar_resumo(db){ if(!isDono(db)) throw "Apenas o dono do sistema pode fazer isso"; const L=db.perfis.filter(p=>p.status==="aprovado"&&p.recebe&&!p.equipe), F=L.map(p=>docsFaltaPegar(db,p.user_id)), n=k=>F.filter(f=>f.includes(k)).length;
+      return {aprovados:L.length,sem_docs:F.filter(f=>f.length).length,selfie:n("Selfie"),cnh:n("CNH"),crlv:n("Documento do veículo"),antt:n("Registro ANTT"),ligado:(cfgParams(db).find(x=>x.chave==="cadastro.exigir_docs_para_pegar")||{}).valor!==false}; },
     cfg_publico(db){ return Object.fromEntries(cfgParams(db).filter(x=>x.publico).map(x=>[x.chave,x.valor])); },
     cfg_param_salvar(db,a){ if(!isDono(db)) throw "Apenas o dono pode fazer isso"; const p=cfgParams(db).find(x=>x.chave===a.p_chave); if(!p) throw "Configuração desconhecida"; let v=a.p_valor;
       if(v===null||v===undefined) throw `Preencha o valor de "${p.rotulo}"`;
@@ -188,7 +194,8 @@
       db.__loc=[a.p_lat,a.p_lon]; const dk=(a1,o1,a2,o2)=>{const R=6371,r=Math.PI/180,x=Math.sin((a2-a1)*r/2)**2+Math.cos(a1*r)*Math.cos(a2*r)*Math.sin((o2-o1)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
       return (db.servicos||[]).filter(s=>s.status==="aberto"&&s.criado_por!==u.id&&s.veiculo===p.veiculo).map(s=>{ const pe=db.perfis.find(x=>x.user_id===s.criado_por)||{}; return {...s,quem_envia:pe.marca_nome||pe.nome||null,distancia_km:Math.round(dk(a.p_lat,a.p_lon,s.retirada.la,s.retirada.lo)*10)/10}; }).filter(s=>s.distancia_km<=3).map(s=>{ const cs=(db.candidaturas||[]).filter(c=>c.servico_id===s.id&&c.status==="ativa"); return {...s,candidatos:cs.length,max_candidatos:3,eu_candidato:cs.some(c=>c.prestador_id===u.id)}; }).filter(s=>s.eu_candidato||s.candidatos<3).sort((x,y)=>x.distancia_km-y.distancia_km); },
     minha_disponibilidade(db,a){ const p=db.perfis.find(x=>x.user_id===me(db).id); p.disponivel=!!a.p_ligar; if(!a.p_ligar) (db.candidaturas||[]).forEach(c=>{ if(c.prestador_id===p.user_id&&c.status==="ativa") c.status="desistiu"; }); return p.disponivel; },
-    servico_candidatar(db,a){ if(!(db.perfis.find(x=>x.user_id===me(db).id)||{}).disponivel) throw "Ligue o botão Disponível para receber serviços"; const u=me(db); db.candidaturas=db.candidaturas||[]; const s=db.servicos.find(x=>x.id===a.p_id); if(!s||s.status!=="aberto") throw "Este serviço não está mais aberto";
+    servico_candidatar(db,a){ if(!(db.perfis.find(x=>x.user_id===me(db).id)||{}).disponivel) throw "Ligue o botão Disponível para receber serviços";
+      { const f=docsFaltaPegar(db,me(db).id); if(f.length&&(cfgParams(db).find(x=>x.chave==="cadastro.exigir_docs_para_pegar")||{}).valor!==false) throw "Para pegar fretes, envie em Meu cadastro: "+(f.length>1?f.slice(0,-1).join(", ")+" e "+f[f.length-1]:f[0])+"."; } const u=me(db); db.candidaturas=db.candidaturas||[]; const s=db.servicos.find(x=>x.id===a.p_id); if(!s||s.status!=="aberto") throw "Este serviço não está mais aberto";
       if(db.candidaturas.some(c=>c.servico_id===a.p_id&&c.prestador_id===u.id&&c.status==="ativa")) return "ja";
       if(db.candidaturas.filter(c=>c.servico_id===a.p_id&&c.status==="ativa").length>=3) throw "Este serviço já tem 3 candidatos";
       db.candidaturas=db.candidaturas.filter(c=>!(c.servico_id===a.p_id&&c.prestador_id===u.id)); db.candidaturas.push({servico_id:a.p_id,prestador_id:u.id,status:"ativa",distancia_km:1.2,criado_em:new Date().toISOString()}); return "ok"; },

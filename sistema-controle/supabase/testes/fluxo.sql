@@ -90,7 +90,11 @@ select tst.como('loja'); select tst.falha($$select public.servico_soltar('{}')$$
 select tst.como('admin');
 select public.decidir_cadastro(tst.id(n), true) from unnest(array['loja','loja2','moto1','moto2','moto3','moto4','carro1']) n;
 reset role;
--- documento de selfie de mentira não é preciso para o fluxo
+-- 100: com "Exigir documentos para pegar frete" ligado, quem pega precisa da selfie, CNH e documento do veículo.
+-- Documentos de mentira para os motoboys/motoristas (sem a 100, ou com a regra desligada, nada muda).
+insert into public.documentos (user_id, tipo, caminho)
+select p.user_id, t, p.user_id || '/' || t || '.jpg' from public.perfis p, unnest(array['selfie','cnh','crlv']) t
+where p.recebe and to_regprocedure('public._docs_faltando_pegar(uuid)') is not null;
 -- ======================================================================
 -- CICLO + BORDAS (roda depois de base.sql, como postgres; troca de papel aqui dentro)
 -- ======================================================================

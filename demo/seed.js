@@ -57,7 +57,8 @@
         P({user_id:"loja",email:"loja@demo.soltoupegou",tipo:"contratante",pessoa:"pj",nome:"Padaria Bom Pão (demonstração)",envia:true,recebe:false,marca_nome:"Padaria Bom Pão"}),
         P({user_id:"moto1",email:"carlos@demo.soltoupegou",tipo:"prestador",nome:"Carlos Andrade",envia:false,recebe:true,veiculo:"moto",placa:"DMO2A26",modelo:"Honda CG 160",disponivel:true})
       ],
-      documentos:[],convites:[],docs:[],storage:{},candidaturas:[],mensagens:[],rastreios:[],
+      /* 100: o motoboy do demo já mandou os documentos (o dono exige selfie, CNH e documento do veículo para pegar frete) */
+      documentos:["selfie","cnh","crlv"].map((t,i)=>({id:"doc"+(i+1),user_id:"moto1",tipo:t,caminho:"moto1/"+t+".jpg",validade:null,criado_em:new Date(Date.now()-20*864e5).toISOString()})),convites:[],docs:[],storage:{},candidaturas:[],mensagens:[],rastreios:[],
       config_sistema:[{chave:"veiculos",valor:{moto:true,carro:false,utilitario:false,caminhao:false}},{chave:"creditos",valor:{valor_credito:0.5,creditos_envia:2,creditos_pega:1}},
         {chave:"espera",valor:{minutos_gratis:15,valor_minuto:0.5}},{chave:"distribuicao",valor:{raio_inicial_km:3,minutos_ate_ampliar:5,raio_maximo_km:10,minutos_para_todos:10,max_candidatos:3}}],
       servicos:[

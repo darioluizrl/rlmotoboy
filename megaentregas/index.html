@@ -245,6 +245,7 @@ details.mais .in{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:
 body.perfil-orc .so-admin{display:none!important}
 body.central-nao-dono .so-dono-central{display:none!important}
 body:not(.perfil-dono) .so-dono{display:none!important}
+.so-dono-novo{display:none!important}body.dono-menu-novo .so-dono-novo{display:inline-flex!important;margin-bottom:10px;min-height:44px!important;align-items:center}
 body:not(.perfil-central) .so-central{display:none!important}
 .cfg-tabs{display:flex;gap:6px;margin-bottom:12px}.cfg-tabs .on{background:var(--ink,#16181d);color:#fff}
 .cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
@@ -478,6 +479,11 @@ body.modo-demo-embed::before{display:none}
 .pt-disp.on{background:#16261c!important}.pt-disp.on span{color:#a9c7b4!important}.pt-disp .pt-disp-err{color:#ffb4b4!important}
 .pt-sw{width:56px;height:32px}.pt-sw i{width:24px;height:24px}.pt-sw.on{background:#3ddc84}.pt-sw.on i{left:28px}
 .pt-ajus{display:flex;align-items:center;gap:8px;margin-top:8px}
+/* 100: aviso "Envie seus documentos para pegar fretes" (app do motoboy) */
+.pt-docs-av{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:16px;padding:13px 14px;background:#fff4e5;color:#6b2d00;box-shadow:0 0 0 1px #f5c48a}
+.pt-docs-av>div{flex:1;min-width:200px}.pt-docs-av b{display:block;font-size:15px;color:#6b2d00}.pt-docs-av span{display:block;font-size:13px;margin-top:3px;color:#6b2d00}.pt-docs-av span b{display:inline;font-size:inherit}
+.pt-docs-av .btn{min-height:44px;background:#c2410c;border-color:#c2410c;color:#fff}
+#ptDocsBox{border-radius:12px;transition:box-shadow .3s}#ptDocsBox.pt-docs-pisca{box-shadow:0 0 0 3px #f59e0b}
 .ps{background:#fff;border-radius:18px;padding:13px 14px;margin-top:10px;box-shadow:0 1px 3px rgba(16,24,40,.08),0 0 0 1px #eceef1;display:flex;flex-direction:column;gap:9px}
 .ps-l1{display:flex;align-items:center;gap:8px}.ps-val{font-size:22px;font-weight:800;letter-spacing:-.4px}
 .ps-dist{margin-left:auto;font-size:12px;font-weight:600;color:#4b5260;white-space:nowrap}
@@ -1188,6 +1194,9 @@ html.dn-clip,html.dn-clip body{overflow-x:clip}
 #v-dono .dn-av{margin-top:4px;padding-top:4px;border-top:1px dashed #c9ced6}
 #v-dono .dn-perigo{background:#fde8e8;color:#7f1d1d;border:1px solid #e58b8b;border-radius:10px;padding:10px 12px;margin:4px 0 6px;line-height:1.45}
 #v-dono .dn-nota{font-size:12.5px;color:var(--dn-g);margin:8px 0 0}
+#v-dono .dn-docs-n{margin:8px 0 0;padding:9px 12px;border-radius:10px;background:#eef3fb;color:#1f3a68;font-size:13px;line-height:1.45}
+#v-dono .dn-docs-n.dn-docs-alerta{background:#fff4e5;color:#7a3300}
+#v-dono .dn-docs-n .dn-link{color:inherit;text-decoration:underline;font-weight:700}
 #v-dono .dn-frase{margin:10px 0;line-height:1.5}
 #v-dono .dn-ult{margin:18px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--dn-g)}
 #v-dono .dn-ult .dn-link{margin:-12px 0}
@@ -1719,6 +1728,7 @@ html.dn-clip,html.dn-clip body{overflow-x:clip}
 
   <!-- CONFIGURAÇÃO (só a RL) -->
   <section class="view" id="v-config">
+    <button type="button" class="btn sm sec so-dono-novo" onclick="show('dono')">‹ Painel do dono</button>
     <div class="row" style="margin-bottom:12px"><div><h2>⚙ Configurações gerais</h2><p class="sub" style="margin:0">Só o dono vê esta tela. Aqui você muda o raio de busca de cada tipo de veículo, o que os administradores podem fazer, os créditos, e gerencia os usuários.</p></div></div>
     <div class="cfg-tabs"><button class="btn sec on" id="cfgTR" onclick="cfgAba('regras')">🎛 Geral</button><button class="btn sec" id="cfgTU" onclick="cfgAba('usu')">👥 Usuários e perfis</button><button class="btn sec" id="cfgTC" onclick="cfgAba('cred')">💳 Créditos</button><button class="btn sec" id="cfgTM" onclick="cfgAba('menu')">🗂 Menu completo</button></div>
     <div id="cfgMenu" style="display:none">
@@ -1743,6 +1753,7 @@ html.dn-clip,html.dn-clip body{overflow-x:clip}
 
   <!-- PERMISSÕES DOS ADMINS -->
   <section class="view" id="v-permissoes">
+    <button type="button" class="btn sm sec so-dono-novo" onclick="show('dono')">‹ Painel do dono</button>
     <div class="row" style="margin-bottom:12px">
       <div><h2>🔐 Permissões dos administradores</h2><p class="sub" style="margin:0">Escolha o que cada admin pode ver. O dono sempre vê tudo — isto não muda.</p></div>
       <div class="spacer"></div>
@@ -1853,10 +1864,12 @@ function show(v){
   if((v==="financeiro"||v==="movs") && window.RL_CENTRAL && S.papel!=="dono") v="painel";
   if((v==="central"||v==="suporte"||v==="ocorrencias") && !document.body.classList.contains("perfil-central")) v="painel";
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on", el.id==="v-"+v));
-  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===navAlvo(v)));
   navMobileSync(v);
   render();
 }
+/* telas que saíram do menu (100): o item aceso no menu é o Painel do dono */
+function navAlvo(v){ return (v==="config"||v==="permissoes")&&document.body.classList.contains("dono-menu-novo")?"dono":v; }
 
 /* Menu mobile (<1100px): barra inferior com os itens mais usados + gaveta lateral com o resto, agrupado.
    Não duplica a lógica de permissão: só reorganiza visualmente os botões que já existem em #nav. */
@@ -1906,7 +1919,7 @@ function navMobileBuild(){
   navMobileSync();
 }
 function navMobileSync(v){
-  const atual = v || ((document.querySelector(".view.on")||{}).id||"").replace("v-","");
+  const atual = navAlvo(v || ((document.querySelector(".view.on")||{}).id||"").replace("v-",""));
   if(!atual) return;
   document.querySelectorAll("#navBottom button, #navDrawerPanel button").forEach(b=>b.classList.toggle("on", b.dataset.v===atual));
 }
@@ -2163,7 +2176,10 @@ async function sbIniciarSessao(session){
   if(window.RL_CENTRAL && S.papel!=="dono") ["financeiro","movs"].forEach(v=>{ const fb=document.querySelector(`#nav button[data-v="${v}"]`); if(fb) fb.remove(); });
   if(window.RL_CENTRAL && ["dono","admin"].includes(S.papel)) document.body.classList.add("perfil-central");
   if(S.papel==="orcamento"){ document.body.classList.add("perfil-orc"); show("orcamentos"); }
-  if(window.RL_CENTRAL && S.papel==="dono"){ const np=$("#navPerm"); if(np) np.style.display=""; const nd=$("#navDono"); if(nd) nd.style.display=""; }
+  if(window.RL_CENTRAL && S.papel==="dono"){ const nd=$("#navDono"); if(nd) nd.style.display="";
+    /* 100 (decisão do dono): "Configurações gerais" e "Permissões" saíram do menu e da gaveta — tudo está no Painel do dono.
+       As telas continuam abrindo pelos botões do painel (Usuários e perfis, Saldo de cada um, Permissões dos administradores). */
+    document.body.classList.add("dono-menu-novo"); ["#navPerm",'#nav button[data-v="config"]'].forEach(q=>{ const b=document.querySelector(q); if(b) b.style.display="none"; }); }
   else { const np=$("#navPerm"); if(np) np.remove(); const nd=$("#navDono"); if(nd) nd.remove(); const vd=$("#v-dono"); if(vd) vd.innerHTML=""; }   /* admins (e o dono no "ver como adm") não veem a aba de permissões nem o Painel do dono */
   navMobileBuild();
   if(window.RL_CENTRAL) cfgPubCarregar();
@@ -2351,6 +2367,11 @@ async function veicLib(forcar){ if(VEICL&&!forcar) return VEICL; try{ const r=aw
 var CFGPUB={};
 function cfgPubN(k,pad){ const v=Number(CFGPUB[k]); return CFGPUB[k]!=null&&isFinite(v)?v:pad; }
 const spTaxaDesloc=()=>cfgPubN("cancelamento.taxa_deslocamento",15);
+/* 100: viagem (preço por km com encaixe) só para moto — padrão ligado, também se o banco não responder */
+const spViagSoMoto=x=>x&&x.vg&&x.vg.so_moto!=null?!!x.vg.so_moto:CFGPUB["viagem.so_moto"]!==false;
+const spViagAplica=(v,x)=>v==="moto"||!spViagSoMoto(x);
+/* 100: documentos obrigatórios para pegar frete (só vale se o banco tiver o parâmetro ligado) */
+const spDocsExigidos=()=>CFGPUB["cadastro.exigir_docs_para_pegar"]===true;
 function spBloqDias(){ const L=Array.isArray(CFGPUB["bloqueio.dias_permitidos"])?CFGPUB["bloqueio.dias_permitidos"].map(Number).filter(n=>n>=1&&n<=90&&n===Math.round(n)):[];
   return L.length?[...new Set(L)].sort((a,b)=>a-b):[1,3,7]; }
 async function cfgPubCarregar(){
@@ -2358,7 +2379,9 @@ async function cfgPubCarregar(){
     if(!r.error&&r.data&&typeof r.data==="object"&&!Array.isArray(r.data)) CFGPUB=r.data; }catch(e){}
   SP_VIAGEM_KM=cfgPubN("viagem.km_minimo",90); SP_VIAGEM_VALOR_KM=cfgPubN("viagem.valor_km",1); SP_VIAGEM_HORA=Math.round(cfgPubN("viagem.prazo_hora",18));
   PT_EXTRA_MAX=cfgPubN("frete.extra_maximo",100); SP_MAX_PARADAS=Math.round(cfgPubN("frete.max_paradas",20));
-  spFaixaAplicar(); }
+  spFaixaAplicar(); if(typeof ptDocsAvisoAplicar==="function") ptDocsAvisoAplicar();
+  const dx=CFGPUB["cadastro.exigir_docs_para_pegar"], dx0=cfgPubCarregar._dx; cfgPubCarregar._dx=dx;
+  if(dx0!==dx&&typeof renderCadastros==="function"&&renderCadastros._pintar&&CAD.perfis&&document.getElementById("cadPanel")) try{ cadPintar(); }catch(e){} }
 /* faixa de aviso no topo do app (motoboy, empresa e equipe): aviso.faixa_ligada + aviso.faixa_texto; e "novos fretes pausados" */
 function spFaixaHtml(){ const t=String(CFGPUB["aviso.faixa_texto"]||"").trim(), pausa=CFGPUB["operacao.pausar_fretes"]===true;
   return (CFGPUB["aviso.faixa_ligada"]===true&&t?`<div class="sp-faixa" role="status"><span aria-hidden="true">📢</span><span>${esc(t)}</span></div>`:"")
@@ -2418,6 +2441,20 @@ function cadDocsNecessarios(p){
   l.push(["comprovante","Comprovante de endereço",false]);
   return l;
 }
+
+/* 100: documentos que faltam para PEGAR frete (selfie, CNH, documento do veículo; caminhão: ANTT), quando o dono exige
+   (cfg_publico cadastro.exigir_docs_para_pegar). Mesma regra do banco (_docs_faltando_pegar): cadastro da equipe não precisa. */
+const ptListaE=l=>l.length>1?l.slice(0,-1).join(", ")+" e "+l[l.length-1]:(l[0]||"");
+function ptDocsPegarFalta(){ const p=PT.p; if(!p||p.status!=="aprovado"||!ptRecebe(p)||p.equipe||!spDocsExigidos()) return [];
+  const tem=t=>(PT.docs||[]).some(d=>d.tipo===t);
+  return [["selfie","Selfie"],["cnh","CNH"],["crlv","Documento do veículo"]].concat(p.veiculo==="caminhao"?[["antt","Registro ANTT"]]:[]).filter(([t])=>!tem(t)).map(([,n])=>n); }
+function ptDocsAvisoHtml(){ const f=ptDocsPegarFalta(); if(!f.length) return "";
+  return `<div class="pt-docs-av" role="alert" id="ptDocsAv"><div><b>📄 Envie seus documentos para pegar fretes</b><span>Você já vê os fretes, mas só consegue pegar depois de enviar em Meu cadastro: <b>${esc(ptListaE(f))}</b>.</span></div><button type="button" class="btn sm" onclick="ptIrDocs()">Enviar documentos</button></div>`; }
+function ptDocsAvisoAplicar(){ const el=document.getElementById("prDocs"); if(el){ const h=ptDocsAvisoHtml(); if(el.innerHTML!==h) el.innerHTML=h; } }
+function ptIrDocs(){ ptAba("cadastro"); setTimeout(()=>{ const d=document.getElementById("ptDocsBox"); if(d){ d.scrollIntoView({block:"start",behavior:"smooth"}); d.classList.add("pt-docs-pisca"); setTimeout(()=>d.classList.remove("pt-docs-pisca"),2000); } },60); }
+function ptDocsModal(msg){ const f=ptDocsPegarFalta();
+  openModal(`<div class="modal-h">📄 Envie seus documentos</div><div class="modal-b" style="grid-template-columns:1fr"><p style="margin:0">${esc(msg||("Para pegar fretes, envie em Meu cadastro: "+ptListaE(f)+"."))}</p><p class="muted small" style="margin:8px 0 0">É rápido: foto nítida ou PDF, direto pelo celular. Depois de enviar, você já pode pegar fretes.</p></div>
+    <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Agora não</button><button type="button" class="btn" onclick="closeModal();ptIrDocs()">Enviar documentos</button></div>`); }
 
 /* ---------- tela de convite (antes de entrar) ---------- */
 async function telaConvite(){ $("#login").classList.add("sp-fundo");
@@ -2516,8 +2553,11 @@ function portalTela(){
     ? `<div class="eco" style="background:var(--warn-l);color:var(--warn)">Falta enviar: <b>${faltam.map(esc).join(", ")}</b>. Depois disso a equipe Soltou, Pegou confere e aprova.</div>`
     : `<div class="eco" style="background:var(--warn-l);color:var(--warn)">Cadastro <b>em análise</b>. A equipe Soltou, Pegou vai conferir seus dados e documentos. Você recebe a resposta aqui.</div>`;
   if(p.status==="recusado") banner=`<div class="eco" style="background:var(--bad-l);color:var(--bad)"><b>Cadastro recusado:</b> ${esc(p.motivo||"")}<br><span class="small">Corrija os dados ou troque o documento e clique em “Enviar para análise de novo”.</span></div>`;
-  const pend=p.status==="aprovado"?[...ptFaltaCampos(p),...faltam]:[];
+  const bloqD=p.status==="aprovado"?ptDocsPegarFalta():[];   /* 100: sem estes documentos não pega frete */
+  const faltamO=bloqD.length?nec.filter(([t,,obr])=>obr&&!tem(t).length&&!["selfie","cnh","crlv","antt"].includes(t)).map(([,l])=>l):faltam;
+  const pend=p.status==="aprovado"?[...ptFaltaCampos(p),...faltamO]:[];
   if(p.status==="aprovado") banner=`<div class="eco"><b>✓ Cadastro aprovado — Verificado Soltou, Pegou</b></div>`+(pend.length?`<div class="eco" style="background:var(--warn-l);color:var(--warn);margin-top:8px">Você já pode usar o sistema. Quando puder, complete: <b>${pend.map(esc).join(", ")}</b>.${ptFaltaCampos(p).length?`<div style="margin-top:8px"><button class="btn sm" onclick="ptCompletar()">Completar dados</button></div>`:""}</div>`:"");
+  if(bloqD.length) banner+=`<div class="eco" id="ptDocsFaixa" role="alert" style="background:#fde8e8;color:#8f1d1d;margin-top:8px"><b>📄 Envie seus documentos para pegar fretes:</b> ${esc(ptListaE(bloqD))}. Use os botões “Enviar” em Documentos, logo abaixo. Até lá você vê os fretes, mas não consegue pegar.</div>`;
   if(p.status==="aprovado"&&!ptPixCompleto(p)) banner+=`<div class="eco" style="background:var(--bad-l);color:var(--bad);margin-top:8px"><b>💳 Falta o seu PIX completo</b> (chave, nome do titular e banco). Sem ele você não consegue soltar nem pegar serviços.<div style="margin-top:8px"><button class="btn sm" onclick="ptPixEditar()">Cadastrar PIX agora</button></div></div>`;
   if(p.status==="bloqueado"){ const ate=p.bloqueado_ate?new Date(p.bloqueado_ate):null, dias=ate?Math.max(1,Math.ceil((ate-Date.now())/864e5)):0;
     banner=`<div class="eco" style="background:var(--bad-l);color:var(--bad)"><b>🚫 Cadastro bloqueado${ate?" até "+ate.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+` (falta${dias>1?"m":""} ${dias} dia${dias>1?"s":""})`:" sem prazo"}.</b>${p.bloqueio_motivo?`<br>Motivo: ${esc(p.bloqueio_motivo)}`:""}<br><span class="small">${ate?"Depois desse prazo o acesso volta sozinho. ":""}Dúvidas? Fale com o suporte do Soltou, Pegou.</span></div>`; }
@@ -2527,7 +2567,7 @@ function portalTela(){
   (alvo||box).innerHTML=(alvo?"":portalTopo())+`<div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px">${banner}
     <div><div class="row" style="justify-content:space-between"><b>Meus dados</b>${edit?`<button class="btn sm sec" onclick="portalForm(PT.p)">Editar dados</button>`:""}</div>
       <table class="ptab" style="margin-top:6px">${linhas.map(([k,v])=>`<tr><td class="muted" style="width:40%">${esc(k)}</td><td><b>${esc(v||"—")}</b></td></tr>`).join("")}</table></div>
-    <div><b>Documentos</b><p class="muted small" style="margin:2px 0 8px">Foto nítida ou PDF, até 8 MB. Só você e a administração do Soltou, Pegou podem ver.</p>
+    <div id="ptDocsBox"><b>Documentos</b><p class="muted small" style="margin:2px 0 8px">Foto nítida ou PDF, até 8 MB. Só você e a administração do Soltou, Pegou podem ver.</p>
       <div style="display:flex;flex-direction:column;gap:8px">${nec.map(([t,l,obr])=>{ const ds=tem(t); return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <div style="flex:1;min-width:180px"><b>${esc(l)}</b>${obr?"":' <span class="muted small">(opcional)</span>'}<div class="small ${ds.length?"":"muted"}">${ds.length?`✓ Enviado em ${dataBR(ds[ds.length-1].criado_em)}`:"Ainda não enviado"}</div></div>
         ${(edit||p.status==="aprovado")?`<label class="btn sm ${ds.length?"sec":""}" style="cursor:pointer">${ds.length?"Trocar":"Enviar"}<input type="file" accept="image/*,application/pdf" ${t==="selfie"?'capture="user"':""} style="display:none" onchange="portalUpload('${t}',this)"></label>`:""}</div>`; }).join("")}</div>
@@ -3560,18 +3600,18 @@ function spRetorno(v,ida,T){ const V=T.veic_tab[v]||{}; if(V.retorno_pct==null) 
 const spTemRet=(v,T)=>!!(T.veic_tab[v]&&T.veic_tab[v].retorno_pct!=null), spAjud=(v,T)=>(T.veic_tab[v]&&T.veic_tab[v].ajudante!=null)?Number(T.veic_tab[v].ajudante):null;
 /* x = {ret, kmIda, aj}: com retorno, nParadas conta a volta como última parada */
 function spPreco(km,nParadas,v,t,enc,x){ const T=spTab(t); x=x||{}; let b;
-  if(enc===true&&Number(km)>spVgK(x)) b=kmCobrado(km)*spVgV(x);
+  if(enc===true&&Number(km)>spVgK(x)&&spViagAplica(v,x)) b=kmCobrado(km)*spVgV(x);
   else if(x.ret&&(nParadas||1)>=2&&spTemRet(v,T)&&x.kmIda>0){ const ida=spPrecoBase(x.kmIda,nParadas-1,v,T); b=ida+spRetorno(v,ida,T); }
   else b=spPrecoBase(km,nParadas,v,T);
   if(x.aj&&spAjud(v,T)!=null) b+=spAjud(v,T);
   return b; }
 const brN=n=>String(n).replace(".",",");
 function spDetalhe(km,nParadas,v,enc,x){ x=x||{}; const T0=spTab(x.t), aj=x.aj&&spAjud(v,T0)!=null?[["👷 Ajudante",spAjud(v,T0)]]:[];
-  if(!(enc===true&&Number(km)>spVgK(x))&&x.ret&&(nParadas||1)>=2&&spTemRet(v,T0)&&x.kmIda>0){ const ida=spPrecoBase(x.kmIda,nParadas-1,v,T0), V=T0.veic_tab[v];
+  if(!(enc===true&&Number(km)>spVgK(x)&&spViagAplica(v,x))&&x.ret&&(nParadas||1)>=2&&spTemRet(v,T0)&&x.kmIda>0){ const ida=spPrecoBase(x.kmIda,nParadas-1,v,T0), V=T0.veic_tab[v];
     return [...spDetalhe1(x.kmIda,nParadas-1,v,false,x), [`🔁 Retorno à retirada (${brN(V.retorno_pct)}% do frete, mínimo ${brl(v==="carro"?T0.carro_tab.valor:V.valor)})`, spRetorno(v,ida,T0)], ...aj]; }
   return [...spDetalhe1(km,nParadas,v,enc,x), ...aj]; }
 function spDetalhe1(km,nParadas,v,enc,x){ const T=spTab(x&&x.t), VK=spVgK(x), VV=spVgV(x), kc=kmCobrado(km), ext=Math.max((nParadas||1)-1,0);
-  if(enc===true&&Number(km)>VK) return [[`Viagem (acima de ${brN(VK)} km) · ${kc} km × ${brl(VV)}`, kc*VV]];
+  if(enc===true&&Number(km)>VK&&spViagAplica(v,x)) return [[`Viagem (acima de ${brN(VK)} km) · ${kc} km × ${brl(VV)}`, kc*VV]];
   if(v==="carro"){ const C=T.carro_tab; return [[`Distância ${kc<=C.ate_km?`até ${brN(C.ate_km)} km`:`${kc} km × ${brl(C.por_km)}`} · carro`, Math.ceil(spBaseCarro(kc,C))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(C.ponto_extra)}`, C.ponto_extra*ext]]:[])]; }
   const V=T.veic_tab[v]; if(V&&V.ate_km!=null&&V.valor!=null) return [[`Distância ${kc<=V.ate_km?`até ${brN(V.ate_km)} km`:`até ${brN(V.ate_km)} km + ${brN(kc-V.ate_km)} km × ${brl(V.por_km)}`} · ${PT_NOME_V[v]||v}`, Math.ceil(spBaseVeic(kc,V))], ...(ext?[[`${ext} parada${ext>1?"s":""} extra${ext>1?"s":""} (do 3º endereço em diante) × ${brl(V.ponto_extra)}`, V.ponto_extra*ext]]:[])];
   const base=spBase(kc,T), f=T.fator[v]||1;
@@ -3804,8 +3844,8 @@ async function prvCarregar(ids){ ids=ids.filter(Boolean); if(!ids.length) return
 /* forma de pagamento do serviço: por enquanto só PIX ou dinheiro */
 function fpTag(x){ return x&&x.forma_pag==="dinheiro"?`<span class="tag" style="background:#e8f6ec;color:#137a3a">💵 Dinheiro</span>`:`<span class="tag" style="background:#e9f0ff;color:#2457c5">PIX</span>`; }
 /* viagem (acima de 90 km) com mais de uma entrega (ponto extra) não pode ser encaixe: o R$ 1,00/km não cobre o ponto extra */
-const ptEncBloq=R=>!!R&&R.km>SP_VIAGEM_KM&&R.pts.length>2;
-function ptViagBanner(R){ if(!R||!(R.km>SP_VIAGEM_KM)) return ""; if(ptEncBloq(R)) return `<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km) com mais de uma entrega: vale a tabela normal e <b>não pode ser encaixe</b>.</div>`; const ref={agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null};
+const ptEncBloq=R=>!!R&&R.km>SP_VIAGEM_KM&&R.pts.length>2&&spViagAplica(PTA.veic);
+function ptViagBanner(R){ if(!R||!(R.km>SP_VIAGEM_KM)||!spViagAplica(PTA.veic)) return ""; if(ptEncBloq(R)) return `<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km) com mais de uma entrega: vale a tabela normal e <b>não pode ser encaixe</b>.</div>`; const ref={agendado_para:PTA.quando==="agendar"&&$("#peAg")&&$("#peAg").value?new Date($("#peAg").value).toISOString():null};
   const d=ptPrazoViagem(ref), dia=d.toDateString()===new Date().toDateString()?"hoje":"no dia "+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   return PTA.encaixe?`<div class="pt-otim-ok" style="background:#e6f4ff;color:#0b5394">🚚 <b>Viagem com encaixe</b> (acima de ${SP_VIAGEM_KM} km): o motoboy recebe <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e pode entregar até as <b>${SP_VIAGEM_HORA}:00</b> ${dia}.</div>`
     :`<div class="pt-otim-ok" style="background:#fff8e6;color:#8a5a00">🚚 <b>Viagem</b> (acima de ${SP_VIAGEM_KM} km). Valor pela tabela normal. Se você aceitar <b>encaixe</b> (abaixo), o valor vira <b>${brl(SP_VIAGEM_VALOR_KM)} por km</b> e o motoboy pode entregar até as ${SP_VIAGEM_HORA}:00.</div>`; }
@@ -4208,7 +4248,7 @@ function ptHa(t){ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000))
 function ptReceberTela(){
   const c=$("#ptConteudo");
   c.innerHTML=`<div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
-    <div id="prTrab"></div><div id="prGanhos"></div><div id="prRel"></div><div id="prGps"></div><div id="prLista"></div></div>`;
+    <div id="prDocs">${ptDocsAvisoHtml()}</div><div id="prTrab"></div><div id="prGanhos"></div><div id="prRel"></div><div id="prGps"></div><div id="prLista"></div></div>`;
   ptTrabalhos(); ptRelatorio();
   /* o dono pode liberar carro/utilitário/caminhão a qualquer hora: atualiza "Recebendo" sem precisar reabrir o app */
   (async()=>{ try{ const antes=ptQuerTxt(); await veicLib(true); const r=await sbc.from("perfis").select("quer_veiculos").eq("user_id",PT.uid).maybeSingle(); if(r.data) PT.p.quer_veiculos=r.data.quer_veiculos; if(ptQuerTxt()!==antes&&$("#prGps")){ ptDispTela(); if(PT.p.disponivel&&typeof ptBuscar==="function") ptBuscar(); } }catch(e){} })();
@@ -4888,9 +4928,10 @@ function ptImprimir(id, titulo){
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} },400);
 }
 async function ptCandidatar(id){
+  if(ptDocsPegarFalta().length){ ptDocsModal(); return; }   /* 100: o banco também barra; aqui só explica antes */
   const b=document.querySelector(`[data-cand="${id}"]`); if(b){ b.disabled=true; b.textContent="Enviando…"; }
   const r=await sbc.rpc("servico_candidatar",{p_id:id});
-  if(r.error){ toast(r.error.message); } else if(r.data==="aceito"){ toast("✅ O serviço agendado é seu! Ele já está em Meus trabalhos."); if(typeof ptTrabalhos==="function") ptTrabalhos(); }
+  if(r.error){ if(/^Para pegar fretes, envie/.test(r.error.message||"")) ptDocsModal(r.error.message); else toast(r.error.message); } else if(r.data==="aceito"){ toast("✅ O serviço agendado é seu! Ele já está em Meus trabalhos."); if(typeof ptTrabalhos==="function") ptTrabalhos(); }
   else toast(r.data==="ja"?"Você já está na lista deste serviço":"Pronto! Você está na lista. Quem soltou escolhe em instantes.");
   ptBuscar();
 }
@@ -5098,7 +5139,7 @@ function cadPintar(){
     <div class="cad-tit"><b>Cadastros</b><button type="button" id="cadNotaB" class="cad-info" aria-label="Como os contadores funcionam" aria-expanded="${!!CAD.nota}" aria-controls="cadNota" onclick="cadNotaTg()">ⓘ</button></div>
     <p id="cadNota" class="cad-kpi-nota" ${CAD.nota?"":"hidden"}>${nova?"Cada cadastro conta em um grupo só: Em análise + Aprovados completos + Aprovados com pendência + Recusados + Bloqueados somam o total (“Todos”). <b>Com pendência</b> = aprovado, mas falta algum dado ou documento obrigatório. “Sem documento” e “Algo faltando” são atalhos e não entram na soma.":"Cada cadastro conta em um grupo só: os 4 grupos somam o total."}${C?" Os números já levam em conta os outros filtros ativos (tipo, busca, o que falta, veículo, cidade, período).":""}</p>
     <div class="cad-kpis" role="group" aria-label="Situação">${kpis.map(([l,k,n,d,so])=>`<button type="button" data-k="${k}" data-n="${n}" data-soma="${so===1?1:0}" class="cad-kpi ${so===2?"atalho":""} ${CAD.filtro===k?"on":""} ${k==="aprovado_pend"&&n?"alerta":""}" aria-pressed="${CAD.filtro===k}" onclick="cadIr('filtro','${k}')"><span>${l}</span><b>${n}</b>${d?`<small>${esc(d)}</small>`:""}</button>`).join("")}</div>
-    ${semDocsG?`<div class="cad-aviso" role="status"><span>⚠️ <b>${semDocsG} aprovado${semDocsG>1?"s":""} sem documento obrigatório</b><span class="cad-aviso-l"> (selfie, CNH ou documento do veículo). Hoje o sistema deixa quem está aprovado e com PIX completo pegar frete mesmo assim.</span></span><button type="button" class="btn sm" onclick="cadIr('filtro','sem_docs')">Ver quais</button></div>`:""}
+    ${semDocsG?`<div class="cad-aviso" role="status"><span>⚠️ <b>${semDocsG} aprovado${semDocsG>1?"s":""} sem documento obrigatório</b><span class="cad-aviso-l"> (selfie, CNH ou documento do veículo). ${spDocsExigidos()?"Quem pega frete não consegue pegar até enviar (regra ligada no Painel do dono).":"Hoje o sistema deixa quem está aprovado e com PIX completo pegar frete mesmo assim."}</span></span><button type="button" class="btn sm" onclick="cadIr('filtro','sem_docs')">Ver quais</button></div>`:""}
     <div class="cad-barra-lugar"><div class="cad-barra">
       <div class="cad-busca"><input class="search" id="cadQ" type="search" aria-label="Buscar cadastro" placeholder="Buscar nome, e-mail, cidade, placa, telefone…" value="${esc(CAD.q)}" oninput="cadBuscar(this.value)"></div>
       <button type="button" id="cadFiltrosB" class="cad-filtros-b${nf?" on":""}" aria-haspopup="dialog" onclick="cadFolhaAbrir()"><span aria-hidden="true">☰</span> Filtros${nf?` <span class="n">${nf}</span>`:""}</button>
@@ -5143,16 +5184,20 @@ function cadDocsFalta(p){ return Array.isArray(p.docs_falta)?p.docs_falta:cadFal
 function cadDadosFalta(p){ const d=cadDocsFalta(p); return cadFaltando(p).filter(x=>!d.includes(x)); }
 const cadSemDocs=p=>p.status==="aprovado"&&!p.equipe&&cadDocsFalta(p).length>0;
 const cadAlerta=p=>p.status==="aprovado"&&!p.equipe&&cadFaltando(p).length>0;
-/* pode pegar frete hoje? (mesma regra do banco: aprovado + PIX completo; documentos NÃO entram — decisão do dono em aberto) */
-const cadPegaFrete=p=>ptRecebe(p)&&p.status==="aprovado"&&!cadFaltando(p).some(x=>/PIX/.test(x));
+/* pode pegar frete hoje? (mesma regra do banco: aprovado + PIX completo; e, com "Exigir documentos para pegar frete" ligado no
+   Painel do dono (100), selfie + CNH + documento do veículo (+ ANTT do caminhão). Equipe não precisa, igual ao banco) */
+const CAD_DOC_PEGAR=["Selfie","CNH","Documento do veículo","Registro ANTT"];
+const cadDocsPegarFalta=p=>ptRecebe(p)&&!p.equipe?cadDocsFalta(p).filter(x=>CAD_DOC_PEGAR.includes(x)):[];
+const cadBloqDocs=p=>spDocsExigidos()&&p.status==="aprovado"&&cadDocsPegarFalta(p).length>0;
+const cadPegaFrete=p=>ptRecebe(p)&&p.status==="aprovado"&&!cadFaltando(p).some(x=>/PIX/.test(x))&&!cadBloqDocs(p);
 function cadSitTag(p){
   if(cadSemDocs(p)) return `<span class="tag cad-tag-mau cad-alerta">⚠️ Aprovado sem documentos</span>`;
   if(cadAlerta(p)) return `<span class="tag s-Pendente cad-alerta">Aprovado com pendência</span>`;
   return `<span class="tag ${(CAD_ST[p.status]||["",""])[1]}">${(CAD_ST[p.status]||[p.status])[0]}</span>`; }
-function cadSitHtml(p){ return cadSitTag(p)+(cadSemDocs(p)&&cadPegaFrete(p)?`<div class="small cad-mau-txt">pode pegar frete assim</div>`:"")
+function cadSitHtml(p){ return cadSitTag(p)+(cadSemDocs(p)&&cadBloqDocs(p)?`<div class="small cad-mau-txt">não pega frete até enviar</div>`:cadSemDocs(p)&&cadPegaFrete(p)?`<div class="small cad-mau-txt">pode pegar frete assim</div>`:"")
   +`<div class="muted small">desde ${dataBR(p.atualizado_em)}</div>${cadBloqInfo(p)}${p.status==="aprovado"?`<div class="muted small">liberado por ${p.aprovado_por?esc(cadQuemP(p)):"—"}</div>`:""}`; }
 function cadAlertaHtml(p){ const d=cadDocsFalta(p);
-  return d.length?`<div class="cc-alerta">⚠️ Aprovado sem documento obrigatório${cadPegaFrete(p)?" — pode pegar frete assim":""}</div>`
+  return d.length?`<div class="cc-alerta">⚠️ Aprovado sem documento obrigatório${cadBloqDocs(p)?" — não pega frete até enviar":cadPegaFrete(p)?" — pode pegar frete assim":""}</div>`
     :`<div class="cc-alerta leve">Aprovado, mas falta ${esc(cadDadosFalta(p).join(", "))}${cadFaltando(p).some(x=>/PIX/.test(x))?" — sem PIX completo não pega frete":""}</div>`; }
 /* "Docs obrig.": só os OBRIGATÓRIOS enviados sobre os obrigatórios (antes contava opcional e o que não se aplica: "3/2") */
 function cadDocsHtml(p){ if(p.equipe) return `<span class="muted small">—</span>`;
@@ -5189,7 +5234,7 @@ function cadMenu(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.e
     ${t?`<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${t}" onclick="closeModal()">💬 Abrir conversa no WhatsApp</a>`:`<p class="muted small" style="margin:0">Sem WhatsApp válido no cadastro.</p>`}
     ${cadPode(p,"bloquear")?(p.status==="bloqueado"?`<button type="button" class="btn sec" onclick="closeModal();cadBloqLista('${uid}',false)">✅ Desbloquear</button>`:`<button type="button" class="btn sec" onclick="closeModal();cadBloqAbrir('${uid}')">🚫 Bloquear…</button>`):""}
     ${cadPode(p,"excluir")?`<button type="button" class="btn sec cad-excluir" onclick="cadExcluir('${uid}')">🗑 Excluir cadastro…</button>`:""}
-    ${!p.equipe&&p.user_id!==S.uid&&(!cadPode(p,"bloquear")||!cadPode(p,"excluir"))?`<p class="muted small" style="margin:0">${!cadPode(p,"bloquear")&&!cadPode(p,"excluir")?"Bloquear e excluir":!cadPode(p,"excluir")?"Excluir":"Bloquear"}: só o dono (ele pode liberar em Configurações gerais › Permissões).</p>`:""}
+    ${!p.equipe&&p.user_id!==S.uid&&(!cadPode(p,"bloquear")||!cadPode(p,"excluir"))?`<p class="muted small" style="margin:0">${!cadPode(p,"bloquear")&&!cadPode(p,"excluir")?"Bloquear e excluir":!cadPode(p,"excluir")?"Excluir":"Bloquear"}: só o dono (ele pode liberar no Painel do dono › Administradores).</p>`:""}
   </div><div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Fechar</button></div>`); }
 /* bloquear com prazo (1, 3 ou 7 dias) e motivo */
 function cadBloqInfo(p){ if(p.status!=="bloqueado") return "";
@@ -5313,7 +5358,7 @@ async function cadAbrir(uid){
       ${p.motivo?`<p class="small" style="color:var(--bad);margin:6px 0 0">Motivo da recusa: ${esc(p.motivo)}</p>`:""}
       ${p.status==="aprovado"?`<p class="small" style="margin:8px 0 0">✅ <b>Liberado por:</b> ${p.aprovado_por?`${esc(cadQuemP(p))}${p.aprovado_em?" em "+new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}`:`<span class="muted">não registrado (liberado antes do controle)</span>`}</p>`:""}
       ${(f=>{ const bt=wa?`<div style="margin-top:8px"><a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(wa)}">📲 Pedir documento no WhatsApp</a></div>`:"", o=cadDadosFalta(p);
-        if(cadSemDocs(p)) return `<div class="cad-aviso" style="margin:8px 0 0;display:block">⚠️ <b>Aprovado sem documentos:</b> ${esc(cadDocsFalta(p).join(" · "))}.${cadPegaFrete(p)?" Hoje pode pegar frete assim.":""}${o.length?`<div style="margin-top:4px">Falta também: ${esc(o.join(" · "))}</div>`:""}${bt}</div>`;
+        if(cadSemDocs(p)) return `<div class="cad-aviso" style="margin:8px 0 0;display:block">⚠️ <b>Aprovado sem documentos:</b> ${esc(cadDocsFalta(p).join(" · "))}.${cadBloqDocs(p)?" Não pega frete até enviar.":cadPegaFrete(p)?" Hoje pode pegar frete assim.":""}${o.length?`<div style="margin-top:4px">Falta também: ${esc(o.join(" · "))}</div>`:""}${bt}</div>`;
         return f.length?`<div class="cad-falta-box"><b>⚠️ Falta no cadastro:</b> ${f.map(x=>esc(x)).join(" · ")}${bt}</div>`:`<p class="small" style="margin:8px 0 0;color:var(--in)">✅ Cadastro completo</p>`; })(cadFaltando(p))}</div>
       ${(docs||[]).length?(docs||[]).map(d=>`<div><label>${esc(nomeDoc(d.tipo))}</label>${docOk(d)}<div class="muted small">Enviado em ${dataBR(d.criado_em)}</div></div>`).join(""):`<p class="full muted">Nenhum documento enviado ainda.</p>`}
       <div class="full" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>Como usa o Soltou, Pegou</b> <span class="muted small">(o mesmo cadastro pode fazer os dois)</span>
@@ -5995,13 +6040,13 @@ const DN_SEC=[
   ["creditos","💳","Créditos e cobrança","Quanto custa usar o app. Cada frete desconta créditos de quem solta e de quem pega, quando a carga é retirada."],
   ["dist","📡","Distribuição de fretes","O frete aparece primeiro para quem está perto da retirada. Se ninguém pegar, a área aumenta e depois abre para todos."],
   ["veic","🚦","Veículos e regras do frete","Que tipos de veículo existem no app, com que nome aparecem e as regras de cada frete. Liberado: aparece no cadastro, para soltar frete e na lista dos motoboys. Nome e descrição são o que quem solta vê ao escolher o veículo; vazio volta ao padrão."],
-  ["pag","💸","Pagamento e bloqueio","Prazo para o motoboy confirmar o pagamento, prazos de bloqueio e validade dos convites."],
+  ["pag","💸","Pagamento e bloqueio","Documentos para pegar frete, prazo para o motoboy confirmar o pagamento, prazos de bloqueio e validade dos convites."],
   ["avisos","📢","Avisos e comunicados","Mensagens que aparecem no app para todos."],
   ["admins","🔐","Administradores","O que os administradores podem fazer. Você, como dono, sempre pode tudo."],
   ["avancado","🛠","Avançado","Ajustes técnicos. Mexa aqui só se souber o que está fazendo."],
   ["hist","🕘","Histórico de alterações","Tudo o que foi mudado neste painel: quem, quando, como era e como ficou."]];
 const DN_SIN={precos:"preço preços tabela valor frete km faixa quilômetro",espera:"taxa espera minuto cancelamento deslocamento cancelar",creditos:"crédito créditos cobrança cobrar saldo recarga boas-vindas presente",
-  dist:"raio distância área km tempo interessados candidatos ampliar",veic:"carro moto utilitário caminhão entregas paradas agenda agendamento agendar",pag:"pagamento baixa bloqueio bloquear prazo convite dias",
+  dist:"raio distância área km tempo interessados candidatos ampliar",veic:"carro moto utilitário caminhão entregas paradas agenda agendamento agendar",pag:"pagamento baixa bloqueio bloquear prazo convite dias documentos documento selfie cnh cadastro",
   avisos:"faixa aviso comunicado mensagem topo pausa",admins:"permissão permissões admin administrador senha usuários equipe excluir",avancado:"mapbox mapa token chave limpeza apagar fotos selfie alerta técnico suporte prioridade urgente"};
 const DN_CH_NOME={tabela_oficial:"Preços do frete",espera:"Tempo de espera",creditos:"Créditos",distribuicao:"Distribuição de fretes",veiculos:"Veículos liberados",permissoes:"O que os admins podem fazer",mapa:"Mapa (Mapbox)",limpeza:"Limpeza de dados antigos",fotos:"Fotos"};
 /* catálogo de campos: r = chave de config_sistema + c = caminho dentro dela (pad = padrão de fábrica, o mesmo do app);
@@ -6040,6 +6085,7 @@ dnF("t_fcam","precos","Caminhão — multiplica o valor da moto por",{g:"Enquant
 dnF("p_extra","precos","Máximo que a empresa pode pôr acima da tabela",{un:"R$",g:"Viagem longa e extra",p:"frete.extra_maximo",risco:"a",aj:"Teto do “extra” ao soltar e do “aumentar valor”.",sin:"extra aumentar gorjeta"});
 dnF("p_vval","precos","Viagem com encaixe: valor por km",{un:"R$/km",g:"Viagem longa e extra",p:"viagem.valor_km",risco:"a",aj:"Usado quando a empresa aceita encaixe numa viagem longa.",sin:"viagem encaixe"});
 dnF("p_vkm","precos","Viagem longa: a partir de",{un:"km",g:"Viagem longa e extra",p:"viagem.km_minimo",risco:"a",aj:"Acima desta distância o frete é “viagem”.",sin:"viagem longa"});
+dnF("p_vsomoto","precos","Viagem com encaixe só para moto",{g:"Viagem longa e extra",p:"viagem.so_moto",risco:"a",on:"Só moto",off:"Todos os veículos",aj:"Ligado: o preço por km da viagem vale só para a moto. Carro, utilitários e Iveco/Master seguem sempre a tabela deles (ex.: Iveco/Master de 120 km com encaixe sai pela tabela, não por R$ 1 o km).",sin:"viagem encaixe moto carro utilitário iveco master km"});
 dnF("p_vhora","precos","Viagem com encaixe: entregar até as",{un:"h",g:"Viagem longa e extra",p:"viagem.prazo_hora",risco:"m",sin:"viagem horário prazo hora"});
 dnF("e_min","espera","Minutos de espera grátis",{g:"Regra geral (moto e quem não tem regra própria)",r:"espera",c:"minutos_gratis",t:"int",un:"min",min:0,max:120,pad:15,risco:"m",aj:"Depois disso a espera começa a ser cobrada, na retirada e em cada entrega."});
 dnF("e_val","espera","Valor por minuto de espera",{g:"Regra geral (moto e quem não tem regra própria)",r:"espera",c:"valor_minuto",t:"num",un:"R$/min",min:0,max:50,pad:0.5,risco:"m",aj:"Cobrado da empresa e repassado ao motoboy."});
@@ -6063,6 +6109,7 @@ Object.keys(CAD_VEIC).forEach(k=>{ const P=SP_VEIC_PADRAO[k]||{};
   if(k!=="moto") dnF("vd_"+k,"veic",CAD_VEIC[k]+" — descrição",{vg:k,rc:"Descrição (modelos e carga)",r:"tabela_oficial",c:"veic_tab."+k+".descricao",t:"linha",max:120,pad:P.descricao,risco:"m",sin:"descrição modelo carga peso",wide:true}); });
 dnF("p_agenda","veic","Agendar com até",{un:"dias",g:"Regras do frete",p:"agenda.dias_maximo",risco:"m",aj:"Antecedência máxima de um frete agendado.",sin:"agendado antecedência"});
 dnF("p_paradas","veic","Máximo de entregas por frete",{un:"entregas",g:"Regras do frete",p:"frete.max_paradas",risco:"m",sin:"paradas endereços"});
+dnF("p_docs","pag","Exigir documentos para pegar frete",{g:"Documentos para pegar frete",p:"cadastro.exigir_docs_para_pegar",risco:"a",on:"Exigir",off:"Não exigir",aj:"Ligado: o motoboy ou motorista só pega frete depois de enviar em Meu cadastro a selfie, a CNH e o documento do veículo (caminhão: também o Registro ANTT). Ele continua vendo os fretes, com um aviso para enviar. Desligado: basta estar aprovado e com o PIX completo.",xh:()=>`<div class="dn-docs-n" id="dnDocsN" role="status"></div>`,sin:"documentos documento selfie cnh crlv veículo antt cadastro aprovado pegar exigir"});
 dnF("p_baixa","pag","Prazo para o motoboy confirmar o pagamento",{un:"h",p:"pagamento.horas_baixa_motoboy",risco:"m",aj:"Depois disso ele para de receber fretes até tocar em “Recebi” ou “Não recebi”.",sin:"baixa recebi"});
 dnF("p_bloq","pag","Prazos de bloqueio que o admin pode escolher",{un:"dias",p:"bloqueio.dias_permitidos",risco:"m",aj:"Aparecem como opções ao bloquear um cadastro (além de “Sem prazo”). Até 5, de 1 a 90 dias.",sin:"bloquear suspender"});
 dnF("p_conv","pag","Validade do convite pessoal (“Liberar como…”)",{un:"dias",p:"convite.dias_validade",risco:"b",sin:"convite liberar"});
@@ -6192,7 +6239,19 @@ function dnSecDesenhar(){ const s=DONO.sec;
     <div class="dn-barra" id="dnBarra" hidden><span class="dn-n" id="dnBarraN"></span><span class="dn-barra-sim" id="dnBarraSim"></span><span class="dn-barra-err" id="dnBarraE"></span><button type="button" class="btn sec" onclick="dnDescartar()">Descartar</button><button type="button" class="btn" id="dnRev" onclick="dnRevisar()">Revisar e salvar</button></div>`;
   $("#dnApoio").innerHTML=dnApoioHtml(s);
   if(s==="hist") dnHistCarregar();
+  if(s==="pag") dnDocsCarregar();
   dnAtualizar(); }
+/* 100: quantos aprovados que pegam frete estão sem os documentos agora (dono_docs_pegar_resumo) */
+async function dnDocsCarregar(){ if(!dnFi("p_docs")||!dnExiste(dnFi("p_docs"))) return; try{ const r=await sbc.rpc("dono_docs_pegar_resumo"); DONO.docsR=r&&!r.error&&r.data?r.data:null; }catch(e){ DONO.docsR=null; } dnDocsTxt(); }
+function dnDocsTxt(){ const el=$("#dnDocsN"), f=dnFi("p_docs"); if(!el||!f||!dnExiste(f)) return; const R=DONO.docsR;
+  if(!R){ el.innerHTML=""; el.hidden=true; return; } el.hidden=false;
+  const n=Number(R.sem_docs)||0, tot=Number(R.aprovados)||0, on=!!dnVal(f), q=`${n} de ${tot} aprovado${tot===1?"":"s"} que pega${tot===1?"":"m"} frete`;
+  const det=[["selfie","sem selfie"],["cnh","sem CNH"],["crlv","sem documento do veículo"],["antt","caminhão sem ANTT"]].filter(([k])=>Number(R[k])).map(([k,t])=>`${Number(R[k])} ${t}`).join(" · ");
+  el.className="dn-docs-n "+(n&&on?"dn-docs-alerta":"");
+  el.innerHTML=!n?(tot>1?`✅ Todos os ${tot} aprovados que pegam frete já enviaram os documentos.`:tot?"✅ O aprovado que pega frete já enviou os documentos.":"✅ Nenhum aprovado que pega frete está sem documento.")
+    :on?`⚠️ <b>${q} ${n===1?"está":"estão"} sem documento</b> e não ${n===1?"pega":"pegam"} frete até enviar${det?` (${esc(det)})`:""}. <button type="button" class="dn-link" onclick="dnDocsVer()">Ver quais em Cadastros</button>`
+    :`ℹ️ ${q} ${n===1?"está":"estão"} sem documento${det?` (${esc(det)})`:""}. Desligado, ${n===1?"pega":"pegam"} frete assim. <button type="button" class="dn-link" onclick="dnDocsVer()">Ver quais em Cadastros</button>`; }
+function dnDocsVer(){ if(typeof cadIr==="function"){ show("equipe"); setTimeout(()=>{ try{ cadIr("filtro","sem_docs"); const p=document.getElementById("cadPanel"); if(p) p.scrollIntoView({block:"start"}); }catch(e){} },80); } else show("equipe"); }
 /* campos em grupos; g = título do grupo (vg = veículo: título com o nome atual e se está liberado) */
 function dnGrupos(arr){ let h="", g=null, gv=false, buf=[];
   const fecha=()=>{ if(buf.length) h+=gv?`<div class="dn-vcard"><div class="dn-vcard-h">${g}</div><div class="dn-campos dn-vgrid">${buf.join("")}</div></div>`:`${g?`<div class="dn-g">${g}</div>`:""}<div class="dn-campos">${buf.join("")}</div>`; buf=[]; };
@@ -6232,7 +6291,7 @@ function dnCampoHtml(f){ const m=dnMeta(f), v=dnVal(f), id=f.id, rot=f.rc||(m.ro
   else if(m.t==="texto") ctl=`<div class="dn-ctl dn-ctl-tx"><textarea id="dni_${id}" rows="2" maxlength="${m.max||200}" placeholder="${esc(f.ph||"")}" aria-describedby="dne_${id}">${esc(v||"")}</textarea></div><div class="dn-cont" id="dnk_${id}"></div>`;
   else { const u=m.un||"", pre=u.startsWith("R$")?"R$":u==="×"?"×":"", suf=u.startsWith("R$/")?u.slice(2):u.startsWith("R$")||u==="×"?"":(f.p==="viagem.prazo_hora"?":00":u);
     ctl=`<div class="dn-ctl">${pre?`<span class="dn-pre" aria-hidden="true">${pre}</span>`:""}<input id="dni_${id}" inputmode="${m.t==="int"?"numeric":"decimal"}" autocomplete="off" value="${esc(DONO.raw&&DONO.raw[id]!=null?DONO.raw[id]:dnNumIn(v))}" aria-describedby="dne_${id} dnp_${id}">${suf?`<span class="dn-suf" aria-hidden="true">${esc(suf)}</span>`:""}</div>`; }
-  return `<div class="dn-campo" id="dnc_${id}" data-id="${id}"><label for="dni_${id}">${esc(rot)}${nota}</label>${aj?`<div class="dn-aj">${esc(aj)}</div>`:""}${ctl}
+  return `<div class="dn-campo" id="dnc_${id}" data-id="${id}"><label for="dni_${id}">${esc(rot)}${nota}</label>${aj?`<div class="dn-aj">${esc(aj)}</div>`:""}${ctl}${f.xh?f.xh():""}
     <div class="dn-pe" id="dnp_${id}"></div><div class="dn-erro" id="dne_${id}" role="alert"></div></div>`; }
 /* resumo curto do valor atual de cada seção (lista do celular e cartões da visão geral) */
 function dnResumo(s){ const A=id=>{ const f=dnFi(id); return f&&dnExiste(f)?dnAtual(f):undefined; }, F=id=>{ const f=dnFi(id); return f&&dnExiste(f)?dnFmt(f,dnAtual(f)):""; }, L=dnLib();
@@ -6244,7 +6303,7 @@ function dnResumo(s){ const A=id=>{ const f=dnFi(id); return f&&dnExiste(f)?dnAt
     case "creditos": return `${A("c_cobrar")?"🟢 Ligada":"⚪ Desligada"} · 1 crédito ${brl(A("c_valor"))}`;
     case "dist": return `Moto ${dnN(A("d_i_moto"))} → ${dnN(A("d_m_moto"))} km · ${dnN(A("d_amp"))}/${dnN(A("d_todos"))} min`;
     case "veic": return vl+(A("p_paradas")!==undefined?` · até ${A("p_paradas")} entregas`:"");
-    case "pag": return [A("p_baixa")!==undefined?`baixa em ${A("p_baixa")} h`:"",A("p_bloq")!==undefined?`bloqueio ${F("p_bloq")}`:""].filter(Boolean).join(" · ")||"Prazos e convites";
+    case "pag": return [A("p_docs")!==undefined?(A("p_docs")?"exige documentos":"sem exigir documentos"):"",A("p_baixa")!==undefined?`baixa em ${A("p_baixa")} h`:"",A("p_bloq")!==undefined?`bloqueio ${F("p_bloq")}`:""].filter(Boolean).join(" · ")||"Prazos e convites";
     case "avisos": return A("p_faixa")===undefined?"Avisos no app":A("p_faixa")?`Faixa ligada: ${F("p_faixa_t")}`:"Faixa desligada";
     case "admins": return `Bloquear: ${A("a_bloq")?"pode":"não"} · Excluir: ${A("a_excl")?"pode":"não"}`;
     case "avancado": return "Mapa, limpeza, fotos e alertas";
@@ -6343,6 +6402,7 @@ function dnAtualizar(){ if(!DONO||!$("#dnCorpo")) return; const s=DONO.sec, E=dn
     if(d){ d.classList.toggle("on",!!mu&&!er); d.classList.toggle("err",er); } if(sr) sr.textContent=er?" (com erro)":mu?` (${mu} alteraç${mu>1?"ões":"ão"})`:""; });
   document.body.classList.toggle("dn-barra-on",!!n);
   if(s==="precos") dnSimAtualizar();
+  if(s==="pag") dnDocsTxt();
   if(s==="espera"){ const el=$("#dnEspEx"); if(el){ const mn=dnVal(dnFi("e_min")), vm=dnVal(dnFi("e_val")), x=Math.max(0,25-(Number(mn)||0))*(Number(vm)||0), tx=dnFi("p_taxa")&&dnExiste(dnFi("p_taxa"))?dnVal(dnFi("p_taxa")):null;
     el.innerHTML=`Esperou 25 min na retirada: <b>+ ${brl(x)}</b> para o motoboy (${dnN(Math.max(0,25-(Number(mn)||0)))} min cobrados).`+(tx!=null&&isFinite(tx)?`<br>Cancelou com o motoboy no local: <b>${brl(tx)}</b> de taxa de deslocamento.`:"");
     /* regra que vale para cada veículo (a do veículo; vazio = a geral) */
@@ -6364,7 +6424,8 @@ function dnAtualizar(){ if(!DONO||!$("#dnCorpo")) return; const s=DONO.sec, E=dn
 function dnTab(novo){ const t=JSON.parse(JSON.stringify(dnTabRaw()));
   if(novo) dnCampos("precos").filter(f=>f.r==="tabela_oficial"&&dnMudou(f)).forEach(f=>{ const v=dnVal(f); if(typeof v==="number"&&isFinite(v)) dnSet(t,f.c,v); }); return t; }
 function dnVg(novo){ const g=(id,pad)=>{ const f=dnFi(id); if(!f||!dnExiste(f)) return pad; const v=novo?dnVal(f):dnAtual(f); return typeof v==="number"&&isFinite(v)?v:dnAtual(f); };
-  return {km:g("p_vkm",SP_VIAGEM_KM),valor:g("p_vval",SP_VIAGEM_VALOR_KM)}; }
+  const fs=dnFi("p_vsomoto"), sm=fs&&dnExiste(fs)?(novo?dnVal(fs):dnAtual(fs)):spViagSoMoto();
+  return {km:g("p_vkm",SP_VIAGEM_KM),valor:g("p_vval",SP_VIAGEM_VALOR_KM),so_moto:sm!==false}; }
 function dnPreco(km,n,v,enc,novo){ return spPreco(km,n,v,dnTab(novo),enc,{vg:dnVg(novo)}); }
 /* argumentos de spPreco/spDetalhe iguais aos do app: com retorno, a volta é a última parada e o km da ida vai em x.kmIda */
 function dnSimArgs(S,novo){ const t=dnTab(novo), aj=!!S.aj&&spAjud(S.v,spTab(t))!=null, vg=dnVg(novo), km=Number(S.km)||0;
@@ -6382,7 +6443,7 @@ function dnSimOpc(){ const S=DONO.sim, T=spTab(dnTab(true)), aj=spAjud(S.v,T), w
   const r=$("#dnSimRetT"); if(r) r.textContent=spTemRet(S.v,T)?`Retorno à retirada (${brN(T.veic_tab[S.v].retorno_pct)}% da ida)`:"Retorno à retirada (a volta conta como entrega)"; }
 function dnSimAtualizar(){ const S=DONO.sim, el=$("#dnSimR"); dnSimOpc(); if(el){ const hoje=dnSimPreco(false), novo=dnSimPreco(true), d=novo-hoje, det=dnSimDet();
     el.innerHTML=`<p class="dn-sim-frase">Frete de <b>${esc(dnSimTxt())}</b> fica <b id="dnSimNovo" data-v="${novo}">${brl(novo)}</b>${d?`, hoje <span id="dnSimHoje" data-v="${hoje}">${brl(hoje)}</span> <span class="${d>0?"dn-mais":"dn-menos"}">(${d>0?"+":"−"} ${brl(Math.abs(d))})</span>`:` <span id="dnSimHoje" data-v="${hoje}">(igual a hoje)</span>`}.</p>
-      <div class="dn-sim-det">${det.map(([t,v])=>`<div><span>${esc(t)}</span><b>${brl(v)}</b></div>`).join("")}</div>${S.v==="caminhao"?`<p class="dn-nota">Caminhão: valor a combinar entre as partes. Esta conta é só uma referência.</p>`:""}${dnLib()[S.v]?"":`<p class="dn-nota">${esc(dnVNome(S.v))} não está liberado: ninguém solta esse frete hoje.</p>`}`;
+      <div class="dn-sim-det">${det.map(([t,v])=>`<div><span>${esc(t)}</span><b>${brl(v)}</b></div>`).join("")}</div>${S.v==="caminhao"?`<p class="dn-nota">Caminhão: valor a combinar entre as partes. Esta conta é só uma referência.</p>`:""}${S.enc&&Number(S.km)>dnVg(true).km&&!spViagAplica(S.v,{vg:dnVg(true)})?`<p class="dn-nota" id="dnSimSoMoto">Encaixe não muda o preço de ${esc(dnVNome(S.v))}: a viagem por km é só para a moto.</p>`:""}${dnLib()[S.v]?"":`<p class="dn-nota">${esc(dnVNome(S.v))} não está liberado: ninguém solta esse frete hoje.</p>`}`;
     const bs=$("#dnBarraSim"); if(bs) bs.textContent=d?`${dnN(kmCobrado(S.km))} km: ${brl(hoje)} → ${brl(novo)}`:""; }
   const tb=$("#dnComo"); if(tb){ const kms=[3,6,10,16,20,30,50], L=dnLib(), vs=DN_VB.filter(k=>k!=="caminhao");
     tb.innerHTML=`<thead><tr><th scope="col">Veículo</th>${kms.map(k=>`<th scope="col">${k} km</th>`).join("")}</tr></thead><tbody>${vs.map(v=>`<tr><th scope="row">${VEIC_ICO[v]} ${esc(dnVNome(v))}${L[v]?"":` <span class="dn-nl">(desligado)</span>`}</th>${kms.map(k=>{ const a=dnPreco(k,1,v,false,false), b=dnPreco(k,1,v,false,true); return a===b?`<td>${brl0(b)}</td>`:`<td class="dn-mud"><s>${brl0(a)}</s> → <b>${brl0(b)}</b></td>`; }).join("")}</tr>`).join("")}</tbody>`; } }
@@ -6426,6 +6487,11 @@ function dnRevisar(){ const L=dnMuds(); if(!L.length) return; const E=dnErros();
   if(s==="precos"){ tit="Mudar o preço do frete?"; bot="Mudar o preço"; ef.push(`Um frete de ${esc(dnSimTxt())} passa de <b>${brl(dnSimPreco(false))}</b> para <b>${brl(dnSimPreco(true))}</b>.`);
     [...new Set(L.filter(f=>f.vb).map(f=>f.vb))].filter(v=>v!==DONO.sim.v).forEach(v=>{ const S={...DONO.sim,v,ret:false,aj:false,enc:false}; const a=dnSimPreco(false,S), b=dnSimPreco(true,S); if(a!==b) ef.push(`${esc(dnVNome(v))}: ${dnN(kmCobrado(S.km))} km com ${S.n} entrega${S.n>1?"s":""} passa de <b>${brl(a)}</b> para <b>${brl(b)}</b>.`); });
     ef.push("Vale para fretes soltos a partir de agora. Os que já foram soltos não mudam."); }
+  const vsm=L.find(f=>f.id==="p_vsomoto");
+  if(vsm){ const S={v:"furgao",km:120,n:1,enc:true,ret:false,aj:false}; ef.push(dnVal(vsm)?`A viagem por km volta a ser só da moto. Carro, utilitários e Iveco/Master seguem a tabela deles em qualquer distância: ${esc(dnVNome("furgao"))} de 120 km com encaixe passa de <b>${brl(dnSimPreco(false,S))}</b> para <b>${brl(dnSimPreco(true,S))}</b>.`:`<span class="dn-forte">A viagem por km passa a valer para todos os veículos: ${esc(dnVNome("furgao"))} de 120 km com encaixe passa de ${brl(dnSimPreco(false,S))} para ${brl(dnSimPreco(true,S))}.</span>`); }
+  const dcs=L.find(f=>f.id==="p_docs");
+  if(dcs){ const R=DONO.docsR, n=R?Number(R.sem_docs)||0:null; if(dnVal(dcs)){ tit="Exigir documentos para pegar frete?"; bot="Exigir documentos"; ef.push(`Quem não enviou a selfie, a CNH e o documento do veículo continua vendo os fretes, mas <b>não pega frete até enviar</b>.${n!=null?` Hoje são <b>${n} aprovado${n===1?"":"s"}</b> nessa situação.`:""} O app mostra a ele um aviso com o botão para enviar.`); }
+    else { tit="Deixar de exigir documentos?"; bot="Não exigir"; perigo=true; ef.push(`<span class="dn-forte">Quem está aprovado e com o PIX completo volta a pegar frete mesmo sem selfie, CNH ou documento do veículo.</span>${n?` Hoje são ${n} aprovado${n===1?"":"s"} sem documento.`:""}`); } }
   if(s==="espera"&&L.some(f=>f.vb)) ef.push("As regras de cada veículo valem no lugar da regra geral para os fretes daquele veículo.");
   const cob=L.find(f=>f.id==="c_cobrar");
   if(cob&&dnVal(cob)){ tit="Ligar a cobrança de créditos?"; bot="Ligar cobrança"; perigo=true; ef.push(`<span class="dn-forte">A partir de agora cada frete desconta créditos de quem solta e de quem pega, quando a carga é retirada. Quem não é gratuito e está sem saldo para de soltar e pegar frete até recarregar.</span> <span id="dnSemSaldo"></span>`); }
