@@ -338,22 +338,13 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-abas{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line);overflow-x:auto}
 .pt-aba{border:0;background:none;padding:10px 14px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;font-size:14px}
 .pt-aba.on{color:var(--ink,#16181d);border-bottom-color:var(--brand)}
-.pt-env{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;padding:16px 20px}
 .pt-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}
-.pt-passo{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;margin-top:6px}
-.pt-passo span{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px}
 .sp-micw{position:relative;flex:1;min-width:0}.sp-micw>input{width:100%;box-sizing:border-box;padding-right:92px!important}.sp-micw.sp-sem-voz>input{padding-right:50px!important}.sp-mic.sp-pin{right:48px;background:#e8f1ff;color:#1a4f99}.sp-sem-voz .sp-mic.sp-pin{right:5px}.sp-mic{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:#fff0e6;color:#c94700;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.sp-mic:active{background:#ffd9bd}.sp-mic.on{background:#e03131;color:#fff;animation:spMic 1s infinite}@keyframes spMic{50%{box-shadow:0 0 0 8px rgba(224,49,49,.2)}}
-.pt-in{font-size:15px;padding:11px 12px}.pt-par{display:block;margin-bottom:8px}.pt-parl{display:flex;gap:6px}.pt-parl input{flex:1}.pt-ext{display:flex;gap:6px;margin:6px 0 2px}.pt-ext input{flex:1;min-width:0;font-size:14px;padding:9px 10px}.pt-ext .pt-xn{flex:.9}.pt-mv{flex:none;width:34px;border:1.5px solid #d9e1e8;background:#fff;border-radius:9px;font-size:13px;line-height:1;cursor:pointer;color:#475a6b;padding:0}.pt-mv:disabled{opacity:.3;cursor:default}.pt-mv:active:not(:disabled){background:#fff0e6;border-color:#ff5a00}.pt-ext .pt-xn.bad,.pt-in.bad{border-color:var(--bad)!important;background:#fff5f5}
-.pt-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
-.pt-seg button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;font-weight:700;cursor:pointer;font-size:13.5px}
-.pt-seg button.on{border-color:var(--brand);background:var(--brand-l);color:var(--brand)}
-.pt-obs summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:6px}
+.pt-in{font-size:15px;padding:11px 12px}.pt-par{display:block;margin-bottom:8px}.pt-ext{display:flex;gap:6px;margin:6px 0 2px}.pt-ext input{flex:1;min-width:0;font-size:14px;padding:9px 10px}.pt-ext .pt-xn{flex:.9}.pt-ext .pt-xn.bad,.pt-in.bad{border-color:var(--bad)!important;background:#fff5f5}
 .pt-big{width:100%;padding:14px;font-size:16px;margin-top:10px}.pt-go{background:#0f9d58;border-color:#0f9d58}
 .pt-res{justify-content:flex-start}.pt-vazio{color:var(--muted);text-align:center;padding:28px 10px;border:1.5px dashed var(--line);border-radius:12px;font-size:14px}
 .pt-km{font-size:15px}.pt-km b{font-size:26px;font-weight:800;margin-right:4px}.pt-km span{color:var(--muted)}
 .pt-trajeto{list-style:none;padding:0;margin:4px 0;display:flex;flex-direction:column;gap:4px;font-size:13px}.pt-trajeto li{display:flex;gap:6px}
-.pt-valor{display:flex;align-items:center;gap:6px;border:2px solid var(--brand);border-radius:12px;padding:4px 12px}
-.pt-valor span{font-weight:800;font-size:20px}.pt-valor input{border:0;font-size:28px;font-weight:800;padding:6px 0;width:100%;outline:none;background:transparent}
 .pt-taxa,.pt-total{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
 .pt-total{border:0;font-size:16px}.pt-total b{font-size:18px}
 .pt-ok{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:30px 10px;font-size:15px}.pt-ok b{font-size:22px}
@@ -414,7 +405,7 @@ body.perfil-central .mov-novo{display:none!important}
 .pt-serv-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.pt-serv-val{font-size:26px;font-weight:800;color:#0f9d58}
 .pt-serv-dist{font-weight:700;font-size:14px}.pt-serv-rota{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:13.5px}.pt-serv-rota div{display:flex;gap:6px}
 .pt-serv-info{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pt-serv-info span{background:#f3f4f6;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
-@media(max-width:760px){.pt-env{grid-template-columns:1fr}.pt-uso{grid-template-columns:1fr}}
+@media(max-width:760px){.pt-uso{grid-template-columns:1fr}}
 .pt-vagas{display:flex;align-items:center;gap:4px;margin-top:8px}.pt-vagas i{width:22px;height:8px;border-radius:4px;background:#e5e7eb}.pt-vagas i.on{background:var(--brand)}
 .pt-vagas span{font-size:12px;color:var(--muted);margin-left:6px}
 .pt-cand-ok{margin-top:8px;background:#e6f4ea;color:#0f9d58;border-radius:8px;padding:6px 10px;font-weight:700;font-size:13px}
@@ -527,7 +518,6 @@ body.modo-demo-embed::before{display:none}
 body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!important}
 #login.sp-fundo{padding-bottom:120px!important}
 
-.pt-valor.pt-valor-fixo{border-color:#e1e4e9!important;background:#fff7f2;box-shadow:none!important}.pt-valor-fixo b{font-size:34px;font-weight:800;letter-spacing:-.5px}
 .sp-conta{margin:6px 0 4px;border-top:1px dashed #e1e4e9;padding-top:6px}.sp-conta div,.sp-tab div div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0;color:#4b5260}
 .sp-tab{margin-top:6px;font-size:13px}.sp-tab summary{cursor:pointer;color:var(--brand);font-weight:600}.sp-tab>div{padding:6px 0 0}
 
@@ -757,50 +747,13 @@ body.so-portal #login{background:#f6f4f1}
 .pt-gn{text-align:right}.pt-gn b{font-size:18px;letter-spacing:-.01em}
 .mp-mapa{height:290px;border-radius:16px;overflow:hidden;border:1px solid #ece9e4}.mp-top{background:#f6f7f9;border-radius:12px;padding:9px 12px;font-size:13.5px;margin-bottom:8px}
 /* C — soltar serviço: cartões limpos, veículo grande, botão principal */
-.pt-env{gap:16px}.pt-card{border-radius:22px;border-color:#ece9e4;padding:20px;gap:10px}
+.pt-card{border-radius:22px;border-color:#ece9e4;padding:20px;gap:10px}
 .pt-in,.pt-card input,.pt-card select,.pt-card textarea{background:#f6f7f9;border:1px solid transparent;border-radius:14px}
 .pt-card input:focus,.pt-card select:focus,.pt-card textarea:focus{background:#fff;border-color:var(--brand);outline:0}
-.pt-passo span{background:#16181d}
-.pt-seg button{border-radius:16px;padding:16px 6px;border-width:1.5px}
-.pt-seg button.on{border-width:2px}
-.pt-valor{border-radius:18px;border-width:2px;padding:6px 16px}
 .pt-total{border-top:1px solid #e5e7eb;padding-top:12px}
 .pt-big{border-radius:18px;padding:16px;font-size:17px;font-weight:800}
 .pt-go{background:var(--brand);border-color:var(--brand)}.pt-go:hover{background:var(--brand-d)}
 .pt-aba{border-radius:12px 12px 0 0}
-/* L compacto — soltar serviço: cartão escuro, tudo numa tela */
-.pt-env{gap:10px;padding:10px 14px}
-.pt-env .pt-card.pt-card-end{background:#0d1b2a;border-color:#0d1b2a;color:#fff;border-radius:18px;padding:12px;gap:6px}
-.pt-env .pt-card.pt-card-end .pt-passo{color:#fff;font-size:12.5px;margin-top:4px}
-.pt-env .pt-card.pt-card-end .pt-passo span{background:#e85d04;width:19px;height:19px;font-size:11px}
-.pt-env .pt-card.pt-card-end .pt-in,.pt-env .pt-card.pt-card-end input.ac{background:#fff;color:#0d1b2a;border-radius:12px;font-size:14px;padding:9px 11px}
-.pt-env .pt-par{margin-bottom:4px}.pt-env .pt-ext{margin:4px 0 0;gap:5px}
-.pt-env .pt-ext input{background:#1d2b3a;color:#fff;border-radius:10px;font-size:13px;padding:7px 9px}
-.pt-env .pt-ext input::placeholder{color:#8fa3b5}
-.pt-env .pt-mv{width:30px;background:#1d2b3a;border-color:#2b3d50;color:#fff;border-radius:8px}
-.pt-env .pt-card.pt-card-end .btn.sec{background:transparent;border:1.5px dashed #5b6f82;color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:800}
-.pt-env .pt-card.pt-card-end .btn.sec[onclick*=ptInverter]{background:#1d2b3a;border:1.5px solid #2b3d50;font-weight:700}
-.pt-env .pt-card.pt-card-end .pt-seg{gap:5px;background:#1d2b3a;padding:4px;border-radius:14px}
-.pt-env .pt-card.pt-card-end .pt-seg button{background:transparent;color:#cfd8e1;border:0;border-radius:11px;padding:9px 4px;font-size:13px}
-.pt-env .pt-card.pt-card-end .pt-seg button.on{background:#e85d04;color:#fff}
-.pt-env .pt-otim{background:#1d2b3a;border-color:#2b3d50;margin-top:6px;padding:8px 10px}
-.pt-env .pt-otim .muted{color:#8fa3b5}
-.pt-env .pt-obs summary{color:#8fa3b5;margin-top:2px}
-.pt-env .pt-card.pt-card-end .muted{color:#8fa3b5}
-.pt-env .pt-big{border-radius:14px;padding:12px;font-size:16px;margin-top:6px}
-.pt-env #peErr{margin:2px 0 0}
-.pt-titulo{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0 0 2px}
-.pt-env .pt-card.pt-card-end{font-size:13px}
-.pt-env .pt-passo{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;opacity:.85;margin-top:2px}
-.pt-env .pt-passo span{width:16px;height:16px;font-size:10px}
-.pt-env .pt-card.pt-card-end .pt-in,.pt-env .pt-card.pt-card-end input.ac{font-size:14px;padding:8px 10px}
-.pt-env .sp-mic{width:30px;height:30px}
-.pt-env .pt-ext input{font-size:12.5px}
-.pt-env .pt-acoes .btn{padding:8px 6px;font-size:12.5px}
-.pt-env .pt-card.pt-card-end .pt-seg button{padding:7px 2px;font-size:12.5px}
-.pt-env .pt-card.pt-card-end .pt-seg{padding:3px;gap:3px}
-.pt-env .pt-obs summary{font-size:12px}
-.pt-env #peCalc{position:sticky;bottom:70px;z-index:5;box-shadow:0 -10px 16px #0d1b2a}
 /* ===== Tela de enviar — modelo L compacto, tela única e escura ===== */
 body.so-env-dark #login,body.so-env-dark #loginBox{background:#0d1b2a!important;color:#fff}
 body.so-env-dark .pt-fixo{background:#0d1b2a!important;box-shadow:none!important}
@@ -813,20 +766,6 @@ body.so-env-dark .pt-stp-n{color:#8fa3b5!important}
 body.so-env-dark .pt-stp-n b{color:#fff!important}
 body.so-env-dark .pt-abas{background:#0d1b2a!important;box-shadow:0 -8px 24px rgba(0,0,0,.45)!important}
 body.so-env-dark .pt-aba{color:#8fa3b5!important;background:transparent!important}body.so-env-dark .pt-aba.on{color:#e85d04!important}
-.pt-env2{display:block!important;padding:0 14px 170px!important}
-.pt-env2 .pt-card.pt-card-end{background:transparent!important;border:0!important;padding:2px 0!important;gap:7px!important;color:#fff}
-.pt-ln{background:#fff;color:#0d1b2a;border-radius:16px;padding:6px 6px 6px 34px;position:relative;min-height:54px;flex:1;min-width:0;box-sizing:border-box}
-.pt-ln::before{content:"";position:absolute;left:14px;top:50%;width:11px;height:11px;margin-top:-5px;border-radius:3px;background:#0d1b2a}
-.pt-ln-r::before{border-radius:50%;background:#e85d04}
-.pt-lb{font-size:10.5px;font-weight:800;color:#5b6b7a;letter-spacing:.04em}
-.pt-ln:not(.pt-ln-r) .pt-lb{color:#e85d04}
-.pt-env2 .pt-ln .pt-in,.pt-env2 .pt-ln input.ac{background:transparent!important;border:0!important;padding:2px 0!important;font-size:15px!important;font-weight:700;color:#0d1b2a!important;box-shadow:none!important}
-.pt-ln .sp-micw{min-height:30px}.pt-ln .sp-micw>input{padding-right:84px!important}.pt-ln .sp-mic{top:50%!important;transform:translateY(-50%)}
-.pt-parl .pt-ln{flex:1;min-width:0}
-.pt-acoes #peInv{margin-left:auto}
-.pt-acoes .btn:not(:first-child){flex:0 0 auto}
-.pt-acoes .btn.on{background:#ffb703!important;color:#0d1b2a!important;border-color:#ffb703!important}
-@media(max-width:430px){.pt-acoes .btn{font-size:11.5px!important;padding:8px 5px!important}}
 .chat-sys{align-self:center;text-align:center;background:#e9edf1;color:#52606d;border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700;margin:4px auto;max-width:90%}
 .sup-img{display:block;max-width:100%;width:240px;border-radius:10px;cursor:pointer;background:#eee;min-height:60px}.sup-aud{display:block;width:240px;max-width:100%;height:40px}
 .sup-ic{flex:none;padding:0 12px;min-width:44px}.sup-ic.rec{background:#d92d20!important;color:#fff!important;border-color:#d92d20!important;animation:supRec 1s infinite}@keyframes supRec{50%{opacity:.6}}
@@ -898,27 +837,10 @@ body.so-env-dark .pt-aba{color:#8fa3b5!important;background:transparent!importan
   .wa-msgs{padding:10px 10px 8px}.wa-b{max-width:86%}
 }
 body.sup-conv-on #navBottom{display:none!important}
-.pt-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.pt-tiles button{background:#1d2b3a;color:#fff;border:0;border-radius:14px;padding:9px 2px;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
-.pt-tiles i{font-style:normal;font-size:19px;line-height:1}
-.pt-env2 .pt-seg.pt-veic{grid-template-columns:repeat(auto-fit,minmax(0,1fr))!important}
-.pt-veic button{display:flex!important;flex-direction:column;align-items:center;gap:1px;font-size:11.5px!important;padding:7px 1px!important}.pt-veic i{font-style:normal;font-size:19px;line-height:1.1}
-.pt-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pt-duo .pt-seg{grid-template-columns:1fr 1fr!important}
-.pt-enc{display:flex;align-items:center;justify-content:space-between;background:#1d2b3a;border-radius:16px;padding:10px 14px;font-weight:800;font-size:14px}
-.pt-sw{width:52px;height:30px;border-radius:99px;border:0;background:#3a4a5b;position:relative;cursor:pointer;flex:none;padding:0}
-.pt-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
-.pt-sw.on{background:#12b886}.pt-sw.on::after{left:25px}.pt-sw:disabled{opacity:.4}
-.pt-bar{position:fixed;left:0;right:0;bottom:84px;z-index:70;background:#0d1b2a;padding:10px 14px;display:flex;align-items:center;gap:14px;box-shadow:0 -10px 20px rgba(13,27,42,.9)}
-.pt-bar-i{cursor:pointer;min-width:0}.pt-bar-i small{display:block;font-size:12px;font-weight:700;color:#8fa3b5}.pt-bar-i b{font-size:27px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.1}
-.pt-bar .pt-go{flex:1;border-radius:16px;padding:15px 8px;font-size:16px;font-weight:800;background:#e85d04;border-color:#e85d04;color:#fff;margin:0}
-@media(min-width:761px){.pt-bar{position:sticky;bottom:0;border-radius:16px;margin-top:10px}.pt-env2{padding-bottom:20px!important}}
 .pt-veu{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:none}.pt-veu.on{display:block}
-.pt-env2 #peRes{display:none}
-.pt-env2 #peRes.aberto{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:90;max-height:84vh;overflow:auto;border-radius:22px 22px 0 0;background:#fff;color:#16181d;padding:16px 16px 30px;max-width:760px;margin:0 auto}
 .pt-sheet-h{display:flex;align-items:center;justify-content:space-between;font-size:16px}
-body.so-env-dark #loginBox{padding-bottom:300px!important}
-.pt-meusd{margin:14px 14px 40px;color:#8fa3b5}@media(min-width:761px){body.so-env-dark #loginBox{padding-bottom:120px!important}}
-.pt-meusd{margin-top:14px;color:#8fa3b5}.pt-meusd summary{cursor:pointer;font-weight:700;font-size:13.5px;padding:6px 2px}.pt-meusd .pt-card{color:#16181d}
+/* espaço no fim da tela de soltar: só o que a barra do preço (68 px) e o menu de baixo ocupam; o .pf já tem 24 px de folga */
+body.so-env-dark #loginBox{padding-bottom:calc(var(--pf-abas,61px) + 68px)!important}
 /* tudo em tela única: nada passa da largura do celular */
 html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
 @media(max-width:600px){
@@ -927,26 +849,8 @@ html,body,#login,#loginBox{max-width:100vw;overflow-x:hidden}
  .pt-fixo>div:first-child b{font-size:14px;white-space:nowrap}
  .pt-fixo>div:first-child .btn{padding:6px 9px!important;font-size:12px!important;min-height:0}
  .pt-fixo{top:0!important}
- .pt-env{padding:8px 10px!important;max-width:100%;box-sizing:border-box}
- .pt-env .pt-card{min-width:0;max-width:100%;box-sizing:border-box}
- .pt-env input,.pt-env textarea,.pt-env select{min-width:0;max-width:100%;box-sizing:border-box}
 }
-.pt-env .pt-ext{display:grid;grid-template-columns:.9fr 1fr 1.2fr 30px;grid-template-rows:17px 17px;gap:4px 5px}
-.pt-env .pt-ext input{grid-row:1/3;min-height:0}
-.pt-env .pt-ext .pt-mv{width:30px;height:100%;font-size:10px;grid-column:4;padding:0}
-.pt-env .pt-ext .pt-mv:first-of-type{grid-row:1}.pt-env .pt-ext .pt-mv:last-of-type{grid-row:2}
-.pt-env .pt-ext.sem-mv{grid-template-columns:.9fr 1fr 1.2fr}
-.pt-env .pt-ext.sem-mv .pt-mv{display:none}
-.pt-env .pt-acoes .btn{white-space:nowrap}.pt-env .pt-acoes .btn:first-child{flex:1}
 input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.pt-add-full{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;background:transparent;border:1.5px dashed #5b6f82;color:#cfe0ee;border-radius:14px;padding:12px;font-weight:700;font-size:14px;cursor:pointer}
-.pt-add-full:active{background:#1d2b3a}
-.pt-acoes2{display:flex;justify-content:center;gap:18px;margin-top:2px}
-.pt-acoes2 .lnk{background:none;border:0;color:#8fa3b5;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 2px}
-.pt-acoes2 .lnk.on{color:#ffb703}
-.pt-tiles{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
-.pt-tiles button{flex:1 0 auto;background:#1d2b3a;color:#fff;border:0;border-radius:12px;padding:8px 10px;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;white-space:nowrap}
-.pt-tiles i{font-style:normal;font-size:15px;line-height:1}
 
 /* ===== TELA DO SERVIÇO (sv-): peças usadas pelo motoboy e por quem soltou, depois do aceite =====
    Tudo que é da tela do serviço mora aqui: mudar uma cor, um espaçamento ou um tamanho é mexer só nestas linhas. */
@@ -995,27 +899,201 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:600px){.sv-mapa .mp-mapa{height:300px}}
 .sv-trab+.sv-trab{margin-top:10px}.sv-trab .sv-tit b{font-size:15px}
 
-/* ===== QUEM SOLTA (formulário, lista e serviço aberto): versão compacta ===== */
-.pt-tipo{background:none;border:0;padding:0;font:inherit;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#e85d04;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
-.pt-tipo span{background:#fff1e8;color:#c2410c;border-radius:999px;padding:1px 7px;font-size:10px;letter-spacing:0}.pt-tipo.ret{color:#5b6b7a}.pt-tipo.ret span{background:#eef2ff;color:#3730a3}
-.pt-agora{background:#1d2b3a;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;margin:0 0 10px;color:#fff}
-.pt-agora-h{display:flex;align-items:center;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:#8fa3b5}.pt-agora-h span{flex:1}
-.pt-agora-h button{background:none;border:0;color:#ffb27a;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 0;letter-spacing:0}
-.pt-agora-l{display:flex;align-items:center;gap:8px;background:none;border:0;color:#fff;font:inherit;font-size:13.5px;padding:7px 0;text-align:left;cursor:pointer;width:100%}
-.pt-agora-l i{width:8px;height:8px;border-radius:50%;background:#e85d04;flex:none}.pt-agora-l i.am{background:#ffcf5c}.pt-agora-l i.vd{background:#2fd17a}
-.pt-agora-l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pt-agora-l small{color:#8fa3b5;font-size:12.5px;white-space:nowrap}
-/* endereço + Nº na mesma linha (bloco e apto abrem pelo botão "Bloco/apto") */
-.pt-env2 .pt-end1.pt-uma,.pt-env2 .pt-par.pt-uma{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:6px;align-items:stretch}
-.pt-env2 .pt-end1>.pt-ext.sem-mv:not(.comp),.pt-env2 .pt-par>.pt-ext.sem-mv:not(.comp){margin:0}
-.pt-env2 .pt-ext.sem-mv:not(.comp){grid-template-columns:1fr}
-.pt-env2 .pt-ext.sem-mv:not(.comp) .pt-xb,.pt-env2 .pt-ext.sem-mv:not(.comp) .pt-xa{display:none}
-.pt-env2 .pt-ext.sem-mv:not(.comp) .pt-xn{height:100%;min-height:54px;border-radius:14px;text-align:center;font-size:14px;width:100%;min-width:0}
-.pt-env2 .pt-ext.comp,.pt-env2 .pt-ext:not(.sem-mv){grid-column:1/-1}
-/* atalhos e opções em botões curtos */
-.pt-env2 .pt-tiles{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.pt-env2 .pt-tiles::-webkit-scrollbar{display:none}
-.pt-env2 .pt-tiles button{flex-direction:row;gap:6px;padding:8px 12px;border-radius:999px;font-size:12.5px;white-space:nowrap;flex:none}.pt-env2 .pt-tiles i{font-size:15px}
-.pt-tog{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pt-tog .pt-enc{padding:8px 10px;font-size:13px;border-radius:14px}.pt-tog .pt-sw{transform:scale(.85);transform-origin:right center}
-.pt-togh{display:none}.pt-togh.on{display:block}
+/* ===== FORMULÁRIO DE SOLTAR SERVIÇO (pf-) ==============================================
+   Tudo do formulário de quem solta mora neste bloco (o JS fica em "Formulário de soltar: componentes").
+   Medidas e cores saem das variáveis de .pf: mudar a margem, a altura dos controles ou o laranja é mexer só nelas.
+   Grade única: margem lateral --pf-m (14 px) em tudo, vãos de 8 px (16 px entre seções), controles de 44 px,
+   cartões de endereço de 56 px. Laranja de fundo/texto com contraste >= 4,5:1 (#c2410c no claro, #ffb27a no escuro).
+   Campos com 16 px de fonte para o iPhone não dar zoom. Alvos de toque de 44 px ou mais.
+   Estado "ligado" e "fora do padrão" (Agendar, Dinheiro, outro veículo, chaves ligadas): contorno + texto #ffb27a;
+   fundo laranja cheio fica só para o botão principal (Soltar serviço). Trilho da chave desligada #6b7f94 (3,5:1).
+   Na tela ficam só os endereços, "+ Entrega", os seletores de um toque (Agora|Agendar, PIX|Dinheiro) e a barra;
+   o resto mora em "Mais opções" (#peMais), que abre no próprio formulário e mostra quantas opções escondidas estão ligadas. */
+.pf{--pf-m:14px;--pf-g:8px;--pf-h:44px;--pf-hc:56px;--pf-num:60px;--pf-r:16px;--pf-r2:12px;
+  --pf-bg:#0d1b2a;--pf-sf:#1d2b3a;--pf-ln:#5b6f82;--pf-tx:#fff;--pf-tx2:#cfd8e1;--pf-mu:#8fa3b5;
+  --pf-ink:#0d1b2a;--pf-ink2:#5b6b7a;--pf-ph:#6b7280;--pf-or:#c2410c;--pf-ort:#ffb27a;--pf-trk:#6b7f94;--pf-mk:44px;
+  display:flex;flex-direction:column;gap:var(--pf-g);padding:8px var(--pf-m) 24px;max-width:640px;margin:0 auto;color:var(--pf-tx);font-size:14px;box-sizing:border-box}
+.pf *,.pf *::before,.pf *::after{box-sizing:border-box}
+.pf>#peBloq:empty,.pf>#peAgora:empty,.pf>#peErr:empty{display:none}   /* aviso, faixa e erro vazios não ocupam vão */
+.pf-sec{margin-top:var(--pf-g)}                            /* começo de seção: 8 do vão + 8 = 16 px */
+.pf button{font-family:inherit;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf :focus-visible{outline:2px solid var(--pf-ort);outline-offset:2px}
+.pf .pt-card{min-width:0;max-width:100%}
+
+/* cabeçalho: título + Favoritos + menu ⋯ (mapa, favoritar, endereços de clientes, recibo) */
+.pf-cab{display:flex;align-items:center;gap:var(--pf-g);min-height:var(--pf-h)}
+.pf-cab .pf-tit{flex:1;min-width:0;margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--pf-tx)}
+.pf-cab .sv-ib{width:var(--pf-h);height:var(--pf-h);border:0;border-radius:var(--pf-r2);background:var(--pf-sf);color:var(--pf-tx)}
+.pf-cab .sv-menu{color:var(--ink);top:52px;min-width:272px;border-radius:var(--pf-r);padding:8px}
+.pf-cab .sv-menu button{min-height:48px;gap:8px;border-radius:var(--pf-r2)}
+.pf-cab .sv-menu button i{flex:none;width:22px;font-style:normal;text-align:center}
+
+/* faixa "Seus serviços agora" (#peAgora): uma linha só — o serviço mais urgente + "Ver todos (N)" */
+.pf .pt-agora{display:flex;align-items:center;gap:var(--pf-g);min-height:var(--pf-h);background:var(--pf-sf);border-radius:var(--pf-r2);padding:0 0 0 12px}
+.pf .pt-agora-h{display:flex;align-items:center;flex:none;min-height:var(--pf-h);font-size:13px;font-weight:700;color:var(--pf-mu)}.pf .pt-agora-h span{flex:1}
+.pf .pt-agora>.pt-agora-h:only-child{flex:1}
+.pf .pt-agora-h button,.pf .pt-agora-v{flex:none;min-height:var(--pf-h);padding:0 12px;border:0;background:none;color:var(--pf-ort);font-size:13px;font-weight:700;white-space:nowrap}
+.pf .pt-agora-l{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:var(--pf-h);padding:0;border:0;background:none;color:var(--pf-tx);font-size:14px;text-align:left}
+.pf .pt-agora-l i{width:8px;height:8px;border-radius:50%;background:#e85d04;flex:none}.pf .pt-agora-l i.am{background:#ffcf5c}.pf .pt-agora-l i.vd{background:#2fd17a}
+.pf .pt-agora-l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf .pt-agora-l small{color:var(--pf-mu);font-size:13px;white-space:nowrap}
+
+/* linha de endereço: cartão (2 colunas) + Nº; Bloco, Apto, Sala e Andar numa 2ª linha.
+   A 1ª coluna tem 1/3 da largura, igual à 1ª ferramenta (＋ Entrega): Bloco | Apto ficam alinhados com Entrega | Inverter. */
+.pf-paradas{display:flex;flex-direction:column;gap:var(--pf-g)}
+.pf .pf-row{display:grid;grid-template-columns:calc((100% - 2 * var(--pf-g)) / 3) minmax(0,1fr) var(--pf-num);gap:var(--pf-g);margin:0}
+.pf .pf-row>.pt-ln{grid-column:1/3;grid-row:1}
+.pf .pf-row>.pt-ext{display:contents}
+.pf .pf-row .pt-xn{grid-column:3;grid-row:1}
+/* 2ª linha de cada endereço: Bloco, Apto, Sala e Andar, sempre à mão */
+.pf .pf-row .pf-c4{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--pf-g)}
+.pf .pf-paradas{gap:16px}.pf #peParadas,.pf .pf-ferr{margin-top:var(--pf-g)}   /* 16 px entre endereços para cada complemento ficar junto do seu */
+.pf .pt-ln{position:relative;height:var(--pf-hc);min-width:0;padding:8px 8px 8px var(--pf-mk);display:flex;flex-direction:column;justify-content:center;background:#fff;color:var(--pf-ink);border-radius:var(--pf-r);cursor:text}
+.pf .pt-ln:focus-within{box-shadow:0 0 0 2px var(--pf-ort)}
+.pf-lb,.pf .pt-tipo{align-self:flex-start;height:16px;font-size:12px;font-weight:700;line-height:16px;color:var(--pf-ink2);white-space:nowrap}
+.pf .pt-tipo{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:16px 8px 12px 0;margin:-16px -8px -12px 0;box-sizing:content-box;color:var(--pf-or)}   /* 16+16+12 = 44 px de toque */
+.pf .pt-tipo span{border-radius:999px;padding:0 6px;background:#fff1e8;color:var(--pf-or);font-size:12px}
+.pf .pt-tipo.ret{color:var(--pf-ink2)}.pf .pt-tipo.ret span{background:#eef2ff;color:#3730a3}
+/* linha do rótulo: tipo do ponto e, com Bloco/apto fechado mas preenchido, o resumo ("Bl B · Ap 12") para não ficar escondido */
+.pf-lbr{display:flex;align-items:center;gap:6px;min-width:0;height:16px;margin-right:44px}.pf .pf-extra .pf-lbr{margin-right:84px}
+.pf-cmp{flex:1;min-width:0;font-size:12px;font-weight:600;line-height:16px;color:var(--pf-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-cmp{display:none}
+.pf .pt-ln .sp-micw{position:static;min-height:0}         /* ícones centralizados no cartão, não na linha do texto */
+.pf .pt-ln .sp-micw>input.pt-in{display:block;width:100%;height:24px;margin:0;padding:0 84px 0 0!important;border:0;border-radius:0;background:transparent;box-shadow:none;outline:0;font-size:16px;font-weight:700;color:var(--pf-ink)}
+.pf .pt-ln .sp-micw.sp-sem-voz>input.pt-in{padding-right:40px!important}
+.pf .pt-ln input.pt-in::placeholder{color:var(--pf-ph);font-weight:600}
+.pf .pt-ln .sp-mic{right:8px;width:36px;height:36px}
+.pf .pt-ln .sp-mic:not(.sp-pin):not(.on){color:var(--pf-or)}   /* 🎤: #c2410c sobre #fff0e6 = 4,8:1 (o #c94700 geral dava 4,3) */
+.pf .pt-ln .sp-mic.sp-pin{right:48px}.pf .pt-ln .sp-sem-voz .sp-mic.sp-pin{right:8px}
+.pf .pt-ln .sp-mic::after{content:"";position:absolute;inset:-4px}  /* área de toque de 44 px */
+/* preenchido e sem foco: só o 📍 (o 🎤 serve para ditar) e o texto ganha 40 px */
+.pf .pt-ln:not(:focus-within) .sp-micw>input.pt-in:not(:placeholder-shown){padding-right:44px!important}
+.pf .pt-ln:not(:focus-within) .sp-micw>input.pt-in:not(:placeholder-shown)~.sp-mic:not(.sp-pin){display:none}
+.pf .pt-ln:not(:focus-within) .sp-micw>input.pt-in:not(:placeholder-shown)~.sp-mic.sp-pin{right:8px}
+/* entregas extras (C em diante): ✕ para remover no lugar do 🎤; o 🎤 só aparece com o campo vazio e em foco */
+.pf-rm{display:none;position:absolute;top:50%;right:8px;width:36px;height:36px;margin-top:-18px;padding:0;border:0;border-radius:50%;background:#f2f3f5;color:var(--pf-ink2);font-size:14px;font-weight:700;line-height:36px;text-align:center}
+.pf-rm::after{content:"";position:absolute;inset:-4px}
+.pf .pf-extra .pf-rm{display:block}
+.pf .pf-extra .sp-mic:not(.sp-pin){display:none}
+.pf .pf-extra .sp-micw>input.pt-in,.pf .pf-extra .sp-micw.sp-sem-voz>input.pt-in,.pf .pf-extra:not(:focus-within) .sp-micw>input.pt-in:not(:placeholder-shown){padding-right:84px!important}
+.pf .pf-extra .sp-micw .sp-mic.sp-pin,.pf .pf-extra:not(:focus-within) .sp-micw>input.pt-in:not(:placeholder-shown)~.sp-mic.sp-pin{right:48px}
+.pf .pf-extra:focus-within .sp-micw>input.pt-in:placeholder-shown~.sp-mic:not(.sp-pin){display:flex}
+.pf .pf-extra.pf-vazio:focus-within .pf-rm{display:none}
+/* marcador A, B, C…: com 3 pontos ou mais vira botão (44 × 56) para subir, descer ou remover o ponto; o "⋯" mostra que abre um menu */
+.pf-mk{position:absolute;left:0;top:0;bottom:0;width:var(--pf-mk);padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none}
+.pf-mk b{width:20px;height:20px;border-radius:50%;background:var(--pf-ink);color:#fff;font-size:11px;font-weight:800;line-height:20px;text-align:center}
+.pt-ln-r .pf-mk b,.pf-ret .pf-mk b{background:var(--pf-or)}
+.pf-mk i{display:none;font-style:normal;font-size:14px;font-weight:800;line-height:8px;letter-spacing:1px;color:var(--pf-ink2)}
+.pf.pf-multi .pf-mk{pointer-events:auto;cursor:pointer}.pf.pf-multi .pf-mk i{display:block}
+/* Nº, Bloco e Apto: brancos como o cartão */
+.pf .pt-ext input{width:100%;min-width:0;height:var(--pf-hc);margin:0;padding:0 8px;border:0;border-radius:var(--pf-r);background:#fff;color:var(--pf-ink);font-size:16px;font-weight:700;text-align:center}
+.pf .pt-ext .pf-c4 input{height:44px;border-radius:var(--pf-r2);padding:0 10px;text-align:left;font-weight:600}
+.pf .pt-ext input::placeholder{color:var(--pf-ph);font-weight:600}
+.pf .pt-ext input:focus{outline:0;box-shadow:0 0 0 2px var(--pf-ort)}
+.pf .pt-ext input.bad,.pf .pt-ln input.bad{box-shadow:0 0 0 2px #ff8a80}
+
+/* ferramentas: "+ Entrega" (1ª coluna, alinhada com Bloco) e "Mais opções" (2ª e 3ª colunas, alinhada com Apto) */
+.pf-ferr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--pf-g)}
+.pf-ferr>.pf-mbtn{grid-column:2/4}
+.pf-ferr2{display:grid;grid-template-columns:1fr;gap:var(--pf-g)}
+.pf-fb{height:var(--pf-h);min-width:0;padding:0 8px;border:1.5px solid var(--pf-ln);border-radius:var(--pf-r2);background:transparent;color:var(--pf-tx2);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-fb.pf-add{border-style:dashed;color:var(--pf-tx)}
+.pf-fb:active,.pf-fb[aria-pressed=true]{background:var(--pf-sf)}
+/* botão "Mais opções": ▾ gira quando aberto; o número diz quantas opções escondidas estão ligadas/preenchidas */
+.pf-mbtn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--pf-sf);border-color:transparent;color:var(--pf-tx)}
+.pf-mbtn i{flex:none;font-style:normal;font-size:15px}.pf-mbtn span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pf-mbtn em{flex:none;font-style:normal;font-size:12px;color:var(--pf-mu);transition:transform .15s}.pf-mbtn[aria-expanded=true] em{transform:rotate(180deg)}
+.pf-mbtn b{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--pf-ort);color:var(--pf-ink);font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.pf-mbtn b:empty{display:none}
+.pf-mbtn.on{box-shadow:inset 0 0 0 1.5px var(--pf-ort);color:var(--pf-ort)}
+/* painel "Mais opções": abre no formulário, logo abaixo do botão */
+.pf-maisp{display:flex;flex-direction:column;gap:var(--pf-g)}.pf-maisp[hidden]{display:none}
+
+/* linha com chave (Roteirizar automático) */
+.pf-lin{display:flex;align-items:center;gap:8px;min-height:var(--pf-hc);margin:0;padding:8px 12px;background:var(--pf-sf);border-radius:var(--pf-r2);color:var(--pf-tx);font-size:14px;font-weight:700;cursor:pointer}
+.pf-lin i{flex:none;width:20px;font-style:normal;font-size:16px;text-align:center}.pf-lin span{flex:1;min-width:0}.pf-lin small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--pf-mu)}
+.pf-lin input{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:40px;height:24px;margin:0;padding:0;border:0;border-radius:99px;background:var(--pf-trk);cursor:pointer}
+.pf-lin input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.pf-lin input:checked{background:var(--pf-ort)}.pf-lin input:checked::after{left:19px;background:var(--pf-bg)}
+
+/* seletor de dois lados de um toque (Agora|Agendar, PIX|Dinheiro): trilho de 52 px com dois botões de 44 px.
+   O lado marcado ganha contorno e tom #ffb27a; nunca o laranja cheio do Soltar. */
+.pf-segl{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pf-g)}
+.pf-segl.pf-com-vei{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.pf-segl>.pf-pil{height:52px}
+.pf-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--pf-sf);border-radius:var(--pf-r2)}
+.pf-seg button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:var(--pf-h);padding:0 8px;border:0;border-radius:9px;background:transparent;color:var(--pf-tx2);font-size:14px;font-weight:700}
+.pf-seg button i{flex:none;font-style:normal;font-size:15px;line-height:1}
+.pf-seg button span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-seg button[aria-checked=true]{background:var(--pf-bg);box-shadow:inset 0 0 0 1.5px var(--pf-ort);color:var(--pf-ort)}
+/* pílulas: abrem uma folha (▾, Veículo) ou são chaves liga/desliga (Ida e volta, Encaixe, dentro de Mais opções) */
+.pf-opc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pf-g)}
+.pf-opc.pf-opc1{grid-template-columns:1fr}
+.pf-pil{display:flex;align-items:center;gap:8px;min-width:0;height:var(--pf-h);padding:0 12px;border:0;border-radius:var(--pf-r2);background:var(--pf-sf);color:var(--pf-tx);font-size:14px;font-weight:700;text-align:left}
+.pf-pil i{flex:none;width:20px;font-style:normal;font-size:16px;line-height:1;text-align:center}
+.pf-pil span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-pil em{flex:none;font-style:normal;font-size:12px;color:var(--pf-mu)}
+.pf-pil.on{box-shadow:inset 0 0 0 1.5px var(--pf-ort);color:var(--pf-ort)}   /* fora do padrão / ligado: contorno e tom, nunca o laranja cheio do Soltar */
+.pf-pil s{position:relative;flex:none;width:28px;height:16px;border-radius:99px;background:var(--pf-trk)}
+.pf-pil s::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--pf-tx2);transition:left .15s}
+.pf-tog.on s{background:var(--pf-ort)}.pf-tog.on s::after{left:14px;background:var(--pf-bg)}
+.pf-pil:disabled,.pf-pil[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.pf-cab .pf-pil{flex:none}
+.pf-ajuda{display:none;margin:0;font-size:13px;line-height:1.4;color:var(--pf-mu)}.pf-ajuda.on{display:block}
+
+/* observação (dentro de Mais opções): uma linha de 44 px que cresce enquanto se escreve (até ~5 linhas) */
+.pf-obs{display:block;width:100%;height:var(--pf-h);min-height:var(--pf-h);max-height:136px;margin:0;padding:10px 12px;border:0;border-radius:var(--pf-r2);background:#fff;color:var(--pf-ink);font-size:16px;line-height:24px;resize:none;overflow-y:auto}
+.pf-obs::placeholder{color:var(--pf-ph);font-weight:600}
+.pf-obs:focus{outline:0;box-shadow:0 0 0 2px var(--pf-ort)}
+.pf-erro{margin:0;font-size:13px;color:#ff8a80}
+
+/* folha (bottom sheet) reaproveitada por Agendar, Veículo e o menu do ponto */
+.pf-veu{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55)}.pf-veu[hidden]{display:none}
+.pf-folha{position:fixed;left:0;right:0;bottom:0;z-index:96;max-width:640px;max-height:85vh;margin:0 auto;padding:8px var(--pf-m) calc(16px + env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;background:#fff;color:#16181d;border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.35)}
+.pf-folha[hidden]{display:none}
+.pf-folha::before{content:"";display:block;width:40px;height:4px;margin:0 auto 8px;border-radius:2px;background:#d5d9e0}
+.pf-folha-h{display:flex;align-items:center;justify-content:space-between;gap:var(--pf-g);min-height:var(--pf-h);font-size:16px}
+.pf-folha:focus{outline:0}
+.pf-x{flex:none;width:var(--pf-h);height:var(--pf-h);margin-right:0;border:0;border-radius:50%;background:#f2f3f5;color:#16181d;font-size:16px}
+.pf-ops{display:grid;grid-auto-rows:1fr;gap:var(--pf-g);margin-top:var(--pf-g)}   /* 1fr: todas as opções da folha com a altura da maior */
+.pf-op{display:flex;align-items:center;gap:12px;width:100%;min-height:var(--pf-hc);padding:8px 12px;border:1.5px solid #e3e6eb;border-radius:var(--pf-r2);background:#fff;color:#16181d;text-align:left}
+.pf-op i{flex:none;width:28px;font-style:normal;font-size:20px;text-align:center}
+.pf-op span{flex:1;min-width:0}.pf-op b{display:block;font-size:15px}.pf-op small{display:block;margin-top:2px;font-size:13px;font-weight:500;line-height:1.35;color:#5b6472}
+.pf-op.on{border-color:var(--pf-or);background:#fff7f1}.pf-op.on::after{content:"✓";color:var(--pf-or);font-weight:800}
+.pf-op:disabled{opacity:.4;cursor:not-allowed}.pf-op.perigo b{color:#b42318}
+.pf-ag{display:flex;flex-direction:column;gap:var(--pf-g);margin-top:16px}
+.pf-ag label{margin:0;font-size:13px;font-weight:700;color:#3d4451}
+.pf-in{width:100%;height:48px;margin:0;padding:0 12px;border:1.5px solid #d5d9e0;border-radius:var(--pf-r2);background:#fff;color:#16181d;font-size:16px}
+.pf-nota{margin:0;font-size:13px;line-height:1.45;color:#5b6472}
+.pf-btn{height:48px;border:0;border-radius:var(--pf-r);background:var(--pf-or);color:#fff;font-size:16px;font-weight:800}
+
+/* detalhes do valor (#peRes) abrem como folha por cima de tudo */
+.pf #peRes{display:none}
+.pf #peRes.aberto{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:96;max-width:760px;max-height:84vh;margin:0 auto;overflow:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));background:#fff;color:#16181d;border-radius:22px 22px 0 0}
+.pf .pt-veu{z-index:95}
+.pf #peRes .pt-sheet-h .btn{min-height:var(--pf-h)}
+.pf #peRes:focus{outline:0}
+/* "Serviço solto!": a mesma folha, no tema escuro do formulário */
+.pf #peRes.aberto.pf-solto{background:var(--pf-sf);color:var(--pf-tx);padding-left:var(--pf-m);padding-right:var(--pf-m)}
+.pf-solto .pt-ok{gap:var(--pf-g);padding:16px 0 0;align-items:stretch}.pf-solto .pt-ok>i{font-style:normal;font-size:40px;line-height:1}
+.pf-solto .pt-ok b{font-size:22px;color:var(--pf-tx)}.pf-solto .pt-ok span{margin-bottom:var(--pf-g);color:var(--pf-mu);font-size:14px;line-height:1.4}
+.pf-solto .pt-ok .pf-fb,.pf-solto .pt-ok .pf-btn{width:100%;height:48px;font-size:15px}.pf-solto .pt-ok .pf-fb{border-style:solid;color:var(--pf-tx)}
+/* com uma folha aberta o aviso (toast) sobe para o alto da tela e não cobre os botões da folha */
+body.pf-folha-on .toast{bottom:auto!important;top:calc(16px + env(safe-area-inset-top,0px))}
+/* folha aberta: o fundo não rola */
+#login.pf-trava{overflow:hidden!important}
+
+/* barra do preço: encostada no menu de baixo (--pf-abas é medido pelo JS), preço com largura fixa e botão centralizado */
+.pf-bar{position:fixed;left:0;right:0;bottom:var(--pf-abas,61px);z-index:70;display:flex;align-items:center;gap:12px;padding:8px var(--pf-m);background:var(--pf-bg);box-shadow:0 -8px 16px rgba(13,27,42,.9)}
+.pf-bar-i{flex:0 0 120px;min-width:0;padding:0;border:0;background:none;color:var(--pf-tx);text-align:left}
+.pf-bar-i small{display:block;font-size:12px;font-weight:700;line-height:15px;color:var(--pf-mu);white-space:pre;overflow:hidden;text-overflow:ellipsis}   /* pre: a 2ª linha ("2 pontos") vem de um \n no JS */
+.pf-bar-i b{display:block;font-size:26px;font-weight:800;line-height:1.15;letter-spacing:-.02em;white-space:nowrap}
+.pf-go{flex:1;min-width:0;height:52px;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--pf-r);background:var(--pf-or);color:#fff;font-size:17px;font-weight:800}
+.pf-go:disabled{opacity:.6}
+@media(max-width:370px){.pf-bar-i{flex-basis:112px}}
+@media(min-width:761px){.pf-bar{position:sticky;bottom:0;margin-top:var(--pf-g);padding-bottom:16px;border-radius:var(--pf-r) var(--pf-r) 0 0}
+  body.so-env-dark #loginBox{overflow-x:clip}body.so-env-dark #login{padding-bottom:0}}   /* clip não cria contêiner de rolagem: o sticky passa a valer no #login, que é quem rola */
+@media(prefers-reduced-motion:reduce){.pf *{transition:none!important}}
+/* ===== QUEM SOLTA (lista "Meus serviços" e serviço aberto): versão compacta ===== */
 body.so-env-dark #peRes .pt-stp-n{color:#6b7280!important}body.so-env-dark #peRes .pt-stp-n b{color:#1f1f1f!important}
 /* lista "Meus serviços" e serviço aberto */
 .sv-abas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f2f3f5;border-radius:12px;padding:3px}
@@ -3370,43 +3448,177 @@ function gsCSV(){
   a.href=URL.createObjectURL(new Blob(["\ufeff"+lin.join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download=`servicos-${i}-a-${f}.csv`; document.body.appendChild(a); a.click(); a.remove();
 }
 /* ---------- quem ENVIA: orçamento limpo e decisivo ---------- */
+/* ===== FORMULÁRIO DE SOLTAR: componentes (pf-) =====
+   Peças pequenas e reaproveitáveis; o estilo de todas fica no bloco CSS "FORMULÁRIO DE SOLTAR SERVIÇO (pf-)".
+   pfLinha  — uma linha de endereço (cartão + Nº, com Bloco/Apto numa 2ª linha)
+   pfPilula — botão da grade de opções: abre uma folha (▾) ou liga/desliga (tog)
+   pfSeg    — seletor de dois lados de um toque (Agora|Agendar, PIX|Dinheiro)
+   pfOpcao  — opção dentro de uma folha
+   pfFolha  — folha que sobe de baixo (Agendar, Veículo e menu do ponto); abrir com pfAbrir, fechar com pfFechar */
+const PFS={volta:null, aoFechar:null, hist:false, ignPop:false, voltaRes:null};
+/* "Mais opções" aberto ou fechado: lembrado durante a sessão (sessionStorage) */
+const pfMaisLer=()=>{ try{ return sessionStorage.getItem("pf_mais")==="1"; }catch(e){ return false; } };
+const pfMaisGuardar=v=>{ try{ sessionStorage.setItem("pf_mais",v?"1":"0"); }catch(e){} };
+const PF_ICV=VEIC_ICO, PF_CV={moto:"Moto",carro:"Carro",utilitario:"Leve",utilitario_medio:"Médio",furgao:"Iveco/Master",caminhao:"Caminhão"};
+function pfMarca(){ return `<button type="button" class="pf-mk" tabindex="-1" onclick="pfPonto(this)"><b></b><i aria-hidden="true">⋯</i></button>`; }
+function pfLinha(ret){ const inp=`<input class="ac pt-in"${ret?' id="peRet"':""} placeholder="Endereço" aria-label="${ret?"Endereço da retirada":"Endereço da entrega"}" autocomplete="off" oninput="ptSujo()">`;
+  return ret?`<div class="pt-end1 pf-row"><div class="pt-ln pt-ln-r pf-vazio">${pfMarca()}<div class="pf-lbr"><div class="pf-lb">Retirada</div><span class="pf-cmp"></span></div>${inp}</div>${ptExtra("peRetX")}</div>`
+    :`<div class="pt-par pf-row"><div class="pt-ln pf-vazio">${pfMarca()}<div class="pf-lbr"><button type="button" class="pt-tipo" onclick="ptTipoTroca(this)">Entrega</button><span class="pf-cmp"></span></div>${inp}<button type="button" class="pf-rm" onclick="pfRemoverEste(this)" aria-label="Remover esta entrega">✕</button></div>${ptExtra("",true)}</div>`; }
+/* pílula: o.folha = id da folha que ela abre (▾); o.tog = chave liga/desliga */
+function pfPilula(o){ const acao=o.acao||`pfAbrir('${o.folha}',this)`;
+  const papel=o.tog?`role="switch" aria-checked="${!!o.on}"`:o.folha?`aria-haspopup="dialog" aria-expanded="false" aria-controls="${o.folha}"`:"";
+  return `<button type="button" class="pf-pil${o.tog?" pf-tog":""}${o.on?" on":""}"${o.id?` id="${o.id}"`:""} ${papel} onclick="${acao}"><i aria-hidden="true">${o.ico}</i><span>${o.txt}</span>${o.tog?'<s aria-hidden="true"></s>':o.folha?'<em aria-hidden="true">▾</em>':""}</button>`; }
+/* seletor de dois lados: o.chave = atributo de dado ("q" ou "v"); cada lado tem v, ico, txt e acao */
+function pfSeg(o){ return `<div class="pf-seg" id="${o.id}" role="radiogroup" aria-label="${o.rot}">${o.ops.map(x=>`<button type="button" role="radio" data-${o.chave}="${x.v}" aria-checked="${o.val===x.v}"${x.attr?" "+x.attr:""} onclick="${x.acao}"><i aria-hidden="true">${x.ico}</i><span>${x.txt}</span></button>`).join("")}</div>`; }
+function pfSegMarca(id,chave,val){ document.querySelectorAll(`#${id} [data-${chave}]`).forEach(b=>b.setAttribute("aria-checked",String(b.dataset[chave]===val))); }
+function pfOpcao(o){ return `<button type="button" class="pf-op${o.on?" on":""}${o.perigo?" perigo":""}" ${o.attr||""} onclick="${o.acao}"${o.off?" disabled":""}><i aria-hidden="true">${o.ico||""}</i><span><b>${o.tit}</b>${o.sub?`<small>${o.sub}</small>`:""}</span></button>`; }
+function pfFolha(id,titulo,corpo){ return `<div class="pf-folha" id="${id}" role="dialog" aria-modal="true" aria-labelledby="${id}T" tabindex="-1" hidden><div class="pf-folha-h"><b id="${id}T">${titulo}</b><button type="button" class="pf-x" aria-label="Fechar" onclick="pfFechar()">✕</button></div><div id="${id}C">${corpo}</div></div>`; }
+/* menu ⋯ do cabeçalho: componente próprio (não usa SV.mais, que é das telas sv-) */
+function pfMenu(itens){ return `<div class="sv-mais pf-mais"><button type="button" class="sv-ib" aria-label="Mais opções" title="Mais opções" aria-haspopup="menu" aria-expanded="false" onclick="pfMenuTroca(this,event)">${SV_ICO.mais||"⋯"}</button><div class="sv-menu baixo" role="menu">${itens.map(x=>`<button type="button" role="menuitem" onclick="pfMenuFecha();${x.on}"><i aria-hidden="true">${x.ico}</i>${x.txt}</button>`).join("")}</div></div>`; }
+function pfMenuTroca(b,e){ if(e) e.stopPropagation(); const m=b.nextElementSibling, abrir=!m.classList.contains("on"); pfMenuFecha(); svMaisFecha();
+  if(abrir){ m.classList.add("on"); b.setAttribute("aria-expanded","true"); const i=m.querySelector("button"); try{ i&&i.focus({preventScroll:true}); }catch(_){} } }
+function pfMenuFecha(volta){ document.querySelectorAll(".pf-mais .sv-menu.on").forEach(m=>{ m.classList.remove("on"); const b=m.previousElementSibling; if(b){ b.setAttribute("aria-expanded","false"); if(volta) try{ b.focus({preventScroll:true}); }catch(_){} } }); }
+document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest(".pf-mais")) return; if(document.querySelector(".pf-mais .sv-menu.on")) pfMenuFecha(); });
+
+/* folhas: abrir/fechar. Ao abrir: o foco vai para a folha, o fundo não rola, Tab fica preso nela e entra uma
+   entrada no histórico (o voltar do celular fecha a folha). aoFechar roda quando a folha fecha sem confirmar. */
+function pfCamada(){ return document.querySelector(".pf-folha:not([hidden])")||document.querySelector(".pf #peRes.aberto"); }
+function pfFundo(){ const on=!!pfCamada(), l=$("#login"); if(l) l.classList.toggle("pf-trava",on); document.body.classList.toggle("pf-folha-on",on); }
+function pfHist(){ if(PFS.hist) return; try{ history.pushState({pfFolha:1},""); PFS.hist=true; }catch(e){} }
+function pfHistSai(){ if(!PFS.hist) return; PFS.hist=false; PFS.ignPop=true; try{ history.back(); }catch(e){ PFS.ignPop=false; } }
+addEventListener("popstate",()=>{ if(PFS.ignPop){ PFS.ignPop=false; return; } if(!PFS.hist) return; PFS.hist=false;
+  if(document.querySelector(".pf-folha:not([hidden])")) pfFechar(); else ptDet(false); });
+function pfEsconder(){ const fn=PFS.aoFechar; PFS.aoFechar=null; if(fn) try{ fn(); }catch(e){}
+  document.querySelectorAll(".pf-folha").forEach(f=>f.hidden=true); const v=$("#pfVeu"); if(v) v.hidden=true;
+  document.querySelectorAll('.pf [aria-expanded="true"][aria-controls]').forEach(b=>b.setAttribute("aria-expanded","false")); }
+function pfAbrir(id,de,aoFechar){ const f=$("#"+id); if(!f) return; const troca=!!document.querySelector(".pf-folha:not([hidden])");
+  pfEsconder(); if(!troca||de) PFS.volta=de||document.activeElement; PFS.aoFechar=aoFechar||null;
+  f.hidden=false; $("#pfVeu").hidden=false; if(de&&de.hasAttribute&&de.hasAttribute("aria-controls")) de.setAttribute("aria-expanded","true");
+  pfFundo(); pfHist();
+  const alvo=f.querySelector(".pf-op.on:not(:disabled)")||f.querySelector(".pf-op:not(:disabled)")||f; try{ alvo.focus({preventScroll:true}); }catch(e){} }
+function pfFechar(){ const aberta=!!document.querySelector(".pf-folha:not([hidden])"); pfEsconder(); pfFundo(); pfHistSai();
+  const v=PFS.volta; PFS.volta=null; if(aberta&&v&&document.contains(v)){ try{ v.focus({preventScroll:true}); }catch(e){} } }
+/* confirmar a escolha de uma folha: fecha sem desfazer */
+function pfConfirma(){ PFS.aoFechar=null; pfFechar(); }
+const pfFocaveis=c=>[...c.querySelectorAll('button,a[href],input:not([type=hidden]),textarea,select,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.getClientRects().length);
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){
+    if(document.querySelector(".pf-folha:not([hidden])")){ e.preventDefault(); pfFechar(); return; }
+    const r=document.querySelector(".pf #peRes.aberto"); if(r){ e.preventDefault(); ptDet(false); return; }
+    if(document.querySelector(".pf-mais .sv-menu.on")){ e.preventDefault(); pfMenuFecha(true); }
+    return; }
+  if(e.key==="Tab"){ const c=pfCamada(); if(!c) return; const L=pfFocaveis(c); if(!L.length){ e.preventDefault(); c.focus(); return; }
+    const i=L.indexOf(document.activeElement);
+    if(e.shiftKey){ if(i<=0){ e.preventDefault(); L[L.length-1].focus(); } } else if(i<0||i===L.length-1){ e.preventDefault(); L[0].focus(); }
+    return; }
+  if((e.key==="ArrowDown"||e.key==="ArrowUp")&&e.target.closest&&e.target.closest(".pf-mais .sv-menu.on")){ const L=[...e.target.closest(".sv-menu").querySelectorAll("button")], i=L.indexOf(e.target);
+    e.preventDefault(); L[(i+(e.key==="ArrowDown"?1:-1)+L.length)%L.length].focus(); } });
+/* tocar em qualquer parte do cartão de endereço abre o teclado */
+document.addEventListener("click",e=>{ const ln=e.target.closest&&e.target.closest(".pf .pt-ln"); if(!ln||e.target.closest("button,input")) return; const i=ln.querySelector("input.pt-in"); if(i) i.focus(); });
+/* .pf-vazio no cartão: decide se a entrega extra mostra o ✕ ou o 🎤 enquanto está em foco */
+function pfVazio(inp){ const ln=inp&&inp.closest&&inp.closest(".pt-ln"); if(ln) ln.classList.toggle("pf-vazio",!(inp.value||"").trim()); }
+document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches(".pf input.pt-in")) pfVazio(e.target); });
+/* a barra do preço encosta no menu de baixo, qualquer que seja a altura dele */
+function pfAbasMedir(){ const a=document.querySelector(".pt-abas"); let h=0; if(a&&getComputedStyle(a).position==="fixed"){ const r=a.getBoundingClientRect(); if(r.height) h=Math.max(0,Math.round(innerHeight-r.top)); }
+  document.documentElement.style.setProperty("--pf-abas",h+"px"); }
+addEventListener("resize",()=>{ if($("#peForm")) pfAbasMedir(); });
+/* textos dos seletores Quando e Pagamento e da pílula Veículo; marcado/.on = valor fora do padrão (contorno e tom) */
+function pfDataCurta(v){ const d=new Date(v); if(isNaN(d)) return "Agendar"; const amanha=new Date(); amanha.setDate(amanha.getDate()+1);
+  const dia=d.toDateString()===new Date().toDateString()?"Hoje":d.toDateString()===amanha.toDateString()?"Amanhã":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+  return dia+" · "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); }
+function pfOpcPintar(){ const vp=$("#peVeiP");
+  const ag=PTA.quando==="agendar", v=($("#peAg")||{}).value, b=$("#peAgendarB");
+  pfSegMarca("peQuando","q",ag?"agendar":"agora"); pfSegMarca("peFp","v",PTA.fpag==="dinheiro"?"dinheiro":"pix");
+  if(b){ const t=ag&&v?pfDataCurta(v):"Agendar"; b.querySelector("span").textContent=t; b.setAttribute("aria-label",ag&&v?"Agendado para "+t+". Tocar para mudar":"Agendar dia e hora"); }
+  if(vp){ const k=PTA.veic, VS=Object.keys(CAD_VEIC).filter(veicOk); vp.classList.toggle("on",k!==VS[0]); vp.querySelector("i").textContent=PF_ICV[k]||"🚚"; vp.querySelector("span").textContent=PF_CV[k]||CAD_VEIC[k]||k; vp.setAttribute("aria-label","Veículo: "+(PF_CV[k]||k)+". Tocar para mudar"); } }
+/* Agendar: um toque no lado "Agendar" abre só o dia e a hora. Vale depois de "Confirmar horário";
+   fechar no ✕, fora, Esc ou voltar desfaz (volta para Agora, ou para o horário que já estava confirmado) */
+function pfAgMin(){ const ag=$("#peAg"); if(ag){ const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000); ag.min=d.toISOString().slice(0,16); } }
+function pfAgendarAbrir(){ const antes={q:PTA.quando, v:($("#peAg")||{}).value||""}; pfAgMin();
+  pfAbrir("pfQuando",$("#peAgendarB"),()=>{ const ag=$("#peAg"); if(ag) ag.value=antes.v; PTA.quando=antes.q; pfOpcPintar(); });
+  try{ $("#peAg").focus({preventScroll:true}); }catch(e){} }
+function pfAgOk(){ const ag=$("#peAg"), v=(ag||{}).value; if(!v){ toast("Escolha o dia e a hora da retirada"); ag.focus(); return; }
+  if(new Date(v)<Date.now()-60000){ toast("Escolha um horário a partir de agora"); ag.focus(); return; }
+  ptQuando("agendar"); pfConfirma(); }
+/* "Mais opções": abre/fecha no próprio formulário; o botão mostra quantas opções escondidas estão ligadas ou preenchidas
+   (ida e volta, encaixe, bloco/apto preenchido, roteirizar desligado, observação) para nada ficar ligado sem aviso */
+function pfObsAltura(t){ if(!t) return; t.style.height=""; if(t.value) t.style.height=Math.min(136,t.scrollHeight)+"px"; }
+function pfMaisTroca(v){ const p=$("#peMais"), b=$("#peMaisB"); if(!p||!b) return; const abre=v===undefined?p.hidden:!!v;
+  p.hidden=!abre; b.setAttribute("aria-expanded",String(abre)); pfMaisGuardar(abre); pfMaisPintar(); if(abre) pfObsAltura($("#peObs")); }
+function pfMaisLigadas(){ const L=[], v=s=>((document.querySelector(s)||{}).value||"").trim();
+  if(PTA.retorno) L.push("ida e volta"); if(PTA.ajudante) L.push("ajudante"); if(PTA.encaixeEsc&&!ptEncBloq(PTA.rota)) L.push("encaixe");
+  const ob=$("#peOtimBox"); if(ob&&ob.style.display!=="none"&&PTA.otim===false) L.push("roteirizar desligado");
+  if(v("#peObs")) L.push("observação"); return L; }
+function pfMaisPintar(){ const b=$("#peMaisB"); if(!b) return; const L=pfMaisLigadas(), n=L.length, aberto=b.getAttribute("aria-expanded")==="true";
+  b.querySelector("b").textContent=n&&!aberto?String(n):""; b.classList.toggle("on",!!n&&!aberto);
+  b.setAttribute("aria-label","Mais opções"+(n?": "+n+" ligada"+(n>1?"s":"")+" ("+L.join(", ")+")":"")+(aberto?". Tocar para fechar":". Tocar para abrir")); }
+document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches(".pf .pf-c4 input,#peObs")){ pfMaisPintar(); if(!e.target.matches("#peObs")) ptLinhas(); } });
+/* menu do ponto (com 3 pontos ou mais): subir, descer, trocar o tipo ou remover */
+function pfPonto(btn){ const R=ptRows(), i=R.findIndex(r=>r.inp.closest(".pt-ln")===btn.closest(".pt-ln")); if(i<0) return;
+  const par=i>0, ret=par&&(R[i].ext.querySelector(".pt-xt")||{}).value==="retirada", L=String.fromCharCode(65+i);
+  $("#pfPontoT").textContent=`Ponto ${L} · ${i===0||ret?"retirada":"entrega"}`;
+  $("#pfPontoC").innerHTML=`<div class="pf-ops">${[
+    pfOpcao({ico:"↑",tit:"Subir na ordem",off:i===0,acao:`pfFechar();ptMover(${i},-1)`}),
+    pfOpcao({ico:"↓",tit:"Descer na ordem",off:i===R.length-1,acao:`pfFechar();ptMover(${i},1)`}),
+    par?pfOpcao({ico:"⇄",tit:ret?"Mudar para entrega":"Mudar para retirada",acao:`pfFechar();ptTipoTroca(ptRows()[${i}].inp)`}):"",
+    par&&R.length>2?pfOpcao({ico:"✕",tit:"Remover este ponto",perigo:1,acao:`pfFechar();pfRemover(${i})`}):""].join("")}</div>`;
+  pfAbrir("pfPonto",btn); }
+/* remover: o foco vai para o ponto anterior (o botão que abriu o menu deixa de existir) */
+function pfRemover(i){ const R=ptRows(), r=R[i]; if(!r||i<1) return; r.inp.closest(".pt-par").remove(); ptTipoPintar(); ptSujo();
+  const ant=ptRows()[i-1]; PFS.volta=null; if(ant) try{ ant.inp.focus({preventScroll:true}); }catch(e){} }
+function pfRemoverEste(b){ const i=ptRows().findIndex(r=>r.inp.closest(".pt-ln")===b.closest(".pt-ln")); if(i>0) pfRemover(i); }
+/* depois de soltar, o próximo serviço começa do zero (o veículo escolhido continua) */
+function ptLimpar(){ Object.assign(PTA,{quando:"agora", fpag:"pix", retorno:false, encaixeEsc:false, encaixe:false, ajudante:false, comp:false, extra:0, otim:true, rota:null}); }
+
 function ptEnviarTela(){
-  const c=$("#ptConteudo"); PTA.rota=null; PTA.foco=null; clearTimeout(PTA.tAuto);
+  const c=$("#ptConteudo"); PTA.rota=null; PTA.foco=null; PTA.comp=false; clearTimeout(PTA.tAuto);
+  if(PFS.hist) pfHistSai(); Object.assign(PFS,{volta:null, aoFechar:null, voltaRes:null});
   setTimeout(ptBloqCarregar,0);
-  const ICV=VEIC_ICO, CV={moto:"Moto",carro:"Carro",utilitario:"Leve",utilitario_medio:"Médio",furgao:"Iveco/Master",caminhao:"Caminhão"};
-  c.innerHTML=`<div class="pt-env pt-env2">
+  const VS=Object.keys(CAD_VEIC).filter(veicOk); if(!veicOk(PTA.veic)) PTA.veic=VS[0]||"moto";
+  const ag=PTA.quando==="agendar", din=PTA.fpag==="dinheiro", vei=VS.length>1, mais=pfMaisLer();
+  c.innerHTML=`<div class="pf" id="peForm">
     <div id="peBloq"></div>
     <div id="peAgora"></div>
-    <div class="pt-card pt-card-end">
-      <div class="pt-titulo">Para onde vai o serviço?</div>
-      <div class="pt-end1"><div class="pt-ln pt-ln-r"><div class="pt-lb">RETIRADA</div><input class="ac pt-in" id="peRet" placeholder="Digite o endereço" autocomplete="off" oninput="ptSujo()"></div>
-      ${ptExtra("peRetX")}</div>
-      <div id="peParadas"></div>
-      <button type="button" class="pt-add-full" onclick="ptAddParada()">+ Adicionar outra entrega</button>
-      <div class="pt-acoes2"><button type="button" class="lnk" onclick="ptCompTroca()" title="Mostrar bloco e apartamento">＋ Bloco/apto</button><button type="button" class="lnk" id="peFav" onclick="ptFavoritar()" title="Salvar este serviço nos favoritos">☆ Favoritar</button><button type="button" class="lnk" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
-      <label id="peOtimBox" class="pt-otim" style="display:none"><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"><span><b>🧭 Roteirizar automático</b><br><span class="muted small">Coloca as entregas na ordem do <b>menor percurso de moto</b> a partir da retirada.</span></span></label>
-
-      <div class="pt-tiles"><button type="button" onclick="ptFavoritos()"><i>⭐</i>Favoritos</button><button type="button" onclick="ptAtalho('mapa')"><i>📍</i>Mapa</button><button type="button" onclick="ptSalvarEnd()"><i>📌</i>Salvar endereço</button><button type="button" onclick="ptRecibo()"><i>🧾</i>Recibo</button></div>
-      <div class="pt-seg pt-veic" id="peVei"${Object.keys(CAD_VEIC).filter(veicOk).length<2?' style="display:none"':""}>${(veicOk(PTA.veic)?0:(PTA.veic=Object.keys(CAD_VEIC).find(veicOk)||"moto")),Object.entries(CAD_VEIC).filter(([k])=>veicOk(k)).map(([k,l])=>`<button type="button" data-v="${k}" class="${PTA.veic===k?"on":""}" onclick="ptVeic('${k}')"><i>${ICV[k]||"🚚"}</i>${CV[k]||l}</button>`).join("")}</div>
-      <div class="pt-duo">
-        <div class="pt-seg" id="peQuando"><button type="button" data-q="agora" class="${PTA.quando==="agora"?"on":""}" onclick="ptQuando('agora')">Agora</button><button type="button" data-q="agendar" class="${PTA.quando==="agendar"?"on":""}" onclick="ptQuando('agendar')">Agendar</button></div>
-        <div class="pt-seg" id="peFp"><button type="button" data-v="pix" class="${(PTA.fpag||"pix")==="pix"?"on":""}" onclick="ptFpSet('pix')">PIX</button><button type="button" data-v="dinheiro" class="${PTA.fpag==="dinheiro"?"on":""}" onclick="ptFpSet('dinheiro')">Dinheiro</button></div>
+    <div class="pf-cab pf-sec"><h2 class="pf-tit">Novo serviço</h2>${pfPilula({ico:"⭐",txt:"Favoritos",acao:"ptFavoritos()"})}${pfMenu([{ico:"📍",txt:"Marcar no mapa",on:"ptAtalho('mapa')"},{ico:"⭐",txt:"Favoritar este serviço",on:"ptFavoritar()"},{ico:"📌",txt:"Salvar endereço de cliente",on:"ptSalvarEnd()"},{ico:"🧾",txt:"Recibo",on:"ptRecibo()"}])}</div>
+    ${pfLinha(true)}
+    <div id="peParadas" class="pf-paradas"></div>
+    <div class="pf-ferr"><button type="button" class="pf-fb pf-add" id="peAdd" onclick="ptAddParada()">＋ Entrega</button><button type="button" class="pf-fb pf-mbtn" id="peMaisB" aria-expanded="${mais}" aria-controls="peMais" onclick="pfMaisTroca()"><i aria-hidden="true">⚙</i><span>Mais opções</span><b></b><em aria-hidden="true">▾</em></button></div>
+    <div class="pf-maisp" id="peMais"${mais?"":" hidden"}>
+      <div class="pf-opc">
+        ${pfPilula({id:"peRetT",ico:"🔁",txt:"Ida e volta",tog:1,on:PTA.retorno,acao:"ptRetSet(!PTA.retorno)"})}
+        ${pfPilula({id:"peEncT",ico:"⚡",txt:"Encaixe",tog:1,on:PTA.encaixeEsc,acao:"ptEncSet(!PTA.encaixeEsc)"})}
       </div>
-      <input type="datetime-local" class="pt-in" id="peAg" style="display:${PTA.quando==="agendar"?"":"none"};margin-top:2px" onchange="ptSujo()">
-      <p class="muted small" id="peAgDica" style="display:${PTA.quando==="agendar"?"":"none"};margin:0">📅 Agendado: o <b>primeiro motoboy que aceitar</b> já fica com o serviço. Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
-      <div class="pt-tog"><div class="pt-enc"><span>🔁 Retorno</span><button type="button" id="peRetT" class="pt-sw ${PTA.retorno?"on":""}" role="switch" aria-checked="${!!PTA.retorno}" onclick="ptRetSet(!PTA.retorno)"></button></div><div class="pt-enc"><span>⚡ Encaixe</span><button type="button" id="peEncT" class="pt-sw ${PTA.encaixeEsc?"on":""}" role="switch" aria-checked="${!!PTA.encaixeEsc}" onclick="ptEncSet(!PTA.encaixeEsc)"></button></div></div>
-      <div class="muted small pt-togh ${PTA.retorno?"on":""}" id="peRetH">No final, volta para o <b>mesmo endereço da retirada</b>.<span id="peRetP"></span></div>
-      <div class="pt-tog" id="peAjBox"><div class="pt-enc"><span>👷 Precisa de ajudante</span><button type="button" id="peAjT" class="pt-sw ${PTA.ajudante?"on":""}" role="switch" aria-checked="${!!PTA.ajudante}" onclick="ptAjSet(!PTA.ajudante)"></button></div></div>
-      <div class="muted small" id="peVeiNota"></div>
-      <div class="muted small pt-togh ${PTA.encaixeEsc?"on":""}" id="peEncH">${PTA.encaixeEsc?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido.":"Só motoboys livres veem este serviço."}</div>
-      <details class="pt-obs"><summary>Observação para o motoboy (opcional)</summary><textarea id="peObs" maxlength="500" rows="2" class="pt-in" placeholder="Ex.: caixa pequena, falar com a recepção"></textarea></details>
-      <p class="small" id="peErr" style="color:#ff8a80;margin:0"></p>
+      <p class="pf-ajuda ${PTA.retorno?"on":""}" id="peRetH">Ida e volta: no final, o motoboy volta para o endereço da retirada.<span id="peRetP"></span></p>
+      <p class="pf-ajuda" id="peEncH"></p>
+      <div class="pf-opc pf-opc1" id="peAjBox" style="display:none">${pfPilula({id:"peAjT",ico:"👷",txt:"Precisa de ajudante",tog:1,on:PTA.ajudante,acao:"ptAjSet(!PTA.ajudante)"})}</div>
+      <div class="pf-ferr2"><button type="button" class="pf-fb" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
+      <label id="peOtimBox" class="pf-lin" style="display:none"><i aria-hidden="true">🧭</i><span>Roteirizar automático<small>Põe as entregas na ordem do menor percurso a partir da retirada.</small></span><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"></label>
+      <textarea class="pf-obs" id="peObs" maxlength="500" rows="1" aria-label="Observação para o motoboy (opcional). Ex.: caixa pequena, falar com a recepção" placeholder="📝 Observação para o motoboy" oninput="pfObsAltura(this)"></textarea>
     </div>
-    <div class="pt-card pt-res" id="peRes"><div class="pt-vazio">📍 Preencha a retirada e a entrega e o valor aparece aqui.</div></div>
-  </div>
-  <div class="pt-veu" id="peVeu" onclick="ptDet(false)"></div>
-  <div class="pt-bar" id="peBar"><div class="pt-bar-i" onclick="ptDet(true)"><small id="peBarK">Informe retirada e entrega</small><b id="peBarV">R$ —</b></div><button type="button" class="btn pt-go" id="peSoltar" onclick="ptSoltar()">Soltar serviço</button></div>`;
-  ptAddParada(); ptMeus(); ptBar(); ptVeicNota(); try{ spSalvCarregar(); }catch(e){}
+    <div class="pf-segl pf-sec">
+      ${pfSeg({id:"peQuando",rot:"Quando o motoboy deve ir",chave:"q",val:ag?"agendar":"agora",ops:[
+        {v:"agora",ico:"🕒",txt:"Agora",acao:"ptQuando('agora')"},
+        {v:"agendar",ico:"📅",txt:"Agendar",attr:'id="peAgendarB" aria-haspopup="dialog"',acao:"pfAgendarAbrir()"}]})}
+    </div>
+    <div class="pf-segl${vei?" pf-com-vei":""}">
+      ${pfSeg({id:"peFp",rot:"Como você paga o entregador",chave:"v",val:din?"dinheiro":"pix",ops:[
+        {v:"pix",ico:"💠",txt:"PIX",acao:"ptFpSet('pix')"},
+        {v:"dinheiro",ico:"💵",txt:"Dinheiro",acao:"ptFpSet('dinheiro')"}]})}
+      ${vei?pfPilula({id:"peVeiP",ico:PF_ICV[PTA.veic]||"🚚",txt:PF_CV[PTA.veic]||CAD_VEIC[PTA.veic],on:PTA.veic!==VS[0],folha:"pfVei"}):""}
+    </div>
+    <p class="pf-nota" id="peVeiNota"></p>
+    <p class="pf-erro" id="peErr"></p>
+    <div class="pt-card pt-res" id="peRes" tabindex="-1"><div class="pt-vazio">📍 Preencha a retirada e a entrega e o valor aparece aqui.</div></div>
+    <div class="pt-veu" id="peVeu" onclick="ptDet(false)"></div>
+    <div class="pf-veu" id="pfVeu" hidden onclick="pfFechar()"></div>
+    ${pfFolha("pfQuando","Agendar a retirada",`<div class="pf-ag" id="peAgBox"><label for="peAg">Dia e hora da retirada</label><input type="datetime-local" class="pf-in" id="peAg">
+        <p class="pf-nota" id="peAgDica">O <b>primeiro motoboy que aceitar</b> já fica com o serviço. Vai primeiro para quem está até 50 km e, depois de 2 minutos, para todos até 100 km.</p>
+        <button type="button" class="pf-btn" onclick="pfAgOk()">Confirmar horário</button></div>`)}
+    ${vei?pfFolha("pfVei","Qual veículo vai levar?",`<div class="pf-ops" id="peVei">${VS.map(k=>pfOpcao({attr:`data-v="${k}"`,ico:PF_ICV[k]||"🚚",tit:PF_CV[k]||CAD_VEIC[k],on:PTA.veic===k,acao:`ptVeic('${k}');pfConfirma()`})).join("")}</div>`):""}
+    ${pfFolha("pfPonto","Ponto","")}
+    <div class="pf-bar" id="peBar"><button type="button" class="pf-bar-i" onclick="ptDet(true)" aria-label="Ver detalhes do valor"><small id="peBarK">Valor do frete</small><b id="peBarV">R$ —</b></button><button type="button" class="pf-go" id="peSoltar" onclick="ptSoltar()">Soltar serviço</button></div>
+  </div>`;
+  ptAddParada(); ptMeus(); ptBar(); ptVeicNota(); pfAbasMedir(); pfOpcPintar(); ptEncUI(); pfMaisPintar(); pfFundo(); try{ spSalvCarregar(); }catch(e){}
 }
 
 /* ---------- Favoritos: serviços (O.S.) salvos para repetir com um toque ---------- */
@@ -3428,7 +3640,8 @@ function ssAplicar(d){
   const n=d.rows.length-1; const box=$("#peParadas"); while(box.querySelectorAll(".pt-par").length>n) box.lastChild.remove(); while(box.querySelectorAll(".pt-par").length<n) ptAddParada();
   Object.entries(d.geo||{}).forEach(([k,v])=>GEO_CACHE.set(k,v));
   const R=ptRows(); R.forEach((r,i)=>{ if(d.rows[i]) ptEscRow(r,d.rows[i]); });
-  if(d.veic&&veicOk(d.veic)) ptVeic(d.veic); ptFpSet(d.fpag==="dinheiro"?"dinheiro":"pix"); ptEncSet(!!d.encaixe); const o=$("#peObs"); if(o){ o.value=d.obs||""; if(d.obs) o.closest("details").open=true; }
+  if(d.rows.some(v=>String(v[2]||"").trim()||String(v[3]||"").trim())) PTA.comp=true;   /* favorito com Bloco/Apto: mostra os campos */
+  if(d.veic&&veicOk(d.veic)) ptVeic(d.veic); ptFpSet(d.fpag==="dinheiro"?"dinheiro":"pix"); ptEncSet(!!d.encaixe); const o=$("#peObs"); if(o){ o.value=d.obs||""; pfObsAltura(o); } pfMaisPintar();
   ptSujo(); ptAuto(false); toast("Serviço carregado — calculando a rota para o veículo escolhido");
 }
 async function ptFavoritos(){
@@ -3449,7 +3662,7 @@ async function ssSalvarAtual(){ const ok=await ssSalvar(($("#ssNome")||{}).value
 async function ssExcluir(id){ if(!confirm("Excluir este serviço salvo?")) return; await sbc.from("servicos_salvos").delete().eq("id",id); await ssCarregar(); ssDesenhar(); }
 async function ptFavoritar(){ const d=ptSnap(); if(!ptSnapOk(d)){ toast("Preencha a retirada e a entrega para favoritar"); return; }
   const sug=String((d.rows[1]||[])[0]||"").split(",")[0].slice(0,40); const n=prompt("Nome para salvar este serviço nos favoritos:",sug); if(n===null) return;
-  if(await ssSalvar(n,d)){ const b=$("#peFav"); if(b){ b.textContent="⭐ Favoritado"; b.classList.add("on"); } } }
+  await ssSalvar(n,d); }
 async function ssAposSoltar(){ const n=prompt("Nome para deixar este serviço salvo nos favoritos:", ""); if(n===null) return; if(await ssSalvar(n,PTA.ultSnap)){ const b=$("#ssPosBtn"); if(b){ b.disabled=true; b.textContent="⭐ Salvo"; } } }
 
 /* ---------- Salvar endereço de clientes com apelido (digite só o apelido e o sistema entende) ---------- */
@@ -3458,7 +3671,7 @@ function ptSalvarEnd(){
     <div class="small muted">Salve o endereço do cliente com um <b>apelido</b>. Depois, na tela de enviar, é só digitar o apelido (ex.: <b>padaria</b>) e o endereço completo entra sozinho.</div>
     <div><label>Apelido do cliente</label><input id="seAp" maxlength="60" placeholder="Ex.: Padaria do João" autocomplete="off"></div>
     <div><label>Endereço</label><input class="ac" id="seEnd" placeholder="Rua, número, bairro, cidade" autocomplete="off"></div>
-    <div class="row" style="gap:6px"><input id="seNum" placeholder="Nº *" inputmode="numeric" maxlength="8" style="flex:.8;min-width:0" autocomplete="off"><input id="seBl" placeholder="Bloco" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seApt" placeholder="Apto / sala" maxlength="12" style="flex:1.2;min-width:0" autocomplete="off"></div>
+    <div class="row" style="gap:6px"><input id="seNum" placeholder="Nº *" inputmode="numeric" maxlength="8" style="flex:.8;min-width:0" autocomplete="off"><input id="seBl" placeholder="Bloco" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seApt" placeholder="Apto" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seSala" placeholder="Sala" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seAndar" placeholder="Andar" maxlength="6" style="flex:.8;min-width:0" autocomplete="off"></div>
     <button type="button" class="btn" id="seBtn" onclick="ptSalvarEndOk()">⭐ Salvar endereço</button>
     <div><b>Meus clientes salvos</b><div id="seLista" style="margin-top:6px"><span class="muted small">Carregando…</span></div></div>
     <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Fechar</button><div class="spacer"></div><button type="button" class="btn sec sm" onclick="closeModal();ptAtalho('colar')">📋 Colar localização</button></div></div>`);
@@ -3508,28 +3721,32 @@ function numPedido(q){ const ps=String(q||"").split(",");
   for(const x of ps){ const t=x.trim(); if(/^\d{1,6}$/.test(t)) return t; }
   const m=(ps[0]||"").match(/\b(\d{1,6})\s*$/); return m?m[1]:""; }
 async function ptSalvarEndOk(){
-  const ap=($("#seAp").value||"").trim(), q=($("#seEnd").value||"").replace(/\s+/g," ").trim(), num=($("#seNum").value||"").trim(), bl=($("#seBl").value||"").trim(), apt=($("#seApt").value||"").trim();
+  const ap=($("#seAp").value||"").trim(), q=($("#seEnd").value||"").replace(/\s+/g," ").trim(), num=($("#seNum").value||"").trim(), bl=($("#seBl").value||"").trim(), apt=($("#seApt").value||"").trim(), sal=($("#seSala").value||"").trim(), and_=($("#seAndar").value||"").trim();
   if(!ap){ toast("Dê um apelido ao cliente"); return; } if(q.length<5){ toast("Digite o endereço"); return; }
   if(!num && !endTemNum(endLimpo(q,true))){ $("#seNum").style.borderColor="var(--bad)"; $("#seNum").focus(); toast("Falta o número do endereço"); return; }
   const geo=endComNum(q,num,true);
   const btn=$("#seBtn"); btn.disabled=true; btn.textContent="Localizando…";
-  try{ const pt=await geocode(geo); const completo=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(apt?" · Apto "+apt:"");
+  try{ const pt=await geocode(geo); const completo=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(apt?" · Apto "+apt:"")+(sal?" · Sala "+sal:"")+(and_?" · Andar "+and_:"");
     GEO_CACHE.set(completo,{...pt,nome:completo}); await sbc.from("enderecos_salvos").delete().eq("apelido",ap.slice(0,60));
-    if(await spSalvarEnd(ap,completo,pt.lat,pt.lon)){ ["seAp","seEnd","seNum","seBl","seApt"].forEach(i=>{ $("#"+i).value=""; }); ptSalvDesenhar(); toast("⭐ “"+ap+"” salvo. Agora é só digitar o apelido."); } }
+    if(await spSalvarEnd(ap,completo,pt.lat,pt.lon)){ ["seAp","seEnd","seNum","seBl","seApt","seSala","seAndar"].forEach(i=>{ $("#"+i).value=""; }); ptSalvDesenhar(); toast("⭐ “"+ap+"” salvo. Agora é só digitar o apelido."); } }
   catch(e){ toast(mapboxErr(e)||"Não encontrei esse endereço. Confira e tente de novo."); }
   btn.disabled=false; btn.textContent="⭐ Salvar endereço";
 }
 /* digitou só o apelido (igual) e saiu do campo: o sistema coloca o endereço completo */
-document.addEventListener("change",e=>{ const el=e.target; if(!(el&&el.matches&&el.matches(".pt-env input.ac"))) return; const v=semAcento((el.value||"").trim()); if(!v) return;
+document.addEventListener("change",e=>{ const el=e.target; if(!(el&&el.matches&&el.matches(".pf input.ac"))) return; const v=semAcento((el.value||"").trim()); if(!v) return;
   const f=(SALV.lista||[]).find(x=>semAcento(x.apelido)===v); if(!f) return;
   GEO_CACHE.set(f.endereco,{lat:f.lat,lon:f.lon,nome:f.endereco}); el.value=f.endereco; el.dataset.acOk="1"; el.dispatchEvent(new Event("input",{bubbles:true})); acFechar(); toast("📍 "+f.apelido+": "+f.endereco); });
-function ptAtalho(modo){ const L=[...document.querySelectorAll(".pt-env input.ac")]; let el=PTA.foco&&document.contains(PTA.foco)?PTA.foco:(L.find(x=>!(x.value||"").trim())||L[L.length-1]); if(el) spAchar(el,modo); }
-document.addEventListener("focusin",e=>{ try{ if(e.target.matches&&e.target.matches(".pt-env input.ac")) PTA.foco=e.target; }catch(_){} });
-function ptDet(on){ const r=$("#peRes"), v=$("#peVeu"); if(!r) return; if(on&&!PTA.rota&&!(r.querySelector(".pt-ok"))){ ptAuto(true); return; } r.classList.toggle("aberto",!!on); if(v) v.classList.toggle("on",!!on); }
+function ptAtalho(modo){ const L=[...document.querySelectorAll(".pf input.ac")]; let el=PTA.foco&&document.contains(PTA.foco)?PTA.foco:(L.find(x=>!(x.value||"").trim())||L[L.length-1]); if(el) spAchar(el,modo); }
+document.addEventListener("focusin",e=>{ try{ if(e.target.matches&&e.target.matches(".pf input.ac")) PTA.foco=e.target; }catch(_){} });
+function ptDet(on){ const r=$("#peRes"), v=$("#peVeu"); if(!r) return; if(on&&!PTA.rota&&!(r.querySelector(".pt-ok"))){ ptAuto(true); return; }
+  const era=r.classList.contains("aberto"); r.classList.toggle("aberto",!!on); if(v) v.classList.toggle("on",!!on);
+  if(on&&!era){ r.setAttribute("role","dialog"); r.setAttribute("aria-modal","true"); r.setAttribute("aria-label",r.querySelector(".pt-ok")?"Serviço solto":"Detalhes do valor"); PFS.voltaRes=document.activeElement; pfHist(); try{ r.focus({preventScroll:true}); }catch(e){} }
+  if(!on){ if(r.querySelector(".pt-ok")) r.innerHTML=`<div class="pt-vazio">📍 Preencha a retirada e a entrega e o valor aparece aqui.</div>`; r.classList.remove("pf-solto"); r.removeAttribute("role"); r.removeAttribute("aria-modal"); if(era){ pfHistSai(); const vv=PFS.voltaRes; PFS.voltaRes=null; if(vv&&document.contains(vv)&&vv!==document.body) try{ vv.focus({preventScroll:true}); }catch(e){} } }
+  pfFundo(); }
 function ptBar(msg){ const R=PTA.rota, k=$("#peBarK"), v=$("#peBarV"); if(!k) return;
   if(msg){ k.textContent=msg; return; }
-  if(R){ k.textContent=fmtKm(R.km)+" · "+R.min+" min"+(R.pts.length>2?" · "+(R.pts.length-1)+" entregas":""); v.textContent="R$ "+String(R.valor!=null?R.valor:R.base||"—").replace(".",","); }
-  else { k.textContent="Informe retirada e entrega"; v.textContent="R$ —"; } }
+  if(R){ k.textContent=fmtKm(R.km)+" · "+R.min+" min"+(R.pts.length>2?"\n"+(R.pts.length-1)+" pontos":""); v.textContent="R$ "+String(R.valor!=null?R.valor:R.base||"—").replace(".",","); }
+  else { k.textContent="Valor do frete"; v.textContent="R$ —"; } }
 /* calcula sozinho quando retirada e entrega (com número) estão preenchidas */
 function ptAutoAgenda(){ clearTimeout(PTA.tAuto); PTA.tAuto=setTimeout(()=>ptAuto(false),1300); }
 function ptAuto(abrir){
@@ -3539,40 +3756,47 @@ function ptAuto(abrir){
   ptCalcular(!!abrir);
 }
 /* número (obrigatório), bloco e apartamento de cada endereço */
-function ptExtra(id,comTipo){ return `<div class="pt-ext"${id?` id="${id}"`:""}>${comTipo?'<input type="hidden" class="pt-xt" value="entrega">':""}<input class="pt-xn" placeholder="Nº *" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad');ptSujo()"><input class="pt-xb" placeholder="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" maxlength="12" autocomplete="off"><button type="button" class="pt-mv" title="Subir na ordem" aria-label="Subir na ordem" onclick="ptMover(this,-1)">▲</button><button type="button" class="pt-mv" title="Descer na ordem" aria-label="Descer na ordem" onclick="ptMover(this,1)">▼</button></div>`; }
+function ptExtra(id,comTipo){ return `<div class="pt-ext"${id?` id="${id}"`:""}>${comTipo?'<input type="hidden" class="pt-xt" value="entrega">':""}<input class="pt-xn" placeholder="Nº" aria-label="Número (obrigatório)" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad');ptSujo()"><div class="pf-c4"><input class="pt-xb" placeholder="Bloco" aria-label="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto" aria-label="Apartamento" maxlength="10" autocomplete="off"><input class="pt-xs" placeholder="Sala" aria-label="Sala" maxlength="10" autocomplete="off"><input class="pt-xd" placeholder="Andar" aria-label="Andar" maxlength="6" autocomplete="off"></div></div>`; }
 function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), v=c=>((ext.querySelector(c)||{}).value||"").trim();
-  const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa");
+  const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa"), sa=v(".pt-xs"), an=v(".pt-xd");
   const temNum=!!num||endTemNum(endLimpo(q,true));
   const geo=endComNum(q,num,true);                                   /* vai para o mapa: sem CEP nem país, com o número depois da rua */
-  const nome=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(ap?" · Apto "+ap:"");
+  const nome=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(ap?" · Apto "+ap:"")+(sa?" · Sala "+sa:"")+(an?" · Andar "+an:"");
   const poi=inp.dataset.acPoi==="1";                                 /* empresa escolhida na lista: o ponto dela já é o certo */
-  return {q,num,bl,ap,temNum,geo,nome,poi,inp,ext}; }
+  return {q,num,bl,ap,sa,an,temNum,geo,nome,poi,inp,ext}; }
 function ptAddParada(){
   const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=SP_MAX_PARADAS){ toast("Máximo de "+SP_MAX_PARADAS+" entregas"); return; }
-  const d=document.createElement("div"); d.className="pt-par";
-  d.innerHTML=`<div class="pt-parl"><div class="pt-ln"><button type="button" class="pt-tipo" onclick="ptTipoTroca(this)">ENTREGA</button><input class="ac pt-in" placeholder="Digite o endereço" autocomplete="off" oninput="ptSujo()"></div>${n?`<button type="button" class="btn sm sec" title="Tirar" onclick="this.parentNode.parentNode.remove();ptTipoPintar();ptSujo()">✕</button>`:""}</div>${ptExtra("",true)}`;
-  box.appendChild(d); ptTipoPintar(); ptSujo();
+  const t=document.createElement("template"); t.innerHTML=pfLinha(false); box.appendChild(t.content.firstElementChild); ptTipoPintar(); ptSujo();
 }
 /* ordem dos endereços (como no Google Maps): subir/descer qualquer ponto e inverter tudo */
 function ptRows(){ return [{inp:$("#peRet"),ext:$("#peRetX")},...[...document.querySelectorAll("#peParadas .pt-par")].map(p=>({inp:p.querySelector(".pt-in"),ext:p.querySelector(".pt-ext")}))].filter(r=>r.inp&&r.ext); }
-const ptCampos=r=>[r.inp,r.ext.querySelector(".pt-xn"),r.ext.querySelector(".pt-xb"),r.ext.querySelector(".pt-xa"),r.ext.querySelector(".pt-xt")||{value:"",classList:{remove(){}}}];
+const PT_NADA={value:"",classList:{remove(){}}};
+const ptCampos=r=>[r.inp,r.ext.querySelector(".pt-xn"),r.ext.querySelector(".pt-xb"),r.ext.querySelector(".pt-xa"),r.ext.querySelector(".pt-xt")||PT_NADA,r.ext.querySelector(".pt-xs")||PT_NADA,r.ext.querySelector(".pt-xd")||PT_NADA];
 const ptLerRow=r=>ptCampos(r).map(e=>e.value);
-function ptEscRow(r,v){ ptCampos(r).forEach((e,i)=>{ e.value=v[i]||""; e.classList.remove("bad"); }); ptTipoPintar(); }
+function ptEscRow(r,v){ ptCampos(r).forEach((e,i)=>{ e.value=v[i]||""; e.classList.remove("bad"); }); pfVazio(r.inp); ptTipoPintar(); }
 /* cada ponto depois do primeiro pode ser entrega ou retirada (ex.: 2 retiradas e 1 entrega, ou uma rota que mistura os dois) */
 function ptTipoTroca(b){ const x=b.closest(".pt-par").querySelector(".pt-xt"); if(!x) return; x.value=x.value==="retirada"?"entrega":"retirada"; ptTipoPintar(); ptSujo(); }
 function ptTipoPintar(){ const L=[...document.querySelectorAll("#peParadas .pt-par")], T=L.map(p=>(p.querySelector(".pt-xt")||{}).value==="retirada");
   const nR=1+T.filter(Boolean).length, nE=T.length-nR+1; let r=1,e=0;
   L.forEach((p,k)=>{ const b=p.querySelector(".pt-tipo"); if(!b) return; const ret=T[k]; if(ret) r++; else e++;
-    b.classList.toggle("ret",ret); b.innerHTML=`${ret?"RETIRADA "+r:"ENTREGA"+(nE>1?" "+e:"")} <span>trocar ⇄</span>`; b.setAttribute("aria-label",`Ponto ${k+2}: ${ret?"retirada":"entrega"}. Tocar para trocar`); });
-  const r1=$("#peRet")&&$("#peRet").closest(".pt-ln"), lb=r1&&r1.querySelector(".pt-lb"); if(lb) lb.textContent=nR>1?"RETIRADA 1":"RETIRADA"; }
-function ptManual(){ const n=ptRows().length-1; if(n>=2&&PTA.otim!==false){ PTA.otim=false; const c=$("#peOtim"); if(c) c.checked=false; toast("Ordem mantida como você definiu (roteirização automática desligada)"); } ptSujo(); }
-function ptMover(btn,d){ const rows=ptRows(), i=rows.findIndex(r=>r.ext===btn.closest(".pt-ext")), j=i+d; if(i<0||j<0||j>=rows.length) return;
-  const a=ptLerRow(rows[i]), b=ptLerRow(rows[j]); ptEscRow(rows[i],b); ptEscRow(rows[j],a); ptManual(); const f=rows[j].inp; if(f&&f.scrollIntoView) f.scrollIntoView({block:"nearest",behavior:"smooth"}); }
-function ptInverter(){ const rows=ptRows(); if(rows.length<2) return; const v=rows.map(ptLerRow).reverse(); rows.forEach((r,i)=>ptEscRow(r,v[i])); ptManual(); toast("Endereços invertidos"); }
-function ptVeic(v){ PTA.veic=v; ptVeicNota(); document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(PTA.rota){ ptMostrarRes(); PTA.extra=0; setTimeout(()=>ptAuto(false),50); } }
-function ptQuando(q){ PTA.quando=q; document.querySelectorAll("#peQuando button").forEach(b=>b.classList.toggle("on",b.dataset.q===q)); $("#peAg").style.display=q==="agendar"?"":"none"; const d=$("#peAgDica"); if(d) d.style.display=q==="agendar"?"":"none"; }
-function ptSujo(){ { const fv=$("#peFav"); if(fv&&fv.classList.contains("on")){ fv.classList.remove("on"); fv.textContent="☆ Favoritar"; } const R=ptRows(); const semMv=R.length<=2; R.forEach((r,i)=>{ r.ext.classList.toggle("sem-mv",semMv); const bs=r.ext.querySelectorAll(".pt-mv"); if(bs[0]) bs[0].disabled=i===0; if(bs[1]) bs[1].disabled=i===R.length-1; }); } const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
-  ptLinhas(); ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ r.classList.remove("aberto"); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } const v=$("#peVeu"); if(v) v.classList.remove("on"); ptBar(); }
+    p.classList.toggle("pf-ret",ret); b.classList.toggle("ret",ret); p.querySelector(".pt-ln").classList.toggle("pf-extra",k>=1);
+    const rm=p.querySelector(".pf-rm"); if(rm) rm.setAttribute("aria-label",`Remover o ponto ${String.fromCharCode(66+k)}`); b.innerHTML=`${ret?"Retirada "+r:"Entrega"+(nE>1?" "+e:"")} <span aria-hidden="true">⇄ trocar</span>`; b.setAttribute("aria-label",`Ponto ${k+2}: ${ret?"retirada":"entrega"}. Tocar para trocar`); });
+  const r1=$("#peRet")&&$("#peRet").closest(".pt-ln"), lb=r1&&r1.querySelector(".pf-lb"); if(lb) lb.textContent=nR>1?"Retirada 1":"Retirada";
+  document.querySelectorAll(".pf .pf-mk").forEach((m,i)=>{ const l=String.fromCharCode(65+i); m.querySelector("b").textContent=l; m.setAttribute("aria-label",`Ponto ${l}: mover ou remover`); }); }
+function ptManual(msg){ const n=ptRows().length-1; let t=msg||""; if(n>=2&&PTA.otim!==false){ PTA.otim=false; const c=$("#peOtim"); if(c) c.checked=false; t=t?t+" Roteirização automática desligada.":"Ordem mantida como você definiu (roteirização automática desligada)"; } if(t) toast(t); ptSujo(); }
+const ptEndCurto=v=>String((v&&v[0])||"").split(",")[0].trim().slice(0,40)||"o novo ponto A";
+function ptMover(i,d){ const rows=ptRows(), j=i+d; if(i<0||j<0||j>=rows.length) return;
+  const a=ptLerRow(rows[i]), b=ptLerRow(rows[j]), zero=i===0||j===0;
+  /* o ponto A é sempre a retirada: quem sai da posição 0 vira o que o novo ponto A era (nenhuma retirada some) */
+  if(zero){ const sai=i===0?a:b, entra=i===0?b:a; sai[4]=entra[4]||"entrega"; entra[4]=""; }
+  ptEscRow(rows[i],b); ptEscRow(rows[j],a); ptManual(zero?`A retirada (A) agora é ${ptEndCurto(ptLerRow(rows[0]))}.`:""); const f=rows[j].inp; if(f&&f.scrollIntoView) f.scrollIntoView({block:"nearest",behavior:"smooth"}); }
+function ptInverter(){ const rows=ptRows(); if(rows.length<2) return; const v=rows.map(ptLerRow).reverse(), u=v.length-1;
+  v[u][4]=v[0][4]||"entrega"; v[0][4]="";   /* a antiga retirada fica com o tipo do ponto que virou A */
+  rows.forEach((r,i)=>ptEscRow(r,v[i])); ptManual(`Endereços invertidos. A retirada agora é ${ptEndCurto(v[0])}.`); }
+function ptVeic(v){ PTA.veic=v; ptVeicNota(); document.querySelectorAll("#peVei button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); pfOpcPintar(); if(PTA.rota){ ptMostrarRes(); PTA.extra=0; setTimeout(()=>ptAuto(false),50); } }
+function ptQuando(q){ PTA.quando=q; pfOpcPintar(); }
+function ptSujo(){ const ob=$("#peOtimBox"); if(ob) ob.style.display=document.querySelectorAll("#peParadas .pt-par").length>=2?"":"none";
+  ptLinhas(); ptAutoAgenda(); if(!PTA.rota) return; PTA.rota=null; const r=$("#peRes"); if(r){ if(r.classList.contains("aberto")) ptDet(false); r.innerHTML=`<div class="pt-vazio">Endereços alterados — calculando o valor de novo…</div>`; } ptBar(); }
 /* tabela oficial Soltou, Pegou (igual à do servidor: _preco_tabela / config 'tabela_oficial') */
 const SP_CARRO_PADRAO={ate_km:23,valor:70,por_km:3,ponto_extra:5};
 /* veículos com tabela própria: valor fixo até N km; acima, + valor por km que passar; parada extra própria */
@@ -3685,7 +3909,9 @@ function ptMostrarRes(){
     <p class="muted small" style="margin:6px 0 0;text-align:center">Confira e toque em <b>Soltar serviço</b>. Os motoboys perto da retirada veem na hora.</p>`;
   ptTotal(); ptExtraAtual(); ptEncUI();
 }
-function ptEncUI(){ const sw=$("#peEncT"); if(!sw) return; const bl=ptEncBloq(PTA.rota); sw.disabled=bl; sw.classList.toggle("on",!!PTA.encaixe); sw.setAttribute("aria-checked",String(!!PTA.encaixe)); const h=$("#peEncH"); if(h&&bl) h.textContent="Viagem com mais de uma entrega não pode ser encaixe."; }
+function ptEncUI(){ const sw=$("#peEncT"); if(!sw) return; const bl=ptEncBloq(PTA.rota), on=!bl&&!!PTA.encaixeEsc;
+  sw.setAttribute("aria-disabled",String(bl)); sw.classList.toggle("on",on); sw.setAttribute("aria-checked",String(on));
+  const h=$("#peEncH"); if(h){ h.textContent=bl?"Encaixe indisponível: viagem (acima de "+SP_VIAGEM_KM+" km) com mais de uma entrega não pode ser encaixe.":on?"Encaixe: pode ir junto com outro serviço no mesmo sentido; a entrega pode demorar um pouco mais.":""; h.classList.toggle("on",bl||on); } pfMaisPintar(); }
 function ptExtraPasso(d){ const R=PTA.rota; if(!R) return; const n=Math.max(0,Math.min(100,(PTA.extra||0)+d)); if(n===(PTA.extra||0)) return; PTA.extra=n; ptExtraAtual(); }
 function ptExtraHold(d,ev){ if(ev&&ev.preventDefault) ev.preventDefault(); ptExtraSolta(); ptExtraPasso(d); PTA.tEx0=setTimeout(()=>{ PTA.tEx=setInterval(()=>ptExtraPasso(d),110); },420); }
 function ptExtraSolta(){ clearTimeout(PTA.tEx0); clearInterval(PTA.tEx); }
@@ -3717,7 +3943,7 @@ async function ptSoltar(){
   if(PTA.calc) return; if(!PTA.rota){ await ptCalcular(true); return; }
   const R=PTA.rota; const err=$("#peErr");
   if(!(R.valor>=5)){ toast("Valor mínimo do frete: R$ 5"); return; }
-  let ag=null; if(PTA.quando==="agendar"){ const v=$("#peAg").value; if(!v){ toast("Escolha a data e a hora do agendamento"); return; } ag=new Date(v).toISOString(); }
+  let ag=null; if(PTA.quando==="agendar"){ const v=$("#peAg").value; if(!v||new Date(v)<Date.now()-60000){ pfAgendarAbrir(); toast("Escolha a data e a hora do agendamento"); return; } ag=new Date(v).toISOString(); }
   const b=$("#peSoltar"); b.disabled=true; b.textContent="Soltando…";
   PTA.ultSnap=ptSnap();
   const pt=(i)=>({e:R.nomes[i], la:Math.round(R.pts[i].lat*1e5)/1e5, lo:Math.round(R.pts[i].lon*1e5)/1e5});
@@ -3725,9 +3951,12 @@ async function ptSoltar(){
   if(r.error){ b.disabled=false; b.textContent="Soltar serviço"; toast(r.error.message); return; }
   if(R.geo&&r.data) sbc.rpc("servico_rota_guardar",{p_id:r.data,p_rota:R.geo}).then(()=>{},()=>{});   /* só para desenhar o mapa; se falhar, o mapa usa linha reta */
   try{ mbxFrete(); }catch(e){}
-  toast("Serviço solto! Os motoboys perto já estão vendo.");
-  $("#peRes").innerHTML=`<div class="pt-ok">✅<b>Serviço solto!</b><span>Os ${PTA.veic==="moto"?"motoboys":"motoristas"} perto da retirada já estão vendo.</span><button class="btn sec" id="ssPosBtn" onclick="ssAposSoltar()">⭐ Salvar este serviço nos favoritos</button><button class="btn sec" onclick="ptEnviarTela()">Soltar outro serviço</button></div>`;
-  PTA.rota=null; PTA.extra=0; b.disabled=false; b.textContent="Soltar serviço"; ptBar(); ptDet(true); ptMeus();
+  /* soltou: o formulário volta limpo na hora (Agora, PIX, sem ida e volta nem encaixe, 2 pontos vazios), assim tocar
+     Soltar de novo não repete o serviço; a folha "Serviço solto!" abre por cima e "Soltar outro serviço" só a fecha */
+  const quem=PTA.veic==="moto"?"motoboys":"motoristas"; ptLimpar(); ptEnviarTela();
+  const res=$("#peRes"); res.classList.add("pf-solto");
+  res.innerHTML=`<div class="pt-ok"><i aria-hidden="true">✅</i><b>Serviço solto!</b><span>Os ${quem} perto da retirada já estão vendo.</span><button type="button" class="pf-fb" id="ssPosBtn" onclick="ssAposSoltar()">⭐ Salvar este serviço nos favoritos</button><button type="button" class="pf-btn" onclick="ptDet(false)">Soltar outro serviço</button></div>`;
+  ptDet(true);
 }
 const PT_ST={aberto:["Aberto — aguardando","s-Pendente"],aceito:["Aceito","s-Concluída"],em_andamento:["Em andamento","s-Em-rota"],concluido:["Concluído","s-Concluída"],cancelado:["Cancelado","s-Cancelada"]};
 async function ptExcluir(id){
@@ -3793,12 +4022,15 @@ function ptMeuSit(s){ const n=(PTA.nc||{})[s.id]||0, P=s.paradas||[];
   return [(PT_ST[s.status]||[s.status])[0],""]; }
 function ptMeuAgora(s){ return ["aberto","aceito","em_andamento"].includes(s.status); }
 function ptMeuApagar(s){ return s.status==="concluido"&&!s.pago_em&&!s.recebido_em; }
+/* o mais urgente primeiro: tem interessado para escolher, falta pagar, em andamento, procurando (empate: o mais novo) */
+function ptMeuUrg(s){ return s.status==="aberto"&&(PTA.nc||{})[s.id]?0:ptMeuApagar(s)?1:s.status==="aberto"?3:2; }
 function ptAgoraDesenhar(){ const box=$("#peAgora"); if(!box) return;
-  const L=(PTA.meus||[]).filter(s=>ptMeuAgora(s)||ptMeuApagar(s)).slice(0,3);
-  if(!L.length){ box.innerHTML=(PTA.meus||[]).length?`<div class="pt-agora"><div class="pt-agora-h"><span>SEUS SERVIÇOS</span><button type="button" onclick="ptMeusTela()">Ver todos ›</button></div></div>`:""; return; }
-  box.innerHTML=`<div class="pt-agora"><div class="pt-agora-h"><span>SEUS SERVIÇOS AGORA</span><button type="button" onclick="ptMeusTela()">Ver todos ›</button></div>
-    ${L.map(s=>{ const [t,c]=ptMeuSit(s), pv=PRV[s.id]&&["aceito","em_andamento"].includes(s.status)?svPrevTxt(PRV[s.id],(svPontos(s).find(p=>!p.feito_em)||{})._i||0):"";
-      return `<button type="button" class="pt-agora-l" onclick="ptMeuAbrir('${s.id}')"><i class="${c}"></i><span>#${s.numero} · ${t}</span><small>${pv?pv+" ":""}›</small></button>`; }).join("")}</div>`; }
+  const L=(PTA.meus||[]).filter(s=>ptMeuAgora(s)||ptMeuApagar(s)).map((s,i)=>[s,i]).sort((a,b)=>ptMeuUrg(a[0])-ptMeuUrg(b[0])||a[1]-b[1]).map(x=>x[0]);
+  if(!L.length){ box.innerHTML=(PTA.meus||[]).length?`<div class="pt-agora"><div class="pt-agora-h"><span>Seus serviços</span><button type="button" onclick="ptMeusTela()">Ver todos ›</button></div></div>`:""; return; }
+  const s=L[0], [t,c]=ptMeuSit(s), pv=PRV[s.id]&&["aceito","em_andamento"].includes(s.status)?svPrevTxt(PRV[s.id],(svPontos(s).find(p=>!p.feito_em)||{})._i||0):"";
+  box.innerHTML=`<div class="pt-agora" role="group" aria-label="Seus serviços agora">
+    <button type="button" class="pt-agora-l" onclick="ptMeuAbrir('${s.id}')" aria-label="Abrir o serviço ${s.numero}: ${t}"><i class="${c}"></i><span>#${s.numero} · ${t}</span>${pv?`<small>${pv}</small>`:""}</button>
+    <button type="button" class="pt-agora-v" onclick="ptMeusTela()">${L.length>1?`Ver todos (${L.length})`:"Ver todos"} ›</button></div>`; }
 /* tela "Meus serviços": abas Agora / A pagar / Todos, um card curto por serviço */
 function ptMeusTela(aba){ PTA.meusAba=aba||PTA.meusAba||"agora";
   svAbrir(svTopo({volta:"closeModal()",titulo:"Meus serviços",sub:"Seus últimos 20 serviços",valor:`<button type="button" class="btn sm sec" onclick="ptRecibo()">🧾 Recibo</button>`})
@@ -3818,10 +4050,17 @@ function ptMeusDesenhar(){ const box=$("#peMeus"), ab=$("#peMeusAbas"); if(!box)
       ${s.status==="cancelado"?`<button type="button" class="btn sm sec" style="align-self:flex-start" onclick="ptExcluir('${s.id}')">🗑 Excluir da lista</button>`:""}</div>`; }).join("")
     :`<p class="sv-nota" style="text-align:center;padding:20px 0">${a==="agora"?"Nenhum serviço acontecendo agora.":a==="pagar"?"Nada para pagar. Tudo em dia.":"Nenhum serviço ainda."}</p>`; }
 /* botão "Bloco/apto": mostra ou esconde o bloco e o apartamento de todos os endereços */
-function ptCompTroca(){ const L=[...document.querySelectorAll(".pt-env2 .pt-ext")]; const on=!L.some(e=>e.classList.contains("comp")); L.forEach(e=>e.classList.toggle("comp",on)); ptLinhas(); }
-/* endereço e Nº na mesma linha só quando os campos extras estão fechados; com retirada no meio, a ordem é a digitada (sem roteirizar) */
-function ptLinhas(){ document.querySelectorAll(".pt-env2 .pt-ext").forEach(e=>{ const p=e.parentNode; if(p) p.classList.toggle("pt-uma",e.classList.contains("sem-mv")&&!e.classList.contains("comp")); });
-  const ob=$("#peOtimBox"); if(ob&&[...document.querySelectorAll("#peParadas .pt-xt")].some(x=>x.value==="retirada")) ob.style.display="none"; }
+function ptCompTroca(){ PTA.comp=!PTA.comp; ptLinhas(); }
+/* estado do formulário em classes: .pf-multi (3 pontos ou mais: marcador vira menu do ponto) e .pf-comp (Bloco/apto aberto);
+   com retirada no meio, a ordem é a digitada (sem roteirizar) */
+function ptLinhas(){ const f=$("#peForm"); if(!f) return; const multi=ptRows().length>2, comp=!!PTA.comp;
+  f.classList.toggle("pf-multi",multi); f.classList.toggle("pf-comp",comp);
+  f.querySelectorAll(".pf-mk").forEach(m=>{ m.tabIndex=multi?0:-1; m.setAttribute("aria-hidden",String(!multi)); });
+  const b=$("#peComp"); if(b){ b.textContent=(comp?"− ":"＋ ")+"Bloco/apto"; b.setAttribute("aria-pressed",String(comp)); }
+  ptRows().forEach(r=>{ const v=c=>((r.ext.querySelector(c)||{}).value||"").trim(), bl=v(".pt-xb"), ap=v(".pt-xa"), cm=r.inp.closest(".pt-ln").querySelector(".pf-cmp");
+    if(cm) cm.textContent=[bl&&"Bl "+bl,ap&&(/^\d/.test(ap)?"Ap "+ap:ap)].filter(Boolean).join(" · "); });
+  const ob=$("#peOtimBox"); if(ob&&[...document.querySelectorAll("#peParadas .pt-xt")].some(x=>x.value==="retirada")) ob.style.display="none";
+  pfMaisPintar(); }
 /* ---------- previsões de retirada e entrega ---------- */
 const PRV={};
 const hhmm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -3853,16 +4092,16 @@ function ptRecalcPreco(){ const R=PTA.rota; if(!R) return; const nP=R.pts.length
 /* viagem = acima de 90 km: entrega até as 18:00 do dia (do agendamento, se houver; se já passou das 17:30, no dia seguinte) */
 function ptPrazoViagem(s){ if(s.prazo_ate) return new Date(s.prazo_ate); const ref=new Date(s.agendado_para||s.criado_em||Date.now()); const d=new Date(ref); d.setHours(SP_VIAGEM_HORA,0,0,0); if(d<=new Date(ref.getTime()+30*60000)) d.setDate(d.getDate()+1); return d; }
 function ptViagemTag(s){ if(!s.viagem) return ""; const d=ptPrazoViagem(s), hoje=new Date().toDateString()===d.toDateString(); return `<span class="tag" style="background:#e6f4ff;color:#0b5394">🚚 Viagem · entregar até ${hoje?"hoje ":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "}${SP_VIAGEM_HORA}:00</span>`; }
-function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; const sw=$("#peEncT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); document.querySelectorAll("#peEnc button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===!!v)); const h=$("#peEncH"); if(h) h.classList.toggle("on",!!v); if(h) h.textContent=v?"Um motoboy que já está com outro serviço pode pegar este também, se os dois aceitarem encaixe e forem no mesmo sentido. A entrega pode demorar um pouco mais.":"Só motoboys livres veem este serviço."; }
-function ptFpSet(v){ PTA.fpag=v; document.querySelectorAll("#peFp button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); const h=$("#peFpH"); if(h) h.textContent=v==="dinheiro"?"Você paga em dinheiro direto ao entregador.":"Você paga por PIX ao entregador quando o serviço terminar (a chave aparece aqui)."; }
+function ptEncSet(v){ if(v&&ptEncBloq(PTA.rota)){ toast("Viagem com mais de uma entrega não pode ser encaixe"); ptEncUI(); return; } PTA.encaixeEsc=!!v; PTA.encaixe=!!v; ptRecalcPreco(); ptEncUI(); }
+function ptFpSet(v){ PTA.fpag=v; pfOpcPintar(); }
 /* ajudante, retorno e pedágio de cada veículo (tabela do dono) */
 function ptVeicNota(){ const T=spTab(), v=PTA.veic, aj=spAjud(v,T), V=T.veic_tab[v]||{}, b=$("#peAjBox"), n=$("#peVeiNota"), rp=$("#peRetP");
   if(b) b.style.display=aj!=null?"":"none"; if(aj==null) PTA.ajudante=false;
-  const lb=b&&b.querySelector(".pt-enc span"); if(lb&&aj!=null) lb.textContent=`👷 Precisa de ajudante (+ ${brl(aj)})`;
+  const lb=b&&b.querySelector(".pt-enc span,#peAjT span"); if(lb&&aj!=null) lb.textContent=`${lb.closest("#peAjT")?"":"👷 "}Ajudante (+ ${brl(aj)})`;
   if(rp) rp.textContent=spTemRet(v,T)?` Cobra ${brN(V.retorno_pct)}% do frete de ida, nunca menos que ${brl(v==="carro"?T.carro_tab.valor:V.valor)}.`:"";
   if(n) n.innerHTML=v!=="moto"?`${V.descricao?esc(V.descricao)+" · ":""}🛣️ Pedágio por conta de quem solta o frete.`:""; }
-function ptAjSet(v){ PTA.ajudante=!!v; const sw=$("#peAjT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); }
-function ptRetSet(v){ PTA.retorno=!!v; { const h=$("#peRetH"); if(h) h.classList.toggle("on",!!v); } const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); }
+function ptAjSet(v){ PTA.ajudante=!!v; const sw=$("#peAjT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptRecalcPreco(); pfMaisPintar(); }
+function ptRetSet(v){ PTA.retorno=!!v; { const h=$("#peRetH"); if(h) h.classList.toggle("on",!!v); } const sw=$("#peRetT"); if(sw){ sw.classList.toggle("on",!!v); sw.setAttribute("aria-checked",String(!!v)); } ptSujo(); pfMaisPintar(); }
 function ptPagTag(s){
   if(s.recebido_em) return `<span class="tag ok">✅ Pagamento confirmado</span>`;
   if(s.nao_recebi_em) return `<span class="tag bad">⚠️ Motoboy informou que não recebeu</span>`;
@@ -7376,7 +7615,7 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="Escape"){ e.stopPropagation(); acFechar(); }
 }, true);
 $("#acBox").addEventListener("mousedown",e=>{ e.preventDefault(); const d=e.target.closest(".ai"); if(d) acEscolher(+d.dataset.i); });
-document.addEventListener("focusout",e=>{ if(e.target===ACP.el) setTimeout(()=>{ if(document.activeElement!==ACP.el) acFechar(); },120); });
+document.addEventListener("focusout",e=>{ if(e.target===ACP.el) setTimeout(()=>{ if(document.activeElement!==ACP.el){ clearTimeout(ACP.t); ACP.seq++; acFechar(); } },120); });
 window.addEventListener("resize",acPos); document.addEventListener("scroll",()=>{ if($("#acBox").style.display==="block") acPos(); },true);
 
 /* ---------- recibo para o cliente de quem envia (nome e logo da empresa; valor livre) ---------- */
@@ -9221,7 +9460,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="a65d0d1a21";
+<script>(function(){var V="04a7872bfb";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
