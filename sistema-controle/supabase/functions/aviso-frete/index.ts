@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   if (!primeira) return res(200, { avisados: 0, motivo: "já avisado" });
 
   const { data: alvos } = await adm.rpc("_push_destinos", { p_servico: sid });
-  // já vêm na ordem: mais perto primeiro (raio de "todos" e teto push_max, 97-aviso-frete-push.sql)
+  // já vêm na ordem: mais perto primeiro (raio de "todos" e teto push_max, 100-aviso-frete-push.sql)
   const tokens = [...new Set(((alvos as { token: string }[]) || []).map((a) => a.token))];
   if (!tokens.length) return res(200, { avisados: 0 });
 
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
   };
 
   // Envio em lotes paralelos: até PARALELO pedidos ao mesmo tempo (o FCM aceita bem mais), com prazo
-  // para a função não passar do tempo limite. Destinos já vêm limitados pelo raio e pelo teto (97).
+  // para a função não passar do tempo limite. Destinos já vêm limitados pelo raio e pelo teto (100).
   const envio = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
   const PARALELO = 50, PRAZO_MS = 100_000, inicio = Date.now();
   let ok = 0, falhas = 0, i = 0;

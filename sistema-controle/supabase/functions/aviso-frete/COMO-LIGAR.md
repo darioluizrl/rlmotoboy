@@ -13,7 +13,7 @@ Nada disso funciona sozinho: cada passo abaixo precisa ser feito, nesta ordem.
 2. **GitHub** (Settings > Secrets and variables > Actions)
    - Criar o segredo `GOOGLE_SERVICES_JSON` com o conteúdo inteiro do `google-services.json`.
 3. **Supabase** (projeto rl-motoboy-teste)
-   - Rodar `sistema-controle/supabase/97-aviso-frete-push.sql` no SQL Editor (depois de 88–96, que já estão no banco).
+   - Rodar `sistema-controle/supabase/100-aviso-frete-push.sql` no SQL Editor (depois de 88–99, que já estão no banco).
    - Criar o segredo `FCM_SERVICE_ACCOUNT` (Edge Functions > Secrets) com o conteúdo inteiro do JSON da conta de serviço.
    - Publicar a função `aviso-frete` (pasta desta nota).
 4. **Juntar esta branch na main** — o GitHub gera o APK novo e publica em download/.
@@ -29,7 +29,7 @@ A resposta da função mostra quantos foram avisados (`avisados`).
 Em Configurações > Raio de busca, "Quem recebe os fretes" escolhe entre mandar o aviso para
 todos da categoria (padrão) ou só para quem está com o Disponível ligado (sem push, como antes).
 
-Limites para muitos motoboys (97):
+Limites para muitos motoboys (100):
 - Se o "todos até X km" (distribuicao.raio_todos_km) estiver preenchido, o aviso vai só para quem tem a
   última posição conhecida até X km da retirada. Vazio = país inteiro, igual à lista.
 - No máximo distribuicao.push_max avisos por frete (padrão 3000), os mais perto primeiro.

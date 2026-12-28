@@ -1,6 +1,6 @@
--- Testes do aviso de frete novo (97-aviso-frete-push.sql). SÓ no banco ESPELHO local (espelho_* ou push_*).
+-- Testes do aviso de frete novo (100-aviso-frete-push.sql). SÓ no banco ESPELHO local (espelho_* ou push_*).
 -- Monta 2.000 motoboys de mentira com token de push e confere quem recebe o aviso de um frete.
--- Uso: psql -h /tmp -p 5434 -U postgres -d NOME -f testes/push.sql   (NOME = banco com 84..96 + 97)
+-- Uso: psql -h /tmp -p 5434 -U postgres -d NOME -f testes/push.sql   (NOME = banco com 84..99 + 100)
 \set ON_ERROR_STOP 1
 select current_database() ~ '^(espelho|push)' as ok \gset
 \if :ok

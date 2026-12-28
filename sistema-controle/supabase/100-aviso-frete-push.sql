@@ -1,4 +1,5 @@
--- 97 · Aviso de frete novo no celular (push pelo Firebase), refeito sobre 88–96 em 27/12/2026
+-- 100 · Aviso de frete novo no celular (push pelo Firebase), refeito sobre 88–99 (27 e 28/12/2026)
+--  APLICADO no banco em 2026-12-28 (migração 100_aviso_frete_push), com o sim do Dário. Função aviso-frete publicada no mesmo dia.
 --  Junta o que era 78-aviso-frete-push e 80-liberar-fretes da branch de 17/12 (nunca aplicados).
 --  (A 79-agendado-para-todos de 17/12 já está no banco e já foi absorvida pelas 92 e 96.)
 --
@@ -107,7 +108,7 @@ end $$;
 revoke all on function public._push_destinos(uuid) from public, anon, authenticated;
 
 -- 4) configuração "Quem recebe os fretes" (liberar_para) e teto do push (push_max) --
---    Igual à 96, mais dois campos que ficam guardados mesmo quando a tela não manda.
+--    Igual à 96 (a 97-painel-dono não mexe nela), mais dois campos que ficam guardados mesmo quando a tela não manda.
 create or replace function public._cfg_distribuicao(p jsonb)
  returns jsonb language plpgsql security definer set search_path to 'public'
 as $function$
@@ -140,7 +141,7 @@ begin
     raise exception 'Valores dos serviços agendados inválidos'; end if;
   if p ? 'raio_todos_km' then rt := nullif(p->>'raio_todos_km','')::numeric; else rt := nullif(old->>'raio_todos_km','')::numeric; end if;
   if rt is not null and rt not between 1 and 2000 then raise exception 'Raio para "todos" inválido (1 a 2000 km)'; end if;
-  -- 97
+  -- 100
   lp := coalesce(nullif(p->>'liberar_para',''), old->>'liberar_para', 'todos');
   if lp not in ('todos','disponiveis') then raise exception 'Opção inválida em "Quem recebe os fretes"'; end if;
   pm := coalesce(nullif(p->>'push_max','')::int, nullif(old->>'push_max','')::int, 3000);
