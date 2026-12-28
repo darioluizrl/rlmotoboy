@@ -17,9 +17,11 @@ const AUDIT=`(()=>{ const lum=c=>{ const m=c.match(/[\\d.]+/g); if(!m) return nu
   const fg=lum(s.color), bg=bgOf(el); if(!fg||!bg) return; const hi=Math.max(fg.L,bg.L), lo=Math.min(fg.L,bg.L), k=(hi+.05)/(lo+.05), fs=parseFloat(s.fontSize);
   const need=(fs>=24||(+s.fontWeight>=700&&fs>=18.66))?3:4.5; if(k<need-0.05){ n++; ex.push(el.textContent.trim().slice(0,30)+' '+k.toFixed(2)); } }); return {n,ex:ex.slice(0,5)}; })()`;
 let falhas=0; const ok=(c,m)=>{ console.log((c?'OK   ':'FALHA ')+m); if(!c) falhas++; };
-const b=await pw.launch({ executablePath: await chromium.executablePath(), args: chromium.args, headless:true });
+/* um navegador por janela: no chromium de processo único, fechar um contexto derruba o navegador (a 2ª janela travava) */
+const EXE=await chromium.executablePath();
 async function abrir(user,w,h){
-  const ctx=await b.newContext({viewport:{width:w,height:h}}); const p=await ctx.newPage(); const erros=[];
+  const b=await pw.launch({ executablePath: EXE, args: chromium.args, headless:true });
+  const ctx=await b.newContext({viewport:{width:w,height:h}}); ctx.close=()=>b.close(); const p=await ctx.newPage(); const erros=[];
   p.on('pageerror',e=>erros.push(e.message));
   await p.route(/sbmock\.js/, async r=>{ const resp=await r.fetch(); let t=await resp.text(); if(!/prototype\.is=/.test(t)) t=t.replace('Q.prototype.range=function(){ return this; };','Q.prototype.range=function(){ return this; };'+PATCH); t=t.replace('const rpcs={','const rpcs={'+EXTRA); await r.fulfill({response:resp, body:t}); });
   await ctx.route(/unpkg|soltoupegou\.com|tile|mapbox|jsdelivr|cdn\./, r=>r.abort());
@@ -65,5 +67,5 @@ for(const user of ['dono','adm']){
   for(const v of ['painel','central','dashboard','ocorrencias']){ await p.evaluate(v=>show(v),v); await p.waitForTimeout(800); const a=await p.evaluate(AUDIT); ok(a.n===0, `dono computador ${v}: contraste AA (${a.n}${a.n?': '+a.ex.join(' | '):''})`); }
   ok(await p.evaluate(()=>getComputedStyle(document.getElementById('navBottom')).display==='none'), 'computador: sem barra de baixo');
   ok(erros.length===0, 'computador: sem erro de JavaScript'); await ctx.close(); }
-await b.close(); srv.close();
+srv.close();
 console.log(falhas?`\n${falhas} FALHA(S)`:'\nTudo certo'); process.exit(falhas?1:0);
