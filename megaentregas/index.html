@@ -931,17 +931,16 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf .pt-agora-l i{width:8px;height:8px;border-radius:50%;background:#e85d04;flex:none}.pf .pt-agora-l i.am{background:#ffcf5c}.pf .pt-agora-l i.vd{background:#2fd17a}
 .pf .pt-agora-l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf .pt-agora-l small{color:var(--pf-mu);font-size:13px;white-space:nowrap}
 
-/* linha de endereço: cartão (2 colunas) + Nº; Bloco e Apto numa 2ª linha quando .pf-comp.
+/* linha de endereço: cartão (2 colunas) + Nº; Bloco, Apto, Sala e Andar numa 2ª linha.
    A 1ª coluna tem 1/3 da largura, igual à 1ª ferramenta (＋ Entrega): Bloco | Apto ficam alinhados com Entrega | Inverter. */
 .pf-paradas{display:flex;flex-direction:column;gap:var(--pf-g)}
 .pf .pf-row{display:grid;grid-template-columns:calc((100% - 2 * var(--pf-g)) / 3) minmax(0,1fr) var(--pf-num);gap:var(--pf-g);margin:0}
 .pf .pf-row>.pt-ln{grid-column:1/3;grid-row:1}
 .pf .pf-row>.pt-ext{display:contents}
 .pf .pf-row .pt-xn{grid-column:3;grid-row:1}
-.pf .pf-row .pt-xb,.pf .pf-row .pt-xa{display:none;grid-row:2}
-.pf.pf-comp .pf-row .pt-xb{display:block;grid-column:1}
-.pf.pf-comp .pf-row .pt-xa{display:block;grid-column:2/4}
-.pf.pf-comp .pf-paradas{gap:16px}.pf.pf-comp #peParadas,.pf.pf-comp .pf-ferr{margin-top:var(--pf-g)}   /* com Bloco/apto aberto, 16 px entre endereços para cada bloco ficar junto do seu */
+/* 2ª linha de cada endereço: Bloco, Apto, Sala e Andar, sempre à mão */
+.pf .pf-row .pf-c4{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--pf-g)}
+.pf .pf-paradas{gap:16px}.pf #peParadas,.pf .pf-ferr{margin-top:var(--pf-g)}   /* 16 px entre endereços para cada complemento ficar junto do seu */
 .pf .pt-ln{position:relative;height:var(--pf-hc);min-width:0;padding:8px 8px 8px var(--pf-mk);display:flex;flex-direction:column;justify-content:center;background:#fff;color:var(--pf-ink);border-radius:var(--pf-r);cursor:text}
 .pf .pt-ln:focus-within{box-shadow:0 0 0 2px var(--pf-ort)}
 .pf-lb,.pf .pt-tipo{align-self:flex-start;height:16px;font-size:12px;font-weight:700;line-height:16px;color:var(--pf-ink2);white-space:nowrap}
@@ -951,7 +950,7 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* linha do rótulo: tipo do ponto e, com Bloco/apto fechado mas preenchido, o resumo ("Bl B · Ap 12") para não ficar escondido */
 .pf-lbr{display:flex;align-items:center;gap:6px;min-width:0;height:16px;margin-right:44px}.pf .pf-extra .pf-lbr{margin-right:84px}
 .pf-cmp{flex:1;min-width:0;font-size:12px;font-weight:600;line-height:16px;color:var(--pf-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pf-cmp:empty,.pf.pf-comp .pf-cmp{display:none}
+.pf-cmp{display:none}
 .pf .pt-ln .sp-micw{position:static;min-height:0}         /* ícones centralizados no cartão, não na linha do texto */
 .pf .pt-ln .sp-micw>input.pt-in{display:block;width:100%;height:24px;margin:0;padding:0 84px 0 0!important;border:0;border-radius:0;background:transparent;box-shadow:none;outline:0;font-size:16px;font-weight:700;color:var(--pf-ink)}
 .pf .pt-ln .sp-micw.sp-sem-voz>input.pt-in{padding-right:40px!important}
@@ -981,7 +980,7 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf.pf-multi .pf-mk{pointer-events:auto;cursor:pointer}.pf.pf-multi .pf-mk i{display:block}
 /* Nº, Bloco e Apto: brancos como o cartão */
 .pf .pt-ext input{width:100%;min-width:0;height:var(--pf-hc);margin:0;padding:0 8px;border:0;border-radius:var(--pf-r);background:#fff;color:var(--pf-ink);font-size:16px;font-weight:700;text-align:center}
-.pf .pt-ext .pt-xb,.pf .pt-ext .pt-xa{height:var(--pf-h);border-radius:var(--pf-r2);padding:0 12px;text-align:left;font-weight:600}
+.pf .pt-ext .pf-c4 input{height:44px;border-radius:var(--pf-r2);padding:0 10px;text-align:left;font-weight:600}
 .pf .pt-ext input::placeholder{color:var(--pf-ph);font-weight:600}
 .pf .pt-ext input:focus{outline:0;box-shadow:0 0 0 2px var(--pf-ort)}
 .pf .pt-ext input.bad,.pf .pt-ln input.bad{box-shadow:0 0 0 2px #ff8a80}
@@ -989,7 +988,7 @@ input.ac.pt-in{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* ferramentas: "+ Entrega" (1ª coluna, alinhada com Bloco) e "Mais opções" (2ª e 3ª colunas, alinhada com Apto) */
 .pf-ferr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--pf-g)}
 .pf-ferr>.pf-mbtn{grid-column:2/4}
-.pf-ferr2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pf-g)}
+.pf-ferr2{display:grid;grid-template-columns:1fr;gap:var(--pf-g)}
 .pf-fb{height:var(--pf-h);min-width:0;padding:0 8px;border:1.5px solid var(--pf-ln);border-radius:var(--pf-r2);background:transparent;color:var(--pf-tx2);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pf-fb.pf-add{border-style:dashed;color:var(--pf-tx)}
 .pf-fb:active,.pf-fb[aria-pressed=true]{background:var(--pf-sf)}
@@ -3508,13 +3507,12 @@ function pfMaisTroca(v){ const p=$("#peMais"), b=$("#peMaisB"); if(!p||!b) retur
   p.hidden=!abre; b.setAttribute("aria-expanded",String(abre)); pfMaisGuardar(abre); pfMaisPintar(); if(abre) pfObsAltura($("#peObs")); }
 function pfMaisLigadas(){ const L=[], v=s=>((document.querySelector(s)||{}).value||"").trim();
   if(PTA.retorno) L.push("ida e volta"); if(PTA.ajudante) L.push("ajudante"); if(PTA.encaixeEsc&&!ptEncBloq(PTA.rota)) L.push("encaixe");
-  if([...document.querySelectorAll(".pf .pt-xb,.pf .pt-xa")].some(x=>(x.value||"").trim())) L.push("bloco/apto");
   const ob=$("#peOtimBox"); if(ob&&ob.style.display!=="none"&&PTA.otim===false) L.push("roteirizar desligado");
   if(v("#peObs")) L.push("observação"); return L; }
 function pfMaisPintar(){ const b=$("#peMaisB"); if(!b) return; const L=pfMaisLigadas(), n=L.length, aberto=b.getAttribute("aria-expanded")==="true";
   b.querySelector("b").textContent=n&&!aberto?String(n):""; b.classList.toggle("on",!!n&&!aberto);
   b.setAttribute("aria-label","Mais opções"+(n?": "+n+" ligada"+(n>1?"s":"")+" ("+L.join(", ")+")":"")+(aberto?". Tocar para fechar":". Tocar para abrir")); }
-document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches(".pf .pt-xb,.pf .pt-xa,#peObs")){ pfMaisPintar(); if(!e.target.matches("#peObs")) ptLinhas(); } });
+document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches(".pf .pf-c4 input,#peObs")){ pfMaisPintar(); if(!e.target.matches("#peObs")) ptLinhas(); } });
 /* menu do ponto (com 3 pontos ou mais): subir, descer, trocar o tipo ou remover */
 function pfPonto(btn){ const R=ptRows(), i=R.findIndex(r=>r.inp.closest(".pt-ln")===btn.closest(".pt-ln")); if(i<0) return;
   const par=i>0, ret=par&&(R[i].ext.querySelector(".pt-xt")||{}).value==="retirada", L=String.fromCharCode(65+i);
@@ -3553,7 +3551,7 @@ function ptEnviarTela(){
       <p class="pf-ajuda ${PTA.retorno?"on":""}" id="peRetH">Ida e volta: no final, o motoboy volta para o endereço da retirada.<span id="peRetP"></span></p>
       <p class="pf-ajuda" id="peEncH"></p>
       <div class="pf-opc pf-opc1" id="peAjBox" style="display:none">${pfPilula({id:"peAjT",ico:"👷",txt:"Precisa de ajudante",tog:1,on:PTA.ajudante,acao:"ptAjSet(!PTA.ajudante)"})}</div>
-      <div class="pf-ferr2"><button type="button" class="pf-fb" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button><button type="button" class="pf-fb" id="peComp" aria-pressed="false" onclick="ptCompTroca()">＋ Bloco/apto</button></div>
+      <div class="pf-ferr2"><button type="button" class="pf-fb" id="peInv" onclick="ptInverter()" title="Inverte a ordem: a última entrega vira a retirada">⇅ Inverter</button></div>
       <label id="peOtimBox" class="pf-lin" style="display:none"><i aria-hidden="true">🧭</i><span>Roteirizar automático<small>Põe as entregas na ordem do menor percurso a partir da retirada.</small></span><input type="checkbox" id="peOtim" ${PTA.otim===false?"":"checked"} onchange="PTA.otim=this.checked;ptSujo()"></label>
       <textarea class="pf-obs" id="peObs" maxlength="500" rows="1" aria-label="Observação para o motoboy (opcional). Ex.: caixa pequena, falar com a recepção" placeholder="📝 Observação para o motoboy" oninput="pfObsAltura(this)"></textarea>
     </div>
@@ -3633,7 +3631,7 @@ function ptSalvarEnd(){
     <div class="small muted">Salve o endereço do cliente com um <b>apelido</b>. Depois, na tela de enviar, é só digitar o apelido (ex.: <b>padaria</b>) e o endereço completo entra sozinho.</div>
     <div><label>Apelido do cliente</label><input id="seAp" maxlength="60" placeholder="Ex.: Padaria do João" autocomplete="off"></div>
     <div><label>Endereço</label><input class="ac" id="seEnd" placeholder="Rua, número, bairro, cidade" autocomplete="off"></div>
-    <div class="row" style="gap:6px"><input id="seNum" placeholder="Nº *" inputmode="numeric" maxlength="8" style="flex:.8;min-width:0" autocomplete="off"><input id="seBl" placeholder="Bloco" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seApt" placeholder="Apto / sala" maxlength="12" style="flex:1.2;min-width:0" autocomplete="off"></div>
+    <div class="row" style="gap:6px"><input id="seNum" placeholder="Nº *" inputmode="numeric" maxlength="8" style="flex:.8;min-width:0" autocomplete="off"><input id="seBl" placeholder="Bloco" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seApt" placeholder="Apto" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seSala" placeholder="Sala" maxlength="10" style="flex:1;min-width:0" autocomplete="off"><input id="seAndar" placeholder="Andar" maxlength="6" style="flex:.8;min-width:0" autocomplete="off"></div>
     <button type="button" class="btn" id="seBtn" onclick="ptSalvarEndOk()">⭐ Salvar endereço</button>
     <div><b>Meus clientes salvos</b><div id="seLista" style="margin-top:6px"><span class="muted small">Carregando…</span></div></div>
     <div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Fechar</button><div class="spacer"></div><button type="button" class="btn sec sm" onclick="closeModal();ptAtalho('colar')">📋 Colar localização</button></div></div>`);
@@ -3683,14 +3681,14 @@ function numPedido(q){ const ps=String(q||"").split(",");
   for(const x of ps){ const t=x.trim(); if(/^\d{1,6}$/.test(t)) return t; }
   const m=(ps[0]||"").match(/\b(\d{1,6})\s*$/); return m?m[1]:""; }
 async function ptSalvarEndOk(){
-  const ap=($("#seAp").value||"").trim(), q=($("#seEnd").value||"").replace(/\s+/g," ").trim(), num=($("#seNum").value||"").trim(), bl=($("#seBl").value||"").trim(), apt=($("#seApt").value||"").trim();
+  const ap=($("#seAp").value||"").trim(), q=($("#seEnd").value||"").replace(/\s+/g," ").trim(), num=($("#seNum").value||"").trim(), bl=($("#seBl").value||"").trim(), apt=($("#seApt").value||"").trim(), sal=($("#seSala").value||"").trim(), and_=($("#seAndar").value||"").trim();
   if(!ap){ toast("Dê um apelido ao cliente"); return; } if(q.length<5){ toast("Digite o endereço"); return; }
   if(!num && !endTemNum(endLimpo(q,true))){ $("#seNum").style.borderColor="var(--bad)"; $("#seNum").focus(); toast("Falta o número do endereço"); return; }
   const geo=endComNum(q,num,true);
   const btn=$("#seBtn"); btn.disabled=true; btn.textContent="Localizando…";
-  try{ const pt=await geocode(geo); const completo=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(apt?" · Apto "+apt:"");
+  try{ const pt=await geocode(geo); const completo=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(apt?" · Apto "+apt:"")+(sal?" · Sala "+sal:"")+(and_?" · Andar "+and_:"");
     GEO_CACHE.set(completo,{...pt,nome:completo}); await sbc.from("enderecos_salvos").delete().eq("apelido",ap.slice(0,60));
-    if(await spSalvarEnd(ap,completo,pt.lat,pt.lon)){ ["seAp","seEnd","seNum","seBl","seApt"].forEach(i=>{ $("#"+i).value=""; }); ptSalvDesenhar(); toast("⭐ “"+ap+"” salvo. Agora é só digitar o apelido."); } }
+    if(await spSalvarEnd(ap,completo,pt.lat,pt.lon)){ ["seAp","seEnd","seNum","seBl","seApt","seSala","seAndar"].forEach(i=>{ $("#"+i).value=""; }); ptSalvDesenhar(); toast("⭐ “"+ap+"” salvo. Agora é só digitar o apelido."); } }
   catch(e){ toast(mapboxErr(e)||"Não encontrei esse endereço. Confira e tente de novo."); }
   btn.disabled=false; btn.textContent="⭐ Salvar endereço";
 }
@@ -3718,21 +3716,22 @@ function ptAuto(abrir){
   ptCalcular(!!abrir);
 }
 /* número (obrigatório), bloco e apartamento de cada endereço */
-function ptExtra(id,comTipo){ return `<div class="pt-ext"${id?` id="${id}"`:""}>${comTipo?'<input type="hidden" class="pt-xt" value="entrega">':""}<input class="pt-xn" placeholder="Nº" aria-label="Número (obrigatório)" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad');ptSujo()"><input class="pt-xb" placeholder="Bloco" aria-label="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto / sala" aria-label="Apartamento ou sala" maxlength="12" autocomplete="off"></div>`; }
+function ptExtra(id,comTipo){ return `<div class="pt-ext"${id?` id="${id}"`:""}>${comTipo?'<input type="hidden" class="pt-xt" value="entrega">':""}<input class="pt-xn" placeholder="Nº" aria-label="Número (obrigatório)" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.classList.remove('bad');ptSujo()"><div class="pf-c4"><input class="pt-xb" placeholder="Bloco" aria-label="Bloco" maxlength="10" autocomplete="off"><input class="pt-xa" placeholder="Apto" aria-label="Apartamento" maxlength="10" autocomplete="off"><input class="pt-xs" placeholder="Sala" aria-label="Sala" maxlength="10" autocomplete="off"><input class="pt-xd" placeholder="Andar" aria-label="Andar" maxlength="6" autocomplete="off"></div></div>`; }
 function ptLerEnd(inp,ext){ const q=(inp.value||"").replace(/\s+/g," ").trim(), v=c=>((ext.querySelector(c)||{}).value||"").trim();
-  const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa");
+  const num=v(".pt-xn"), bl=v(".pt-xb"), ap=v(".pt-xa"), sa=v(".pt-xs"), an=v(".pt-xd");
   const temNum=!!num||endTemNum(endLimpo(q,true));
   const geo=endComNum(q,num,true);                                   /* vai para o mapa: sem CEP nem país, com o número depois da rua */
-  const nome=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(ap?" · Apto "+ap:"");
+  const nome=endComNum(q,num,false)+(bl?" · Bloco "+bl:"")+(ap?" · Apto "+ap:"")+(sa?" · Sala "+sa:"")+(an?" · Andar "+an:"");
   const poi=inp.dataset.acPoi==="1";                                 /* empresa escolhida na lista: o ponto dela já é o certo */
-  return {q,num,bl,ap,temNum,geo,nome,poi,inp,ext}; }
+  return {q,num,bl,ap,sa,an,temNum,geo,nome,poi,inp,ext}; }
 function ptAddParada(){
   const box=$("#peParadas"); const n=box.querySelectorAll(".pt-par").length; if(n>=SP_MAX_PARADAS){ toast("Máximo de "+SP_MAX_PARADAS+" entregas"); return; }
   const t=document.createElement("template"); t.innerHTML=pfLinha(false); box.appendChild(t.content.firstElementChild); ptTipoPintar(); ptSujo();
 }
 /* ordem dos endereços (como no Google Maps): subir/descer qualquer ponto e inverter tudo */
 function ptRows(){ return [{inp:$("#peRet"),ext:$("#peRetX")},...[...document.querySelectorAll("#peParadas .pt-par")].map(p=>({inp:p.querySelector(".pt-in"),ext:p.querySelector(".pt-ext")}))].filter(r=>r.inp&&r.ext); }
-const ptCampos=r=>[r.inp,r.ext.querySelector(".pt-xn"),r.ext.querySelector(".pt-xb"),r.ext.querySelector(".pt-xa"),r.ext.querySelector(".pt-xt")||{value:"",classList:{remove(){}}}];
+const PT_NADA={value:"",classList:{remove(){}}};
+const ptCampos=r=>[r.inp,r.ext.querySelector(".pt-xn"),r.ext.querySelector(".pt-xb"),r.ext.querySelector(".pt-xa"),r.ext.querySelector(".pt-xt")||PT_NADA,r.ext.querySelector(".pt-xs")||PT_NADA,r.ext.querySelector(".pt-xd")||PT_NADA];
 const ptLerRow=r=>ptCampos(r).map(e=>e.value);
 function ptEscRow(r,v){ ptCampos(r).forEach((e,i)=>{ e.value=v[i]||""; e.classList.remove("bad"); }); pfVazio(r.inp); ptTipoPintar(); }
 /* cada ponto depois do primeiro pode ser entrega ou retirada (ex.: 2 retiradas e 1 entrega, ou uma rota que mistura os dois) */
