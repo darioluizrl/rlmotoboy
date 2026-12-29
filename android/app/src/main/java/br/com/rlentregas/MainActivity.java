@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
     private static final int REQ_AVISOS = 12;
     private static final int REQ_VOZ = 13;
     private static final int REQ_MIC = 14;
+    private static final int REQ_SALVAR = 15;
+    /** Arquivo esperando o Android 9 ou anterior escolher onde salvar (lá não dá para salvar direto em Downloads sem permissão). */
+    private volatile byte[] salvarDados;
     private PermissionRequest micReq = null;
 
     /** Comprovante compartilhado pelo app do banco: fica na memória até a página (logada) pegar e anexar ao serviço. */
@@ -258,6 +261,85 @@ public class MainActivity extends Activity {
         public String versao() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
         }
+        /** Recibo e outros arquivos gerados na página (o WebView não baixa nem compartilha sozinho).
+         *  b64 = conteúdo em base64; só imagem PNG/JPEG ou PDF, até 10 MB. */
+        @JavascriptInterface
+        public boolean compartilharArquivo(String b64, String mime, String nome, String texto) {
+            if (!paginaInterna()) return false;
+            final byte[] d = decodificar(b64, mime);
+            if (d == null) return false;
+            final String n = nomeSeguro(nome, mime);
+            try {
+                File pasta = ArquivoProvider.dir(MainActivity.this);
+                File[] velhos = pasta.listFiles();
+                if (velhos != null) for (File v : velhos) if (System.currentTimeMillis() - v.lastModified() > 3600_000L) v.delete();
+                java.io.FileOutputStream out = new java.io.FileOutputStream(new File(pasta, n));
+                out.write(d); out.close();
+            } catch (Exception e) { return false; }
+            final String t = texto == null ? "" : (texto.length() > 500 ? texto.substring(0, 500) : texto);
+            runOnUiThread(() -> {
+                try {
+                    Uri u = Uri.parse("content://" + ArquivoProvider.AUTH + "/" + Uri.encode(n));
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType(mime);
+                    i.putExtra(Intent.EXTRA_STREAM, u);
+                    if (!t.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, t);
+                    i.setClipData(android.content.ClipData.newRawUri(n, u));
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Intent escolha = Intent.createChooser(i, "Enviar recibo");
+                    escolha.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(escolha);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Não há app para enviar o arquivo", Toast.LENGTH_LONG).show();
+                }
+            });
+            return true;
+        }
+        /** Salva no celular: imagem em Fotos (pasta "Soltou Pegou"), PDF em Downloads. */
+        @JavascriptInterface
+        public boolean salvarArquivo(String b64, String mime, String nome) {
+            if (!paginaInterna()) return false;
+            final byte[] d = decodificar(b64, mime);
+            if (d == null) return false;
+            final String n = nomeSeguro(nome, mime);
+            final boolean img = mime.startsWith("image/");
+            if (Build.VERSION.SDK_INT >= 29) {
+                try {
+                    android.content.ContentResolver cr = getContentResolver();
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, n);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, img ? android.os.Environment.DIRECTORY_PICTURES + "/Soltou Pegou" : android.os.Environment.DIRECTORY_DOWNLOADS);
+                    v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    Uri onde = img ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                    Uri u = cr.insert(onde, v);
+                    if (u == null) return false;
+                    java.io.OutputStream out = cr.openOutputStream(u);
+                    if (out == null) { cr.delete(u, null, null); return false; }
+                    out.write(d); out.close();
+                    v.clear(); v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    cr.update(u, v, null, null);
+                    final String msg = img ? "Recibo salvo nas Fotos (pasta Soltou Pegou)" : "Recibo salvo em Downloads";
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+                    return true;
+                } catch (Exception e) { return false; }
+            }
+            // Android 9 ou anterior: a pessoa escolhe a pasta (não precisa de permissão de armazenamento)
+            salvarDados = d;
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType(mime);
+                    i.putExtra(Intent.EXTRA_TITLE, n);
+                    startActivityForResult(i, REQ_SALVAR);
+                } catch (Exception e) {
+                    salvarDados = null;
+                    Toast.makeText(MainActivity.this, "Não consegui salvar o arquivo", Toast.LENGTH_LONG).show();
+                }
+            });
+            return true;
+        }
         /** Abre o download do APK novo no navegador do celular (depois é só tocar para instalar por cima).
          *  O parâmetro ?t= evita que o Android/Chrome reaproveite um soltoupegou.apk antigo já baixado
          *  com o mesmo nome (sem isso, "Atualizar" podia instalar a mesma versão de novo). */
@@ -268,6 +350,24 @@ public class MainActivity extends Activity {
                 try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://darioluizrl.github.io/rlmotoboy/download/soltoupegou.apk?t=" + System.currentTimeMillis()))); } catch (Exception e) { }
             });
         }
+    }
+
+    private static final int MAX_ARQUIVO = 10 * 1024 * 1024;
+    private static byte[] decodificar(String b64, String mime) {
+        if (b64 == null || mime == null || b64.length() > MAX_ARQUIVO * 4 / 3 + 8) return null;
+        if (!(mime.equals("image/png") || mime.equals("image/jpeg") || mime.equals("application/pdf"))) return null;
+        try { byte[] d = Base64.decode(b64, Base64.DEFAULT); return d.length > 0 && d.length <= MAX_ARQUIVO ? d : null; }
+        catch (Exception e) { return null; }
+    }
+    /** Nome só com letras, números, - _ e ., com a extensão certa para o tipo. */
+    private static String nomeSeguro(String nome, String mime) {
+        String ext = mime.equals("application/pdf") ? ".pdf" : mime.equals("image/png") ? ".png" : ".jpg";
+        String n = nome == null ? "" : nome.replaceAll("[^A-Za-z0-9._-]", "-");
+        int p = n.lastIndexOf('.'); if (p > 0) n = n.substring(0, p);
+        n = n.replaceAll("^[.-]+", "");
+        if (n.isEmpty()) n = "arquivo";
+        if (n.length() > 80) n = n.substring(0, 80);
+        return n + ext;
     }
 
     /** "Compartilhar" imagem ou PDF vindo de outro app (comprovante do banco): lê o arquivo e guarda para a página. */
@@ -378,6 +478,16 @@ public class MainActivity extends Activity {
                 if (l != null && !l.isEmpty()) t = l.get(0);
             }
             if (paginaInterna()) web.evaluateJavascript("window.spFalou&&window.spFalou(" + org.json.JSONObject.quote(t) + ",false)", null);
+            return;
+        }
+        if (req == REQ_SALVAR) {
+            byte[] d = salvarDados; salvarDados = null;
+            if (res == RESULT_OK && dados != null && dados.getData() != null && d != null) {
+                try {
+                    java.io.OutputStream out = getContentResolver().openOutputStream(dados.getData());
+                    if (out != null) { out.write(d); out.close(); Toast.makeText(this, "Recibo salvo", Toast.LENGTH_LONG).show(); }
+                } catch (Exception e) { Toast.makeText(this, "Não consegui salvar o arquivo", Toast.LENGTH_LONG).show(); }
+            }
             return;
         }
         if (req != REQ_ARQUIVO || arquivoCallback == null) return;
