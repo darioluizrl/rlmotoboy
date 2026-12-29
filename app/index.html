@@ -2197,7 +2197,7 @@ async function initSupabase(){
      sistema), uma URL relativa aqui é resolvida contra esse <base> — de outro domínio — e o
      navegador recusa com SecurityError, travando esta função inteira sem try/catch ao redor
      (ficava preso pra sempre em "Carregando…", nunca chegava no convite nem no login). */
-  if(cvUrl && window.RL_CENTRAL){ lsSet("rl_convite",cvUrl.trim().toUpperCase()); history.replaceState(null,"",location.origin+location.pathname+location.hash); }
+  if(cvUrl && window.RL_CENTRAL){ window.CV_ABERTO=true; lsSet("rl_convite",cvUrl.trim().toUpperCase()); history.replaceState(null,"",location.origin+location.pathname+location.hash); }
   if(location.hash.includes("type=recovery")) { telaLogin("nova"); return null; }
   if(!session){ if(window.RL_CENTRAL && lsGet("rl_convite")) telaConvite(); else telaLogin("entrar"); return null; }
   return await sbIniciarSessao(session);
@@ -2212,6 +2212,10 @@ async function sbIniciarSessao(session){
   try{ const r=await pz(sbc.from("membros").select(window.RL_CENTRAL?"papel,ativo,removido_em":"papel,ativo").eq("user_id",session.user.id).maybeSingle(),15000); me=r.data; }catch(e){}
   if(window.RL_CENTRAL && me && me.removido_em){ telaLogin("removido", session.user.email); return null; }
   if(window.RL_CENTRAL && me && !me.ativo && ["admin","funcionario","orcamento"].includes(me.papel)){ telaLogin("bloqueado", session.user.email); return null; }
+  /* 29/12: quem já tem conta e abre um link de convite (o link abre o app já entrado) entra normal na conta dele;
+     o convite fica sem uso e sai da memória, e a pessoa fica sabendo por quê, em vez de achar que o link não funcionou */
+  if(window.RL_CENTRAL && me && lsGet("rl_convite")){ lsSet("rl_convite","");
+    if(window.CV_ABERTO) setTimeout(()=>faixaAviso("rlConvJa","ℹ️ Você já tem conta no Soltou, Pegou, então este convite não é usado: ele serve para quem ainda vai criar a conta. Toque para fechar.",()=>faixaAviso("rlConvJa","")),800); }
   if(window.RL_CENTRAL && me && (me.papel==="prestador"||me.papel==="contratante")) return await portal(session);
   if(window.RL_CENTRAL && !me && lsGet("rl_convite")) return await portal(session);
   /* liberado pelo admin: acha o convite pessoal sozinho, sem precisar digitar código */
