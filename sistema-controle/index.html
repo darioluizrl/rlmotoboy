@@ -545,6 +545,13 @@ body.no-app #login .sp-app,body.no-app #login .sp-app-ajuda{display:none!importa
 .cad-seta{display:inline-block;transition:transform .15s;color:#5b6270;font-weight:700;font-size:14px}
 .cad-conv-b[aria-expanded="true"] .cad-seta{transform:rotate(90deg)}.cad-conv-l[hidden],.cad-kpi-nota[hidden]{display:none}
 .cad-tit{display:flex;align-items:center;gap:2px;padding:8px 16px 0;font-size:15px}
+.cad-hist-b{margin-left:auto;min-height:44px!important}
+.cad-hist{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.cad-hist li{display:grid;grid-template-columns:28px 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.cad-hist li:first-child{border-top:0}
+.cad-hist .ic{font-size:17px;line-height:1.3;text-align:center}
+.cad-hist .tt{font-weight:600}.cad-hist .qd{color:#5b6270;font-size:12.5px}
+.cad-hist .dt{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
 .cad-info{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:#5b6270;font-size:19px;cursor:pointer;display:inline-grid;place-items:center;font-family:inherit}
 .cad-info[aria-expanded="true"]{color:#9a3412;background:#fff4ed}
 .cad-kpi-nota{margin:0 16px 6px;font-size:13px;color:#3f4552;background:#f6f7f9;border-radius:10px;padding:8px 12px;line-height:1.45}
@@ -5388,7 +5395,7 @@ function cadPintar(){
   $("#cadBox").innerHTML=`
     <div class="cad-conv-h"><button type="button" id="cadConvB" class="cad-conv-b" aria-expanded="${!!CAD.convAb}" aria-controls="cadConvL" onclick="cadConvTg()"><b>Convites</b> <span class="cad-conv-n">(${nAtivos} ${nAtivos===1?"ativo":"ativos"}${CAD.convites.length>nAtivos?` de ${CAD.convites.length}`:""})</span><span class="cad-seta" aria-hidden="true">›</span></button><div class="spacer"></div><button class="btn sm cad-novo" onclick="cadNovoConvite()">+ Novo convite</button></div>
     <div id="cadConvL" class="tbl-wrap cad-conv-l" ${CAD.convAb?"":"hidden"}>${CAD.convites.length?`<table><tr><th>Código</th><th>Para</th><th>Usos</th><th>Validade</th><th>Situação</th><th></th></tr>${conv}</table>`:`<p class="muted small" style="padding:0 16px 8px">Nenhum convite ainda. Crie um e mande o link no grupo de WhatsApp.</p>`}</div>
-    <div class="cad-tit"><b>Cadastros</b><button type="button" id="cadNotaB" class="cad-info" aria-label="Como os contadores funcionam" aria-expanded="${!!CAD.nota}" aria-controls="cadNota" onclick="cadNotaTg()">ⓘ</button></div>
+    <div class="cad-tit"><b>Cadastros</b><button type="button" id="cadNotaB" class="cad-info" aria-label="Como os contadores funcionam" aria-expanded="${!!CAD.nota}" aria-controls="cadNota" onclick="cadNotaTg()">ⓘ</button><button type="button" class="btn sm sec cad-hist-b" onclick="cadHistGeral()">🕘 Histórico</button></div>
     <p id="cadNota" class="cad-kpi-nota" ${CAD.nota?"":"hidden"}>${nova?"Cada cadastro conta em um grupo só: Em análise + Aprovados completos + Aprovados com pendência + Recusados + Bloqueados somam o total (“Todos”). <b>Com pendência</b> = aprovado, mas falta algum dado ou documento obrigatório. “Sem documento” e “Algo faltando” são atalhos e não entram na soma.":"Cada cadastro conta em um grupo só: os 4 grupos somam o total."}${C?" Os números já levam em conta os outros filtros ativos (tipo, busca, o que falta, veículo, cidade, período).":""}</p>
     <div class="cad-kpis" role="group" aria-label="Situação">${kpis.map(([l,k,n,d,so])=>`<button type="button" data-k="${k}" data-n="${n}" data-soma="${so===1?1:0}" class="cad-kpi ${so===2?"atalho":""} ${CAD.filtro===k?"on":""} ${k==="aprovado_pend"&&n?"alerta":""}" aria-pressed="${CAD.filtro===k}" onclick="cadIr('filtro','${k}')"><span>${l}</span><b>${n}</b>${d?`<small>${esc(d)}</small>`:""}</button>`).join("")}</div>
     ${semDocsG?`<div class="cad-aviso" role="status"><span>⚠️ <b>${semDocsG} aprovado${semDocsG>1?"s":""} sem documento obrigatório</b><span class="cad-aviso-l"> (selfie, CNH ou documento do veículo). Hoje o sistema deixa quem está aprovado e com PIX completo pegar frete mesmo assim.</span></span><button type="button" class="btn sm" onclick="cadIr('filtro','sem_docs')">Ver quais</button></div>`:""}
@@ -5469,7 +5476,7 @@ const cadPode=(p,acao)=>["dono","admin"].includes(S.papel)&&!p.equipe&&p.user_id
 /* ação principal da linha, conforme a situação */
 function cadPriHtml(p){ const u=p.user_id, wa=cadPedirLink(p), d=cadDocsFalta(p);
   if(p.status==="bloqueado") return cadPode(p,"bloquear")?`<button type="button" class="btn sm in cad-pri" onclick="cadBloqLista('${u}',false)">✅ Desbloquear</button>`:`<button type="button" class="btn sm sec cad-pri" onclick="cadAbrir('${u}')">Ver cadastro</button>`;
-  if(d.length&&!p.equipe&&p.status!=="recusado"&&wa) return `<a class="btn sm cad-pri" target="_blank" rel="noopener" href="${esc(wa)}" onclick="toast('Abrindo o WhatsApp com a mensagem pronta')">📲 Pedir documento</a>`;
+  if(d.length&&!p.equipe&&p.status!=="recusado"&&wa) return `<a class="btn sm cad-pri" target="_blank" rel="noopener" href="${esc(wa)}" onclick="cadHistPedido('${u}');toast('Abrindo o WhatsApp com a mensagem pronta')">📲 Pedir documento</a>`;
   if(p.status==="pendente"&&!cadFaltando(p).length) return `<button type="button" class="btn sm in cad-pri" onclick="cadAbrir('${u}')">✓ Conferir e aprovar</button>`;
   return `<button type="button" class="btn sm sec cad-pri" onclick="cadAbrir('${u}')">📄 Ver documentos</button>`; }
 function cadMaisHtml(p){ return `<button type="button" class="btn sm sec cad-mais" aria-label="Mais ações para ${esc(p.nome||"")}" title="Mais ações" onclick="cadMenu('${p.user_id}')">⋯</button>`; }
@@ -5478,7 +5485,8 @@ function cadMenu(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.e
   const wa=cadPedirLink(p), t=cadTelWa(p), f=cadFaltando(p).length;
   openModal(`<div class="modal-h">${esc(p.nome||"")} ${cadSitTag(p)}</div><div class="modal-b cad-menu" style="grid-template-columns:1fr">
     <button type="button" class="btn sec" onclick="closeModal();cadAbrir('${uid}')">📄 Ver cadastro e documentos</button>
-    ${f&&wa&&!p.equipe?`<a class="btn sec" target="_blank" rel="noopener" href="${esc(wa)}" onclick="closeModal()">📲 Pedir o que falta no WhatsApp</a>`:""}
+    <button type="button" class="btn sec" onclick="cadHistAbrir('${uid}')">🕘 Histórico de aprovações</button>
+    ${f&&wa&&!p.equipe?`<a class="btn sec" target="_blank" rel="noopener" href="${esc(wa)}" onclick="cadHistPedido('${uid}');closeModal()">📲 Pedir o que falta no WhatsApp</a>`:""}
     ${t?`<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${t}" onclick="closeModal()">💬 Abrir conversa no WhatsApp</a>`:`<p class="muted small" style="margin:0">Sem WhatsApp válido no cadastro.</p>`}
     ${cadPode(p,"bloquear")?(p.status==="bloqueado"?`<button type="button" class="btn sec" onclick="closeModal();cadBloqLista('${uid}',false)">✅ Desbloquear</button>`:`<button type="button" class="btn sec" onclick="closeModal();cadBloqAbrir('${uid}')">🚫 Bloquear…</button>`):""}
     ${cadPode(p,"excluir")?`<button type="button" class="btn sec cad-excluir" onclick="cadExcluir('${uid}')">🗑 Excluir cadastro…</button>`:""}
@@ -5605,10 +5613,11 @@ async function cadAbrir(uid){
     <div class="modal-b"><div class="full"><table class="ptab">${linhas.map(([k,v])=>`<tr><td class="muted" style="width:35%">${esc(k)}</td><td><b>${esc(v||"—")}</b></td></tr>`).join("")}</table>
       ${p.motivo?`<p class="small" style="color:var(--bad);margin:6px 0 0">Motivo da recusa: ${esc(p.motivo)}</p>`:""}
       ${p.status==="aprovado"?`<p class="small" style="margin:8px 0 0">✅ <b>Liberado por:</b> ${p.aprovado_por?`${esc(cadQuemP(p))}${p.aprovado_em?" em "+new Date(p.aprovado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}`:`<span class="muted">não registrado (liberado antes do controle)</span>`}</p>`:""}
-      ${(f=>{ const bt=wa?`<div style="margin-top:8px"><a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(wa)}">📲 Pedir documento no WhatsApp</a></div>`:"", o=cadDadosFalta(p);
+      ${(f=>{ const bt=wa?`<div style="margin-top:8px"><a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(wa)}" onclick="cadHistPedido('${uid}')">📲 Pedir documento no WhatsApp</a></div>`:"", o=cadDadosFalta(p);
         if(cadSemDocs(p)) return `<div class="cad-aviso" style="margin:8px 0 0;display:block">⚠️ <b>Aprovado sem documentos:</b> ${esc(cadDocsFalta(p).join(" · "))}.${cadPegaFrete(p)?" Hoje pode pegar frete assim.":""}${o.length?`<div style="margin-top:4px">Falta também: ${esc(o.join(" · "))}</div>`:""}${bt}</div>`;
         return f.length?`<div class="cad-falta-box"><b>⚠️ Falta no cadastro:</b> ${f.map(x=>esc(x)).join(" · ")}${bt}</div>`:`<p class="small" style="margin:8px 0 0;color:var(--in)">✅ Cadastro completo</p>`; })(cadFaltando(p))}</div>
       ${(docs||[]).length?(docs||[]).map(d=>`<div><label>${esc(nomeDoc(d.tipo))}</label>${docOk(d)}<div class="muted small">Enviado em ${dataBR(d.criado_em)}</div></div>`).join(""):`<p class="full muted">Nenhum documento enviado ainda.</p>`}
+      <div class="full" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>🕘 Histórico de aprovações</b><div id="cadHistBox" class="small muted" style="margin-top:4px">Carregando…</div></div>
       <div class="full" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>Como usa o Soltou, Pegou</b> <span class="muted small">(o mesmo cadastro pode fazer os dois)</span>
         <div class="row" style="gap:18px;margin-top:6px;flex-wrap:wrap"><label style="display:inline-flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="cadUsoE" style="width:auto" ${ptEnvia(p)?"checked":""}> 📦 Envia serviços</label>
         <label style="display:inline-flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="cadUsoR" style="width:auto" ${ptRecebe(p)?"checked":""}> 🏍 Recebe serviços (motoboy / motorista)</label>
@@ -5619,6 +5628,7 @@ async function cadAbrir(uid){
       ${p.status==="pendente"||p.status==="recusado"?`<button class="btn out" style="background:var(--bad)" onclick="cadDecidir('${uid}',false)">Recusar</button><button class="btn in" onclick="cadDecidir('${uid}',true)">Aprovar</button>`:""}
       ${cadPode(p,"bloquear")&&p.status!=="bloqueado"?`<button class="btn sec" onclick="closeModal();cadBloqAbrir('${uid}')">🚫 Bloquear</button>`:""}${cadPode(p,"excluir")?`<button class="btn sec cad-excluir" onclick="cadExcluir('${uid}')">🗑 Excluir</button>`:""}
       ${cadPode(p,"bloquear")&&p.status==="bloqueado"?`<button class="btn in" onclick="cadBloq('${uid}',false)">Desbloquear</button>`:""}</div>`;
+  cadHistCarregar(uid,"#cadHistBox",5);
 }
 async function cadUso(uid){
   const e=$("#cadUsoE").checked, r=$("#cadUsoR").checked; if(!e&&!r){ toast("Marque pelo menos uma opção"); return; }
@@ -5634,6 +5644,39 @@ async function cadBloq(uid, bloquear){
   const r=bloquear?await sbc.rpc("bloquear_usuario",{p_user:uid}):await sbc.rpc("desbloquear_cadastro",{p_user:uid});
   if(r.error){ toast(r.error.message); return; } closeModal(); toast(bloquear?"Bloqueado":"Desbloqueado"); renderCadastros();
 }
+/* ===== histórico de aprovações (migração 102: tabela cadastro_historico, gravada por gatilho no banco) ===== */
+const CAD_HIST_AC={cadastro:["🆕","Cadastro criado"],aprovado:["✅","Aprovado"],recusado:["❌","Recusado"],bloqueado:["🚫","Bloqueado"],
+  desbloqueado:["🔓","Desbloqueado"],bloqueio_venceu:["⏱","Bloqueio terminou"],removido:["🗑","Removido"],restaurado:["↩️","Restaurado"],
+  reenviado:["🔁","Voltou para análise"],em_analise:["🔁","Voltou para análise"],uso:["⚙️","Uso alterado"],isento:["🎁","Grátis ligado"],
+  nao_isento:["💳","Voltou a pagar créditos"],documento:["📄","Documento enviado"],pedido_doc:["📲","Pediu documento"],excluido:["🗑","Cadastro excluído"]};
+function cadHistQuando(t){ return t?new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):""; }
+function cadHistLinha(h,comNome){ const [ic,tt]=CAD_HIST_AC[h.acao]||["•",h.acao];
+  const em=h.por_email&&h.por_email!==h.quem?` <span class="qd">(${esc(h.por_email)})</span>`:"";
+  const quem=h.quem?`por <b>${esc(h.quem)}</b>${h.por_papel==="dono"?" · dono":h.por_papel==="admin"?" · admin":""}${h.por_papel==="sistema"||h.por_papel==="proprio"?"":em}`:`<span class="muted">quem fez não foi registrado</span>`;
+  return `<li><span class="ic" aria-hidden="true">${ic}</span><div><div><span class="tt">${esc(tt)}</span>${comNome&&h.nome?` · <a href="#" onclick="event.preventDefault();closeModal();cadAbrir('${h.user_id}')">${esc(h.nome)}</a>`:""} <span class="qd">${esc(cadHistQuando(h.em))}</span></div>
+    <div class="qd">${quem}</div>${h.detalhe?`<div class="dt">${esc(h.detalhe)}</div>`:""}${h.origem==="anterior"&&h.acao==="aprovado"?`<div class="qd">anotado antes do histórico existir: só a última liberação foi guardada</div>`:""}</div></li>`; }
+async function cadHistBuscar(uid,lim,off){ const r=await sbc.rpc("adm_cadastro_historico",{p_user:uid||null,p_limite:lim||50,p_offset:off||0});
+  if(r.error) return {erro:/adm_cadastro_historico|function|schema cache/i.test(r.error.message||"")?"O histórico aparece quando a atualização do banco for publicada.":r.error.message};
+  return r.data||{linhas:[],total:0}; }
+async function cadHistCarregar(uid,sel,lim){ const el=document.querySelector(sel); if(!el) return; const d=await cadHistBuscar(uid,lim||5,0);
+  const el2=document.querySelector(sel); if(!el2) return;
+  if(d.erro){ el2.textContent=d.erro; return; }
+  const L=d.linhas||[]; if(!L.length){ el2.textContent="Nada registrado ainda."; return; }
+  el2.classList.remove("muted"); el2.innerHTML=`<ul class="cad-hist">${L.map(h=>cadHistLinha(h,false)).join("")}</ul>${d.total>L.length?`<button type="button" class="btn sm sec" style="margin-top:6px" onclick="cadHistAbrir('${uid}')">Ver tudo (${d.total})</button>`:""}`; }
+async function cadHistAbrir(uid){ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]||{};
+  openModal(`<div class="modal-h">🕘 Histórico · ${esc(p.nome||"")}</div><div class="modal-b" style="grid-template-columns:1fr"><div id="cadHistTudo" class="small muted">Carregando…</div></div><div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+  cadHistCarregar(uid,"#cadHistTudo",200); }
+async function cadHistGeral(off){ off=off||0; const lim=50;
+  if(!off) openModal(`<div class="modal-h">🕘 Histórico de aprovações</div><div class="modal-b" style="grid-template-columns:1fr"><p class="muted small" style="margin:0">Quem aprovou, recusou, bloqueou, pediu documento ou mudou cada cadastro, e quando. Mais recentes primeiro.</p><div id="cadHistG" class="small muted">Carregando…</div></div><div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Fechar</button></div>`);
+  const d=await cadHistBuscar(null,lim,off), el=$("#cadHistG"); if(!el) return;
+  if(d.erro){ el.textContent=d.erro; return; }
+  const L=d.linhas||[], ul=el.querySelector("ul.cad-hist"), mais=el.querySelector(".cad-hist-mais"); if(mais) mais.remove();
+  if(!off){ el.classList.remove("muted"); el.innerHTML=L.length?`<ul class="cad-hist"></ul>`:"Nada registrado ainda."; }
+  const u2=el.querySelector("ul.cad-hist"); if(u2) u2.insertAdjacentHTML("beforeend",L.map(h=>cadHistLinha(h,true)).join(""));
+  if(off+L.length<d.total) el.insertAdjacentHTML("beforeend",`<button type="button" class="btn sm sec cad-hist-mais" style="margin-top:6px" onclick="cadHistGeral(${off+lim})">Ver mais (${d.total-off-L.length})</button>`); }
+/* "Pedir documento": o WhatsApp abre do mesmo jeito; aqui só fica anotado quem pediu, o quê e quando */
+function cadHistPedido(uid){ try{ const p=(CAD.perfis||[]).find(x=>x.user_id===uid)||(CAD.extra||{})[uid]||{}; const f=p.user_id?cadFaltando(p):[];
+  sbc.rpc("adm_cadastro_hist_pedido",{p_user:uid,p_o_que:f.join(" · ")}).then(()=>{},()=>{}); }catch(e){} }
 
 /* ================= CENTRAL (administradores): serviços, interessados e conversas ================= */
 const CT={lista:[]};
