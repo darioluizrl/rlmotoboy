@@ -3911,7 +3911,7 @@ function ptMostrarRes(){
     <label style="margin-top:14px">Valor do frete para o ${PTA.veic==="moto"?"motoboy":"motorista"}</label>
     <div class="pt-stp">
       <button type="button" class="pt-stp-b" id="peMenos" aria-label="Diminuir R$ 1,00" onpointerdown="ptExtraHold(-1,event)" onpointerup="ptExtraSolta()" onpointerleave="ptExtraSolta()" onpointercancel="ptExtraSolta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ptExtraPasso(-1)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <div class="pt-stp-v"><div><span>R$</span><input id="peValor" class="pt-stp-i" inputmode="decimal" autocomplete="off" aria-label="Valor do frete" value="${String(R.valor).replace(".",",")}" oninput="ptValorDigita()" onblur="ptValorPronto()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></div><small id="peValSub"></small></div>
+      <div class="pt-stp-v"><div><span>R$</span><input id="peValor" class="pt-stp-i" inputmode="numeric" autocomplete="off" aria-label="Valor do frete" value="${fmtReal(R.valor)}" onfocus="this.select()" oninput="mascaraReal(this);ptValorDigita()" onblur="ptValorPronto()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></div><small id="peValSub"></small></div>
       <button type="button" class="pt-stp-b mais" aria-label="Aumentar R$ 1,00" onpointerdown="ptExtraHold(1,event)" onpointerup="ptExtraSolta()" onpointerleave="ptExtraSolta()" onpointercancel="ptExtraSolta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ptExtraPasso(1)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <div class="pt-stp-n"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b93c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>A tabela oficial é o <b>mínimo</b>. Você pode oferecer mais para chamar mais motoboys, nunca menos. <b>Toque no valor e digite</b> quanto quer pagar, ou use o − e o + (segure para ir mais rápido).</span></div>
@@ -3944,9 +3944,9 @@ function ptValorPronto(){ const R=PTA.rota, el=$("#peValor"); if(!R||!el) return
   else if(v>R.base+PT_EXTRA_MAX){ PTA.extra=PT_EXTRA_MAX; toast("O extra pode ser de no máximo "+brl(PT_EXTRA_MAX)); }
   else if(Math.abs((v-R.base)-PTA.extra)>0.004) toast("O extra é em reais inteiros: ficou "+brl(R.base+PTA.extra));
   ptExtraAtual(); }
-function ptValorLarg(el){ if(el) el.style.width=Math.min(7.5,Math.max(2,String(el.value||"").length+0.4))+"ch"; }
+function ptValorLarg(el){ if(el) el.style.width=Math.min(9,Math.max(2,String(el.value||"").length+0.4))+"ch"; }
 function ptExtraAtual(digitando){ const R=PTA.rota; if(!R) return; const e=PTA.extra||0; R.valor=R.base+e;
-  const v=$("#peValor"); if(v){ if(!digitando) v.value=String(R.valor).replace(".",","); ptValorLarg(v); }
+  const v=$("#peValor"); if(v){ if(!digitando) v.value=fmtReal(R.valor); ptValorLarg(v); }
   const sub=$("#peValSub"); if(sub) sub.textContent="Tabela "+brl(R.base)+(e?" · extra "+brl(e):"");
   const l=$("#peExtraL"); if(l){ l.style.display=e?"":"none"; l.querySelector("b").textContent="+ "+brl(e); }
   const m=$("#peMenos"); if(m){ m.disabled=!e; m.style.opacity=e?1:.4; }
@@ -4339,7 +4339,7 @@ function ptMeuAbrir(id){
         <span class="muted small">Ninguém pegou ainda? Suba o valor: a O.S. volta para o topo da lista dos motoboys por 10 minutos e quem já demonstrou interesse recebe um aviso.</span>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 8px">${passos.map(k=>`<button type="button" class="btn sm sec" onclick="ptUpSet(${(Number(s.valor)+k).toFixed(2)})">+ ${brl(k)}</button>`).join("")}</div>
         <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
-          <input class="pt-in" id="upVal" inputmode="decimal" style="max-width:130px;margin:0" placeholder="${brl(s.valor).replace(/^R\$\s*/,"")}" autocomplete="off">
+          <input class="pt-in" id="upVal" inputmode="numeric" onfocus="this.select()" oninput="mascaraReal(this)" style="max-width:130px;margin:0" placeholder="${brl(s.valor).replace(/^R\$\s*/,"")}" autocomplete="off">
           <button class="btn in" id="upBtn" onclick="ptAumentar('${s.id}',${Number(s.valor)})">Aumentar e reenviar</button></div></div>
       `:""}
     </div>
@@ -4384,7 +4384,7 @@ function ptAcompanhar(s){
   if(conc) ptPagCarregar(s.id); else mpCarregar(s.id);
   prvCarregar([s.id]);
 }
-function ptUpSet(v){ const i=$("#upVal"); if(i){ i.value=Number(v).toFixed(2).replace(".",","); i.focus(); } }
+function ptUpSet(v){ const i=$("#upVal"); if(i){ i.value=fmtReal(v); i.focus(); } }
 async function ptAumentar(id, atual){
   const t=String($("#upVal").value||"").replace(/[^\d,.]/g,""), v=Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):t);
   if(!(v>atual)){ toast("O novo valor precisa ser maior que "+brl(atual)); $("#upVal").focus(); return; }
@@ -4424,7 +4424,7 @@ function ptAbertoTela(s){
       <div class="sv-card"><div class="sv-rot"><span>Interessados <span id="pcN"></span></span></div><div id="pcBox" style="display:flex;flex-direction:column;gap:10px"><p class="sv-nota" style="margin:0">Carregando…</p></div></div>
       <div class="sv-card"><div class="sv-rot"><span>Ninguém bom? Aumente e reenvie</span></div>
         <div class="sv-up">${passos.map(k=>`<button type="button" onclick="ptUpSet(${(Number(s.valor)+k).toFixed(2)})">+ ${brl(k)}</button>`).join("")}</div>
-        <div class="sv-acoes"><input class="pt-in" id="upVal" inputmode="decimal" style="flex:1;min-width:0;margin:0" placeholder="Novo valor (agora ${brl(s.valor)})" autocomplete="off"><button class="btn in" id="upBtn" style="flex:none" onclick="ptAumentar('${s.id}',${Number(s.valor)})">Reenviar</button></div>
+        <div class="sv-acoes"><input class="pt-in" id="upVal" inputmode="numeric" onfocus="this.select()" oninput="mascaraReal(this)" style="flex:1;min-width:0;margin:0" placeholder="Novo valor (agora ${brl(s.valor)})" autocomplete="off"><button class="btn in" id="upBtn" style="flex:none" onclick="ptAumentar('${s.id}',${Number(s.valor)})">Reenviar</button></div>
         <div class="sv-nota">O serviço volta para o topo da lista dos motoboys por 10 minutos e quem já se interessou recebe um aviso.${s.valor_inicial?` Começou em ${brl(s.valor_inicial)}.`:""}</div></div>
       <div class="sv-card" style="padding:6px 12px"><div class="sv-linhas">${pts.map(p=>svLinha(p)).join("")}</div>${s.obs?`<div class="sv-obs" style="margin:4px 0 8px">${esc(s.obs)}</div>`:""}</div>
     </div>`+svRodape(`<button class="btn sec sv-pri" onclick="closeModal()">Fechar</button>`,mais));
@@ -7632,14 +7632,18 @@ let rcT=null, rcP=null;
 function rcSujo(){ RCB.png=null; RCB.blob=null; RCB.cv=null; RCB.pdf=null; rcP=null; const pv=$("#rcPrev"); if(pv) pv.innerHTML="";
   clearTimeout(rcT); rcT=setTimeout(()=>{ const el=$("#rcV"); if(el&&rcNum(el.value)>0) rcGerar(false); },450); }
 /* valor no jeito do real enquanto digita, como nos apps de banco: os números entram pela direita
-   e os 2 últimos são os centavos (digitar 20000 mostra 200,00; 2000000 mostra 20.000,00) */
-function rcMascara(el){
+   e os 2 últimos são os centavos (digitar 20000 mostra 200,00; 2000000 mostra 20.000,00).
+   Usado no recibo, no valor do frete ao enviar serviço e no Aumentar valor. */
+function mascaraReal(el){
   const d=String(el.value||"").replace(/\D/g,"").replace(/^0+/,"").slice(0,11);
   if(!d){ el.value=""; return; }
   const c=d.padStart(3,"0"), r=c.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,".");
   el.value=r+","+c.slice(-2);
   try{ const n=el.value.length; el.setSelectionRange(n,n); }catch(e){}
 }
+const rcMascara=mascaraReal;
+/* número -> "1.234,50" (sem o R$), para pôr de volta num campo de valor */
+const fmtReal = n => (Number(n)||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 function rcNum(v){ v=String(v||"").trim().replace(/\s/g,"").replace(/^R\$/i,""); if(!v) return NaN; if(v.indexOf(",")>=0) v=v.replace(/\./g,"").replace(",","."); return Number(v); }
 function rcLogo(src){ return new Promise(ok=>{ if(!src) return ok(null); const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=src; }); }
 function rcQuebra(ctx,txt,max){ const ps=String(txt).split(" "), L=[]; let l=""; ps.forEach(w=>{ const t=l?l+" "+w:w; if(ctx.measureText(t).width>max&&l){ L.push(l); l=w; } else l=t; }); if(l) L.push(l); return L; }
