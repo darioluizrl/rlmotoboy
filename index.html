@@ -426,6 +426,15 @@ body.perfil-central .mov-novo{display:none!important}
 .chat-n{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}.chat-h{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .chat-wa{background:none;border:0;padding:0;font-size:13px;line-height:1;cursor:pointer;opacity:.55}.chat-wa:hover{opacity:1}
 .chat-form{display:flex;gap:8px;padding:10px 16px 0}.chat-form textarea{flex:1;resize:none;font-size:14px;padding:10px}
+/* chat do serviço: a janela cabe na tela (com ou sem teclado) e só a caixa de mensagens rola; campo e Enviar ficam sempre à vista */
+.chat-wrap{display:flex;flex-direction:column;max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px)}
+.chat-wrap>.modal-h,.chat-wrap>.chat-info,.chat-wrap>.chat-form,.chat-wrap>.modal-f,.chat-wrap>.chat-fechado{flex:0 0 auto}
+.chat-caixa{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.chat-wrap .chat-msgs{height:min(60vh,460px);flex:1 1 auto;min-height:140px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.chat-novas{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);border:0;border-radius:99px;background:var(--brand-d,#c2410c);color:#fff;font-weight:700;font-size:12.5px;padding:7px 14px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+.chat-fechado{margin:10px 16px 0;padding:10px 12px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;font-size:13px}
+.chat-form textarea:disabled{background:#f1f2f4}
+@media(max-width:600px){.chat-wrap{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}}
 .ac-tab tr.clic:hover{background:#f9fafb}
 .ex-abas{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:0;background:var(--bg,#fff);z-index:2;padding-bottom:4px}.ex-abas button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;font-size:14px;cursor:pointer}.ex-abas button.on{background:#0f9d58;border-color:#0f9d58;color:#fff}
 .ex-info{display:flex;flex-direction:column;gap:10px}.ex-if-top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.ex-if-top span{font-size:13px;color:var(--muted,#667)}
@@ -4445,39 +4454,63 @@ async function ptEscolher(id, prest, nome){
    Com o chat fechado não consulta nada: a mensagem nova chega como aviso (tg_aviso_chat -> avisos_novos). */
 const CHAT={id:null, ult:0, t:null, falhas:0};
 function ptChat(id, titulo){
-  chatFechar(); CHAT.id=id; CHAT.ult=0; CHAT.titulo=titulo;
-  openModal(`<div class="modal-h">💬 ${esc(titulo)}</div><div class="chat-info">A equipe Soltou, Pegou acompanha esta conversa para ajudar se precisar.</div>
-    <div class="chat-msgs" id="chatMsgs"><p class="muted small" style="text-align:center">Carregando…</p></div>
-    <form class="chat-form" id="chatF"><textarea id="chatT" rows="1" maxlength="1000" placeholder="Escreva uma mensagem…"></textarea><button class="btn">Enviar</button></form>
-    <div class="modal-f"><button class="btn sec" onclick="chatFechar();closeModal()">Fechar</button></div>`);
+  chatFechar(); CHAT.id=id; CHAT.ult=0; CHAT.titulo=titulo; CHAT.fechado=false;
+  openModal(`<div class="chat-wrap"><div class="modal-h">💬 ${esc(titulo)}</div><div class="chat-info">A equipe Soltou, Pegou acompanha esta conversa para ajudar se precisar.</div>
+    <div class="chat-caixa"><div class="chat-msgs" id="chatMsgs" role="log" aria-live="polite"><p class="muted small" style="text-align:center">Carregando…</p></div>
+    <button type="button" class="chat-novas" id="chatNovas" hidden>↓ Mensagens novas</button></div>
+    <div class="chat-fechado" id="chatFechado" hidden></div>
+    <form class="chat-form" id="chatF"><textarea id="chatT" rows="1" maxlength="1000" placeholder="Escreva uma mensagem…"></textarea><button class="btn" id="chatB">Enviar</button></form>
+    <div class="modal-f"><button class="btn sec" onclick="chatFechar();closeModal()">Fechar</button></div></div>`);
   $("#modal").style.maxWidth="560px";
-  $("#chatF").onsubmit=async e=>{ e.preventDefault(); const t=$("#chatT").value.trim(); if(!t) return; $("#chatT").value="";
-    const r=await sbc.rpc("chat_enviar",{p_id:id,p_texto:t}); if(r.error){ toast(r.error.message); $("#chatT").value=t; return; } chatCarregar(); };
+  const box=$("#chatMsgs"), novas=$("#chatNovas");
+  box.addEventListener("scroll",()=>{ if(chatNoFim(box)) novas.hidden=true; },{passive:true});
+  novas.onclick=()=>{ chatDescer(box); novas.hidden=true; };
+  $("#chatF").onsubmit=async e=>{ e.preventDefault(); if(CHAT.fechado||CHAT.enviando) return; const t=$("#chatT").value.trim(); if(!t) return;
+    CHAT.enviando=true; const b=$("#chatB"); if(b) b.disabled=true; $("#chatT").value="";
+    let r; try{ r=await sbc.rpc("chat_enviar",{p_id:id,p_texto:t}); }catch(err){ r={error:{message:"Sem conexão. Tente de novo."}}; }
+    CHAT.enviando=false; if(b&&!CHAT.fechado) b.disabled=false;
+    if(r.error){ if($("#chatT")&&!$("#chatT").value) $("#chatT").value=t; if(!chatErroFechado(r.error.message)) toast(r.error.message); return; }
+    CHAT.meu=true; chatCarregar(); };
   $("#chatT").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#chatF").requestSubmit(); } });
-  CHAT.falhas=0; chatCarregar().then(chatAgendar,chatAgendar);
+  CHAT.falhas=0; chatCarregar().then(chatAgendar,chatAgendar); chatConferir(id);
 }
+/* o chat é entre quem enviou e quem foi escolhido: se o motoboy desistiu (serviço voltou para a lista) ou o serviço foi cancelado, o banco recusa novas mensagens */
+function chatErroFechado(msg){ msg=String(msg||"");
+  if(/chat abre quando/i.test(msg)){ chatTrancar("Ninguém está com este serviço agora: o motoboy saiu e ele voltou para a lista. A conversa abre de novo quando outro motoboy for escolhido."); return true; }
+  if(/conversa não encontrada/i.test(msg)){ chatTrancar("Você não está mais neste serviço, então esta conversa fechou para você."); return true; }
+  if(/foi cancelado/i.test(msg)){ chatTrancar("Este serviço foi cancelado. Dá para ler a conversa, mas não mandar mensagens novas."); return true; }
+  return false; }
+function chatTrancar(txt){ CHAT.fechado=true; const f=$("#chatFechado"), t=$("#chatT"), b=$("#chatB"); if(f){ f.textContent=txt; f.hidden=false; } if(t){ t.disabled=true; t.placeholder="Conversa fechada"; } if(b) b.disabled=true; }
+async function chatConferir(id){ try{ const r=await sbc.from("servicos").select("status,pego_por").eq("id",id).maybeSingle(); if(CHAT.id!==id||!r||r.error||!r.data) return;
+  if(!r.data.pego_por) chatErroFechado("chat abre quando"); }catch(e){} }
+function chatNoFim(box){ return box.scrollHeight-box.scrollTop-box.clientHeight<60; }
+function chatDescer(box){ box.scrollTop=box.scrollHeight; requestAnimationFrame(()=>{ box.scrollTop=box.scrollHeight; }); }
 function chatAgendar(){ clearTimeout(CHAT.t); if(!CHAT.id) return; const id=CHAT.id;
   CHAT.t=setTimeout(async()=>{ if(CHAT.id!==id) return; if(!$("#chatMsgs")){ chatFechar(); return; }
     if(document.visibilityState!=="hidden"){ try{ await chatCarregar(); }catch(e){} } if(CHAT.id===id) chatAgendar(); },
     Math.min(60000,10000*2**CHAT.falhas)); }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&CHAT.id&&$("#chatMsgs")) chatCarregar().catch(()=>{}); });
-function chatFechar(){ clearTimeout(CHAT.t); CHAT.t=null; CHAT.id=null; }
+function chatFechar(){ clearTimeout(CHAT.t); CHAT.t=null; CHAT.id=null; CHAT.enviando=false; CHAT.meu=false; }
 async function chatCarregar(){
   const id=CHAT.id, box=$("#chatMsgs"); if(!id||!box) return;
   const r=await sbc.rpc("chat_listar",{p_id:id,p_depois:CHAT.ult});
   if(CHAT.id!==id) return;
-  if(r.error){ CHAT.falhas=Math.min(3,CHAT.falhas+1); if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
+  if(r.error){ CHAT.falhas=Math.min(3,CHAT.falhas+1); if(!CHAT.ult) box.innerHTML=`<p style="color:var(--bad)">${esc(r.error.message)}</p>`; if(/não encontrada/i.test(r.error.message||"")) chatErroFechado(r.error.message); return; }  /* com conversa na tela, não apaga: tenta de novo na próxima volta (a faixa "Sem internet" avisa) */
   CHAT.falhas=0;
-  const novas=(r.data||[]).filter(m=>m.id>CHAT.ult); if(!CHAT.ult&&!box.querySelector(".chat-b")) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
-  if(!novas.length) return;
+  const primeira=!CHAT.ult;
+  const novas=(r.data||[]).filter(m=>m.id>CHAT.ult); if(primeira&&!box.querySelector(".chat-b")) box.innerHTML=novas.length?"":`<p class="muted small" style="text-align:center">Nenhuma mensagem ainda.</p>`;
+  if(!novas.length){ CHAT.meu=false; return; }
   if(box.querySelector("p.muted")) box.innerHTML="";
-  const eu=PT.uid||S.uid||null;
-  novas.forEach(m=>{ if(m.id<=CHAT.ult) return; CHAT.ult=Math.max(CHAT.ult,m.id); const meu=m.autor===eu;
+  const eu=PT.uid||S.uid||null, estavaNoFim=primeira||chatNoFim(box); let minha=CHAT.meu; CHAT.meu=false;
+  novas.forEach(m=>{ if(m.id<=CHAT.ult) return; CHAT.ult=Math.max(CHAT.ult,m.id); const meu=m.autor===eu; if(meu) minha=true;
     const d=document.createElement("div"); d.className="chat-b "+(meu?"eu":"")+(m.papel==="rl"?" rl":"");
     d.innerHTML=`<div class="chat-n">${meu?"Você":m.papel==="rl"?"🛡 Suporte":esc(m.nome)}${m.papel==="enviou"?" · enviou":m.papel==="pegou"?" · pegou":meu&&m.papel==="rl"?" · RL":""}</div>${esc(m.texto).replace(/\n/g,"<br>")}<div class="chat-h"><button type="button" class="chat-wa" title="Encaminhar no WhatsApp" aria-label="Encaminhar no WhatsApp">💬</button>${new Date(m.criado_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>`;
     d.querySelector(".chat-wa").onclick=()=>chatEncaminhar(m.texto);
     box.appendChild(d); });
-  box.scrollTop=box.scrollHeight;
+  /* desce até a última ao abrir, quando eu mando, ou quando a pessoa já estava no fim; se estiver lendo mensagens antigas, não puxa: mostra o aviso "Mensagens novas" */
+  const nv=$("#chatNovas");
+  if(estavaNoFim||minha){ chatDescer(box); if(nv) nv.hidden=true; } else if(nv) nv.hidden=false;
+  if(novas.length>=500) setTimeout(()=>{ if(CHAT.id===id) chatCarregar().catch(()=>{}); },50);  /* conversa com mais de 500 mensagens: busca o resto */
 }
 /* manda o texto de uma mensagem do chat pro WhatsApp — a pessoa escolhe o contato por lá */
 function chatEncaminhar(txt){ window.open("https://wa.me/?text="+encodeURIComponent((CHAT.titulo?CHAT.titulo+"\n":"")+txt),"_blank","noopener"); }
