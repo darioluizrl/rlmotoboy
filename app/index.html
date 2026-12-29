@@ -2183,7 +2183,8 @@ async function initSupabase(){
   if(!window.supabase||!window.supabase.createClient){ telaCarregando(true); return null; }
   sbc=window.supabase.createClient(SB.url, SB.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}, global:{fetch:sbFetch}});
   if(window.RL_DEMO){ window.DEMO_SBC=sbc; window.DEMO_MM=MM; }
-  sbc.auth.onAuthStateChange((ev)=>{ if(ev==="SIGNED_OUT") urlaLimpar();   /* fiscal1 */
+  sbc.auth.onAuthStateChange((ev,ss)=>{ if(ev==="SIGNED_OUT") urlaLimpar();   /* fiscal1 */
+  if(ss&&ss.user&&typeof PT!=="undefined"&&PT.uid===ss.user.id) PT.sess=ss;   /* guarda a última sessão boa (ver ptSessaoOk) */
   if(ev==="PASSWORD_RECOVERY") telaLogin("nova");
     /* sessão que acabou sozinha (renovação recusada, saiu em outro aparelho): antes o app seguia aberto e tudo dava erro sem explicar */
     else if(ev==="SIGNED_OUT" && !window.RL_SAINDO && ((typeof S!=="undefined"&&S.uid)||(typeof PT!=="undefined"&&PT.uid)))
@@ -2622,7 +2623,7 @@ async function equipeVeiculo2(primeira){
 }
 async function portal(session){
   veicLib();
-  PT.uid=session.user.id; PT.email=session.user.email; document.body.classList.add("so-portal"); $("#login").classList.remove("sp-fundo");
+  PT.uid=session.user.id; PT.email=session.user.email; PT.sess=session; document.body.classList.add("so-portal"); $("#login").classList.remove("sp-fundo");
   $("#login").classList.add("show"); const box=$("#loginBox"); box.style.maxWidth="680px";
   box.innerHTML=`<div style="padding:40px;text-align:center" class="muted">Carregando seu cadastro…</div>`;
   /* G16: o que não depende do resto sai junto. A configuração (usada no ptApp) já vai pedindo agora; os documentos
@@ -2858,8 +2859,11 @@ async function portalForm(p){
     if(rec){ if(!val("ptVei")){ err.textContent="Escolha o veículo."; return; } Object.assign(d,{veiculo:val("ptVei"), placa:val("ptPla").replace(/[^A-Za-z0-9]/g,""), modelo:val("ptMod"), cnh_validade:val("ptCnh")||null});
       if(d.placa.length!==7){ err.textContent="Placa inválida (7 letras e números)."; return; } }
     $("#ptB").disabled=true;
-    const r = novo ? await sbc.rpc("registrar_cadastro",{p_convite:val("ptCod"), p_dados:d}) : await sbc.rpc("atualizar_cadastro",{p_dados:d});
-    if(r.error){ err.textContent=r.error.message; $("#ptB").disabled=false; return; }
+    if(!(await ptSessaoOk())){ ptSessaoAviso(err); $("#ptB").disabled=false; return; }
+    const salvar=()=>novo ? sbc.rpc("registrar_cadastro",{p_convite:val("ptCod"), p_dados:d}) : sbc.rpc("atualizar_cadastro",{p_dados:d});
+    let r=await salvar();
+    if(r.error && ptSemSessao(r.error) && await ptSessaoOk()) r=await salvar();   /* sessão caiu bem na hora: tenta uma vez de novo */
+    if(r.error){ if(ptSemSessao(r.error)) ptSessaoAviso(err); else err.textContent=r.error.message; $("#ptB").disabled=false; return; }
     if(novo) lsSet("rl_convite","");
     if(env && ((($("#mkNome")?.value||"").trim()) || PT.logoNovo)){ const m=await sbc.rpc("minha_marca",{p_nome:($("#mkNome")?.value||"").trim(),p_logo:PT.logoNovo||null}); if(!m.error) PT.logoNovo=null; }
     toast(novo?"Cadastro criado! Agora envie os documentos.":"Dados salvos"); portal({user:{id:PT.uid,email:PT.email}});
@@ -2932,6 +2936,17 @@ const PT_USOS=[["envia","📦 Envio serviços","Solto entregas e fretes para mot
   ["ambos","🔁 Os dois","Solto serviços e também pego trabalhos"]];
 const ptUsoDe=(e,r)=>e&&r?"ambos":e?"envia":r?"recebe":"";
 function ptUsoLer(){ const k=(document.querySelector('input[name="ptUso"]:checked')||{}).value||""; return {env:k==="envia"||k==="ambos", rec:k==="recebe"||k==="ambos"}; }
+/* 29/12: no navegador do app do Google no iPhone (e às vezes em outros) a sessão some do navegador segundos depois de
+   entrar pelo link do e-mail; o cadastro ia sem login e o banco recusava ("permission denied for function registrar_cadastro").
+   Antes de salvar: confere a sessão e, se sumiu, devolve a última sessão boa desta mesma pessoa (o servidor confere). */
+async function ptSessaoOk(){
+  try{ const r=await pz(sbc.auth.getSession(),10000); if(r.data&&r.data.session&&r.data.session.user.id===PT.uid) return true; }catch(e){}
+  const s=PT.sess; if(!s||!s.refresh_token) return false;
+  try{ const r=await pz(sbc.auth.setSession({access_token:s.access_token,refresh_token:s.refresh_token}),15000);
+    return !!(r.data&&r.data.session&&r.data.session.user.id===PT.uid); }catch(e){ return false; }
+}
+const ptSemSessao=e=>!!e&&(/permission denied|JWT|not authenticated|Entre com sua conta/i.test(e.message||"")||e.code==="42501"||e.code==="PGRST301");
+function ptSessaoAviso(err){ err.innerHTML='Sua sessão no Soltou, Pegou terminou. Entre de novo com seu e-mail e senha para terminar o cadastro.<br><button type="button" class="btn sm" style="margin-top:8px" onclick="window.RL_SAINDO=true;sbc.auth.signOut({scope:\'local\'}).finally(()=>location.reload())">Entrar de novo</button>'; }
 function ptUsoMudou(){ const u=ptUsoLer(), mb=$("#ptMarcaBox"); if(mb) mb.style.display=u.env?"":"none";
   const b=$("#ptVeiBox"); if(!b) return; const on=u.rec;
   b.style.display=on?"contents":"none"; ["ptVei","ptPla"].forEach(id=>{ const el=$("#"+id); if(el) el.required=on; }); }
@@ -9564,7 +9579,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="0e6b2da5f1";
+<script>(function(){var V="f273ee3531";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }
