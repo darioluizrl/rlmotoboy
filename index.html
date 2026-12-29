@@ -2213,10 +2213,12 @@ async function sbIniciarSessao(session){
   try{ const r=await pz(sbc.from("membros").select(window.RL_CENTRAL?"papel,ativo,removido_em":"papel,ativo").eq("user_id",session.user.id).maybeSingle(),15000); me=r.data; }catch(e){}
   if(window.RL_CENTRAL && me && me.removido_em){ telaLogin("removido", session.user.email); return null; }
   if(window.RL_CENTRAL && me && !me.ativo && ["admin","funcionario","orcamento"].includes(me.papel)){ telaLogin("bloqueado", session.user.email); return null; }
-  /* 29/12: quem já tem conta e abre um link de convite (o link abre o app já entrado) entra normal na conta dele;
-     o convite fica sem uso e sai da memória, e a pessoa fica sabendo por quê, em vez de achar que o link não funcionou */
-  if(window.RL_CENTRAL && me && lsGet("rl_convite")){ lsSet("rl_convite","");
-    if(window.CV_ABERTO) setTimeout(()=>faixaAviso("rlConvJa","ℹ️ Você já tem conta no Soltou, Pegou, então este convite não é usado: ele serve para quem ainda vai criar a conta. Toque para fechar.",()=>faixaAviso("rlConvJa","")),800); }
+  /* 29/12: quem já está entrado e abre um link de convite (no navegador ou no app) vê a tela do convite,
+     com o aviso de que já tem conta, e escolhe: sair e criar outra conta com o convite, ou voltar para a própria conta.
+     Sem isso a pessoa caía direto na própria conta e achava que o link não funcionava. */
+  if(window.RL_CENTRAL && me && lsGet("rl_convite")){
+    if(window.CV_ABERTO && !(await telaConviteEntrado(session))) return null;
+    lsSet("rl_convite",""); $("#login").classList.remove("show"); }
   if(window.RL_CENTRAL && me && (me.papel==="prestador"||me.papel==="contratante")) return await portal(session);
   if(window.RL_CENTRAL && !me && lsGet("rl_convite")) return await portal(session);
   /* liberado pelo admin: acha o convite pessoal sozinho, sem precisar digitar código */
@@ -2530,6 +2532,27 @@ async function telaConvite(){ $("#login").classList.add("sp-fundo");
     if(!data.session){ $("#lgM").style.color="var(--in)"; $("#lgM").textContent="Conta criada! Abra o link que enviamos para o seu e-mail para confirmar (veja também o spam). Depois volte e entre."; $("#lgB").disabled=false; return; }
     location.reload();
   };
+}
+
+/* ---------- link de convite aberto por quem já está entrado numa conta ---------- */
+async function telaConviteEntrado(session){ $("#login").classList.add("sp-fundo");
+  const box=$("#loginBox"); $("#login").classList.add("show"); box.style.maxWidth="440px";
+  const cod=lsGet("rl_convite"), email=(session&&session.user&&session.user.email)||"";
+  const topo=`<div style="text-align:center;padding:22px 20px 6px"><img src="${LOGO_ME}" style="width:84px;height:84px;border-radius:20px"><h2 style="margin:10px 0 2px">Soltou, Pegou</h2><p class="muted small" style="margin:0">Cadastro por convite</p></div>`;
+  let tipo=null; try{ const r=await pz(sbc.rpc("verificar_convite",{p_codigo:cod}),15000); tipo=r.data; }catch(e){}
+  return await new Promise(fim=>{
+    box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr">
+      ${tipo?`<div class="eco" style="text-align:center">Este é o convite <b>${esc(cod)}</b> para o <b>Soltou, Pegou</b></div>
+      <p class="small" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--brand-l)"><b>Você já está entrado como ${esc(email)}.</b> O convite serve para quem ainda vai criar a conta. Para cadastrar outra pessoa, saia desta conta e crie uma conta nova com outro e-mail e outro CPF: o mesmo CPF não é aceito duas vezes.</p>
+      <p class="muted small" style="margin:0">Quem usar o convite vai: 1. criar a conta com e-mail e senha · 2. confirmar o e-mail · 3. escolher se envia serviços, recebe serviços ou os dois, preencher os dados e enviar os documentos · 4. esperar a aprovação.</p>
+      <div class="pt-uso pt-uso3" aria-label="Opções que a pessoa vai escolher">${PT_USOS.map(([k,t,d])=>`<div class="pt-op" style="cursor:default"><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>`
+      :`<p style="margin:0;text-align:center;color:var(--bad)"><b>Este convite não é válido</b><br><span class="small">Ele pode ter vencido ou já ter sido usado. Você continua entrado como ${esc(email)}.</span></p>`}
+    </div><div class="modal-f" style="flex-wrap:wrap;gap:8px">
+      ${tipo?`<button class="btn" id="cvSair" style="width:100%;justify-content:center">Sair e criar uma conta com este convite</button>`:""}
+      <button class="btn sec" id="cvVoltar" style="width:100%;justify-content:center">Voltar para a minha conta</button></div>`;
+    $("#cvVoltar").onclick=()=>fim(true);
+    if(tipo) $("#cvSair").onclick=()=>{ $("#cvSair").disabled=true; fim(false); sbSair(); };   /* o código fica guardado: depois de sair abre a tela do convite */
+  });
 }
 
 /* ---------- portal do prestador / contratante ---------- */
