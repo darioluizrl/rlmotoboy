@@ -2196,6 +2196,10 @@ async function initSupabase(){
      (ficava preso pra sempre em "Carregando…", nunca chegava no convite nem no login). */
   if(cvUrl && window.RL_CENTRAL){ window.CV_ABERTO=true; lsSet("rl_convite",cvUrl.trim().toUpperCase()); history.replaceState(null,"",location.origin+location.pathname+location.hash); }
   if(location.hash.includes("type=recovery")) { telaLogin("nova"); return null; }
+  const authErr=(()=>{ const h=new URLSearchParams((location.hash||"").replace(/^#/,"")), q=new URLSearchParams(location.search);
+    return h.get("error_code")||q.get("error_code")||h.get("error")||q.get("error")||""; })();
+  if(authErr && !session){ history.replaceState(null,"",location.origin+location.pathname);   /* URL absoluta: ver nota do convite acima */
+    telaLogin("entrar"); const m=$("#lgM"); if(m) m.textContent=/expired|otp|access_denied/i.test(authErr)?traduzAuth("otp_expired"):"Não foi possível confirmar pelo link. Entre com seu e-mail e senha."; return null; }
   if(!session){ if(window.RL_CENTRAL && lsGet("rl_convite")) telaConvite(); else telaLogin("entrar"); return null; }
   return await sbIniciarSessao(session);
 }
@@ -2331,12 +2335,13 @@ function telaLogin(modo, email){
     if(criar){
       const {data,error}=await sbc.auth.signUp({email:em,password:pw,options:{emailRedirectTo:authVolta()}});
       if(error){ $("#lgM").textContent=traduzAuth(error.message); $("#lgB").disabled=false; return; }
-      if(!data.session){ $("#lgM").style.color="var(--in)"; $("#lgM").textContent="Acesso criado! Confirme pelo link enviado ao seu e-mail (veja também o spam) e depois entre aqui."; $("#lgB").disabled=false; return; }
+      if(!data.session){ if(cadJaTemConta(data)){ $("#lgM").textContent=traduzAuth("already registered"); $("#lgB").disabled=false; return; }
+        confEnviado(em); telaConfirmarEmail(em); return; }
       location.reload(); return;
     }
     const {data,error}=await sbc.auth.signInWithPassword({email:em,password:pw});
     if(error){ $("#lgM").textContent=traduzAuth(error.message); $("#lgB").disabled=false;
-      if(/Email not confirmed/i.test(error.message)) $("#lgM").insertAdjacentHTML("beforeend",` <a href="#" onclick="sbReenviar('${escJ(em)}');return false">Reenviar o e-mail de confirmação</a>`);
+      if(/Email not confirmed/i.test(error.message)) $("#lgM").insertAdjacentHTML("beforeend",` <a href="#" onclick="telaConfirmarEmail('${escJ(em)}');return false">Reenviar o e-mail de confirmação</a>`);
       return; }
     location.reload();
   };
@@ -2346,14 +2351,46 @@ function traduzAuth(m){
   if(/Email not confirmed/i.test(m)) return "Confirme seu e-mail pelo link que enviamos antes de entrar.";
   if(/already registered|already exists/i.test(m)) return "Este e-mail já tem acesso. Use “Entrar” ou “Esqueci a senha”.";
   if(/Password should be/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  { const s=/only request this after (\d+) second/i.exec(m); if(s) return `Já enviamos um e-mail agora há pouco. Aguarde ${s[1]} segundos para pedir outro.`; }
+  if(/email rate limit/i.test(m)) return "Muitos e-mails de cadastro foram enviados agora. Tente de novo em alguns minutos.";
+  if(/link is invalid or has expired|otp_expired/i.test(m)) return "Este link de confirmação venceu ou foi trocado por um mais novo. Entre com seu e-mail e senha para pedir outro.";
   if(/rate limit/i.test(m)) return "Muitas tentativas. Aguarde alguns minutos.";
   return m;
 }
 async function sbReenviar(em){
-  const {error}=await sbc.auth.resend({type:"signup",email:em,options:{emailRedirectTo:authVolta()}});
+  const b=$("#cfB"); if(b) b.disabled=true;
+  const cv=window.RL_CENTRAL&&lsGet("rl_convite");
+  const {error}=await sbc.auth.resend({type:"signup",email:em,options:{emailRedirectTo:authVolta()+(cv?"?convite="+encodeURIComponent(cv):"")}});
+  if(error){ const s=/after (\d+) second/i.exec(error.message||""); if(s) confEnviado(em,+s[1]); }
+  else confEnviado(em);
   $("#lgM").style.color=error?"var(--bad)":"var(--in)";
-  $("#lgM").textContent=error?traduzAuth(error.message):"Enviamos de novo. Veja sua caixa de entrada e o spam (pode levar alguns minutos).";
+  $("#lgM").textContent=error?traduzAuth(error.message):"Enviamos de novo. Use só o link deste e-mail novo: os anteriores param de funcionar.";
+  confContagem(em);
 }
+/* 29/12: depois de criar a conta, a tela troca para "Confirme seu e-mail". Antes o botão "Criar acesso" continuava ativo:
+   a pessoa tocava de novo, o Supabase recusava ("só depois de N segundos", em inglês) ou mandava outro e-mail,
+   e o link do e-mail anterior deixava de valer ("link inválido ou vencido"). */
+const CONF_ESPERA=60;
+function cadJaTemConta(d){ return !!(d&&d.user&&Array.isArray(d.user.identities)&&d.user.identities.length===0); }
+function confEnviado(em,faltam){ try{ lsSet("rl_conf_env",JSON.stringify({em:String(em||"").toLowerCase(),ate:Date.now()+1000*(faltam==null?CONF_ESPERA:faltam)})); }catch(e){} }
+function confFaltam(em){ try{ const o=JSON.parse(lsGet("rl_conf_env")||"null"); if(!o||o.em!==String(em||"").toLowerCase()) return 0; return Math.max(0,Math.ceil((o.ate-Date.now())/1000)); }catch(e){ return 0; } }
+function confContagem(em){ clearInterval(window.CONF_T); const tick=()=>{ const b=$("#cfB"); if(!b){ clearInterval(window.CONF_T); return; }
+    const n=confFaltam(em); b.disabled=n>0; b.textContent=n>0?`Reenviar o e-mail (em ${n} s)`:"Reenviar o e-mail"; if(!n) clearInterval(window.CONF_T); };
+  tick(); window.CONF_T=setInterval(tick,1000); }
+function telaConfirmarEmail(em){
+  const box=$("#loginBox"); $("#login").classList.add("show");
+  const CT_=!!window.RL_CENTRAL, cv=CT_&&lsGet("rl_convite");
+  const topo=`<div style="text-align:center;padding:22px 20px 6px"><img src="${CT_?LOGO_ME:LOGO}" style="width:84px;height:84px;border-radius:${CT_?20:14}px"><h2 style="margin:10px 0 2px">${CT_?"Soltou, Pegou":"RL Motoboy"}</h2><p class="muted small" style="margin:0">Confirme seu e-mail</p></div>`;
+  box.innerHTML=topo+`<div class="modal-b" style="grid-template-columns:1fr">
+    <div class="eco" style="text-align:center">📩 <b>Falta só confirmar o seu e-mail</b></div>
+    <p style="margin:0">Enviamos um link para <b>${esc(em)}</b>. Abra esse e-mail e toque no link para confirmar. Sem isso não dá para entrar.</p>
+    <p class="muted small" style="margin:0">Não chegou? Veja o spam e a aba Promoções. Se pedir outro e-mail, use só o link do mais novo: os anteriores param de funcionar.</p>
+    <p class="small" id="lgM" style="margin:0;color:var(--bad)"></p>
+    <div class="row small" style="justify-content:space-between"><a href="#" onclick="${cv?"telaConvite()":"telaLogin('criar')"};return false">Usar outro e-mail</a><span></span></div>
+  </div><div class="modal-f" style="flex-wrap:wrap;gap:8px"><button class="btn sec" id="cfB" type="button" onclick="sbReenviar('${escJ(em)}')">Reenviar o e-mail</button><button class="btn" type="button" onclick="confEntrar('${escJ(em)}')">Já confirmei, entrar</button></div>`;
+  confContagem(em);
+}
+function confEntrar(em){ telaLogin("entrar"); const i=$("#lgE"); if(i){ i.value=em; const p=$("#lgP"); if(p) p.focus(); } }
 const EQ_DOM="equipe.soltoupegou.com.br";
 /* telefone (só números) vira o e-mail provisório de quem foi criado sem e-mail */
 function loginId(v){ v=String(v||"").trim(); if(v.includes("@")) return v.toLowerCase(); const d=v.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,""); return d.length>=10&&d.length<=11?d+"@"+EQ_DOM:v; }
@@ -2525,7 +2562,8 @@ async function telaConvite(){ $("#login").classList.add("sp-fundo");
     e.preventDefault(); $("#lgB").disabled=true; $("#lgM").textContent="";
     const {data,error}=await sbc.auth.signUp({email:val("lgE"),password:val("lgP"),options:{emailRedirectTo:authVolta()+"?convite="+encodeURIComponent(cod)}});
     if(error){ $("#lgM").textContent=traduzAuth(error.message); $("#lgB").disabled=false; return; }
-    if(!data.session){ $("#lgM").style.color="var(--in)"; $("#lgM").textContent="Conta criada! Abra o link que enviamos para o seu e-mail para confirmar (veja também o spam). Depois volte e entre."; $("#lgB").disabled=false; return; }
+    if(!data.session){ if(cadJaTemConta(data)){ $("#lgM").textContent=traduzAuth("already registered"); $("#lgB").disabled=false; return; }
+      confEnviado(val("lgE")); telaConfirmarEmail(val("lgE")); return; }
     location.reload();
   };
 }
@@ -3081,7 +3119,10 @@ function supCadastro(uid){ if(window.innerWidth<=820) supVoltar(); if(typeof cad
 async function supFrete(id){ if(window.innerWidth<=820) supVoltar(); show("central");
   for(let i=0;i<20;i++){ await new Promise(r=>setTimeout(r,250)); if(typeof CT!=="undefined"&&CT.lista&&CT.lista.some(s=>s.id===id)){ ctAbrir(id); return; } }
   toast("Abra o frete pela lista da Central"); }
-async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{ const r=await sbc.rpc("suporte_nao_lidas"); if(r.error) return false; const n=+r.data||0;
+async function supBadge(){ if(typeof sbc==="undefined"||!sbc) return; try{
+  /* 29/12: sem login (tela de entrar, sessão que caiu) o pedido ia como anônimo e o banco recusava. getSession é local, sem rede */
+  const ss=await sbc.auth.getSession(); if(!(ss&&ss.data&&ss.data.session)) return false;
+  const r=await sbc.rpc("suporte_nao_lidas"); if(r.error) return false; const n=+r.data||0;
   [["supBadge"],["supBadgeU"]].forEach(([id])=>{ const b=document.getElementById(id); if(b){ b.textContent=n; b.style.display=n>0?"":"none"; } }); }catch(e){ return false; } }
 /* contador do suporte: 45 s → 120 s (a conversa aberta e a lista do suporte têm laço próprio); sem o botão na tela, não pede nada */
 laco("suporte",supBadge,{ms:120000,ini:()=>3000+Math.random()*7000,recheca:10000,quando:()=>!!(document.getElementById("supBadge")||document.getElementById("supBadgeU"))});
