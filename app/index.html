@@ -7624,16 +7624,32 @@ function ptRecibo(id){
     <div><label class="small">Referente a</label><input id="rcD" maxlength="120" value="${s?"Entrega":"Entrega"}" oninput="rcSujo()"></div>
     <div><label class="small">Endereço de entrega (opcional)</label><input id="rcE" maxlength="160" value="${esc(ult.split(",").slice(0,3).join(",").trim())}" oninput="rcSujo()"></div>
     <div><label class="small">Forma de pagamento</label><select id="rcF" onchange="rcSujo()"><option>PIX</option><option>Dinheiro</option><option>Cartão</option><option value="">Não informar</option></select></div>
+    <div><label class="small">Arquivo do recibo</label><select id="rcFmt"><option value="png">Imagem (PNG)</option><option value="pdf">PDF</option></select></div>
     <div id="rcPrev" style="text-align:center"></div></div>
-    <div class="modal-f" style="flex-wrap:wrap;gap:8px"><button class="btn sec" onclick="closeModal()">Fechar</button><div class="spacer"></div><button class="btn sec" onclick="rcGerar()">👁 Ver recibo</button><button class="btn sec" onclick="rcBaixar()">⬇ Baixar</button><button class="btn" onclick="rcEnviar()">💬 Enviar ao cliente</button></div>`);
-  RCB.num=s?s.numero:null; RCB.png=null; RCB.blob=null;
+    <div class="modal-f" style="flex-wrap:wrap;gap:8px"><button class="btn sec" onclick="closeModal()">Fechar</button><div class="spacer"></div><button class="btn sec" onclick="rcGerar(true)">👁 Ver recibo</button><button class="btn sec" onclick="rcBaixar()">⬇ Baixar</button><button class="btn" onclick="rcEnviar()">💬 Enviar ao cliente</button></div>`);
+  RCB.num=s?s.numero:null; RCB.png=null; RCB.blob=null; RCB.cv=null; RCB.pdf=null;
 }
-let rcT=null; function rcSujo(){ RCB.png=null; RCB.blob=null; const pv=$("#rcPrev"); if(pv) pv.innerHTML=""; }
+/* o recibo é gerado logo depois de digitar (sem mostrar): assim Baixar e Enviar respondem na hora,
+   e o navegador não perde o "toque" da pessoa (o compartilhamento exige que venha direto de um toque) */
+let rcT=null, rcP=null;
+function rcSujo(){ RCB.png=null; RCB.blob=null; RCB.cv=null; RCB.pdf=null; rcP=null; const pv=$("#rcPrev"); if(pv) pv.innerHTML="";
+  clearTimeout(rcT); rcT=setTimeout(()=>{ const el=$("#rcV"); if(el&&rcNum(el.value)>0) rcGerar(false); },450); }
 function rcNum(v){ v=String(v||"").trim().replace(/\s/g,"").replace(/^R\$/i,""); if(!v) return NaN; if(v.indexOf(",")>=0) v=v.replace(/\./g,"").replace(",","."); return Number(v); }
 function rcLogo(src){ return new Promise(ok=>{ if(!src) return ok(null); const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=src; }); }
 function rcQuebra(ctx,txt,max){ const ps=String(txt).split(" "), L=[]; let l=""; ps.forEach(w=>{ const t=l?l+" "+w:w; if(ctx.measureText(t).width>max&&l){ L.push(l); l=w; } else l=t; }); if(l) L.push(l); return L; }
-async function rcGerar(){
-  const v=rcNum($("#rcV").value); if(!(v>0)){ toast("Digite o valor do recibo"); return null; }
+async function rcGerar(mostrar){
+  const el=$("#rcV"); if(!el) return null;
+  const v=rcNum(el.value); if(!(v>0)){ if(mostrar!==false) toast("Digite o valor do recibo"); return null; }
+  if(!(RCB.blob&&RCB.cv)){
+    if(!rcP) rcP=rcDesenhar(v);
+    const meuP=rcP, r=await meuP;
+    if(meuP!==rcP) return rcGerar(mostrar);   // a pessoa mudou algo enquanto gerava: gera de novo com o mais novo
+    Object.assign(RCB,r); RCB.pdf=null;
+  }
+  if(mostrar) rcMostrar();
+  return RCB;
+}
+async function rcDesenhar(v){
   const p=PT.p||{}, nome=p.marca_nome||p.nome||"", cli=($("#rcC").value||"").trim(), ref=($("#rcD").value||"Entrega").trim(), end=($("#rcE").value||"").trim(), fp=$("#rcF").value;
   const logo=await rcLogo(p.marca_logo);
   const W=800, pad=56, cv=document.createElement("canvas"), ctx=cv.getContext("2d");
@@ -7652,17 +7668,57 @@ async function rcGerar(){
   ctx.strokeStyle="#e3e8ee"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke(); y+=28;
   linhas.forEach(([k],i)=>{ ctx.fillStyle="#8a98a6"; ctx.font="700 22px system-ui,Arial,sans-serif"; ctx.fillText(k.toUpperCase(),pad,y+4); ctx.fillStyle="#0d1b2a"; ctx.font="500 26px system-ui,Arial,sans-serif"; (bl[i].length?bl[i]:[""]).forEach((t,j)=>ctx.fillText(t,pad+190,y+j*36)); y+=Math.max(1,bl[i].length)*36+14; });
   y+=20; ctx.fillStyle="#8a98a6"; ctx.font="600 20px system-ui,Arial,sans-serif"; ctx.fillText("Recibo emitido por "+nome+" · Soltou, Pegou",pad,y);
-  RCB.png=cv.toDataURL("image/png"); RCB.blob=await new Promise(ok=>cv.toBlob(ok,"image/png"));
-  RCB.nome=nome; RCB.valor=v;
-  $("#rcPrev").innerHTML=`<img src="${RCB.png}" alt="Recibo" style="max-width:100%;border:1px solid #e3e8ee;border-radius:12px">`;
-  return RCB;
+  const png=cv.toDataURL("image/png"), blob=await new Promise(ok=>cv.toBlob(ok,"image/png"));
+  return {png,blob,cv,nome,valor:v};
 }
-async function rcBaixar(){ const r=RCB.blob?RCB:await rcGerar(); if(!r) return; const a=document.createElement("a"); a.href=RCB.png; a.download="recibo-"+semAcento(RCB.nome||"empresa").replace(/[^a-z0-9]+/g,"-")+".png"; document.body.appendChild(a); a.click(); a.remove(); }
+function rcMostrar(){ const pv=$("#rcPrev"); if(pv&&RCB.png) pv.innerHTML=`<img src="${RCB.png}" alt="Recibo" style="max-width:100%;border:1px solid #e3e8ee;border-radius:12px">`; }
+/* PDF de 1 página com o recibo (a mesma imagem, em JPEG), montado aqui mesmo, sem biblioteca */
+function rcPdf(cv){
+  const jpg=atob(cv.toDataURL("image/jpeg",0.92).split(",")[1]);
+  const pw=595.28, ph=Math.round(pw*cv.height/cv.width*100)/100;
+  const cont="q "+pw+" 0 0 "+ph+" 0 0 cm /Im0 Do Q";
+  const ob=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /XObject /Subtype /Image /Width "+cv.width+" /Height "+cv.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpg.length+" >>\nstream\n"+jpg+"\nendstream",
+    "<< /Length "+cont.length+" >>\nstream\n"+cont+"\nendstream"];
+  let s="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"; const off=[];
+  ob.forEach((o,i)=>{ off.push(s.length); s+=(i+1)+" 0 obj\n"+o+"\nendobj\n"; });
+  const xr=s.length; s+="xref\n0 "+(ob.length+1)+"\n0000000000 65535 f \n"+off.map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+(ob.length+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF\n";
+  const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i)&255;
+  return {b64:btoa(s),blob:new Blob([u],{type:"application/pdf"})};
+}
+/* o arquivo escolhido (imagem ou PDF), pronto para salvar ou compartilhar */
+async function rcArquivo(){
+  const r=await rcGerar(false); if(!r){ if(!(rcNum(($("#rcV")||{}).value)>0)) toast("Digite o valor do recibo"); return null; }
+  const base="recibo-"+(semAcento(RCB.nome||"empresa").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"empresa")+(RCB.num?"-"+RCB.num:"");
+  if((($("#rcFmt")||{}).value)==="pdf"){ if(!RCB.pdf) RCB.pdf=rcPdf(RCB.cv); return {b64:RCB.pdf.b64,blob:RCB.pdf.blob,mime:"application/pdf",nome:base+".pdf",tipo:"PDF"}; }
+  return {b64:RCB.png.split(",")[1],blob:RCB.blob,mime:"image/png",nome:base+".png",tipo:"imagem"};
+}
+/* no app Android: a ponte nativa salva e compartilha o arquivo (o WebView sozinho não faz nenhum dos dois) */
+function rcPonte(f){ try{ return !!(window.SPNativo&&typeof window.SPNativo[f]==="function"); }catch(e){ return false; } }
+function rcNoApp(){ return !!window.SPNativo||/SPNativo\//.test(navigator.userAgent||""); }
+function rcAppAntigo(){
+  const up=rcPonte("baixarAtualizacao");
+  toast(up?"Atualize o app para baixar e enviar o recibo.":"Atualize o app (soltoupegou.com.br/baixar) para baixar e enviar o recibo.");
+  if(up&&confirm("Esta versão do app não consegue salvar nem enviar arquivos. Baixar a versão nova agora? Ela instala por cima, sem perder nada.")){ try{ window.SPNativo.baixarAtualizacao(); }catch(e){} }
+}
+async function rcBaixar(quieto){
+  const a=await rcArquivo(); if(!a) return;
+  if(rcPonte("salvarArquivo")){ let ok=false; try{ ok=window.SPNativo.salvarArquivo(a.b64,a.mime,a.nome); }catch(e){} if(!ok) toast("Não consegui salvar o recibo."); return; }
+  if(rcNoApp()){ rcAppAntigo(); return; }
+  const u=URL.createObjectURL(a.blob), l=document.createElement("a"); l.href=u; l.download=a.nome; l.rel="noopener";
+  document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+  if(!quieto) toast("Recibo baixado ("+a.tipo+").");
+}
 async function rcEnviar(){
-  const r=RCB.blob?RCB:await rcGerar(); if(!r) return;
-  const f=new File([RCB.blob],"recibo.png",{type:"image/png"}), txt="Recibo de "+RCB.nome+" · "+brl(RCB.valor);
-  try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],text:txt}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
-  await rcBaixar(); toast("Imagem salva. Anexe no WhatsApp do seu cliente.");
+  const a=await rcArquivo(); if(!a) return;
+  const txt="Recibo de "+RCB.nome+" · "+brl(RCB.valor);
+  if(rcPonte("compartilharArquivo")){ let ok=false; try{ ok=window.SPNativo.compartilharArquivo(a.b64,a.mime,a.nome,txt); }catch(e){} if(!ok) toast("Não consegui abrir o compartilhamento."); return; }
+  if(rcNoApp()){ rcAppAntigo(); return; }
+  const f=new File([a.blob],a.nome,{type:a.mime});
+  try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],text:txt}); return; } }
+  catch(e){ if(e&&e.name==="AbortError") return; if(e&&e.name==="NotAllowedError"){ toast("Toque em Enviar ao cliente de novo."); return; } }
+  await rcBaixar(true); toast("Recibo baixado. Anexe no WhatsApp do seu cliente.");
   window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank","noopener");
 }
 
@@ -9454,7 +9510,7 @@ async function credExtrato(id){
   $("#modal .modal-b").innerHTML=L.length?`<table class="sp-ext"><tr><th>Quando</th><th>O quê</th><th>Lançado por</th><th style="text-align:right">Créditos</th></tr>${L.map(m=>`<tr><td class="small">${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td>${CRED_TIPO[m.tipo]||m.tipo}${m.numero?` · O.S. #${m.numero}`:""}${m.valor?` · ${brl(m.valor)}`:""}${m.obs?`<div class="muted small">${esc(m.obs)}</div>`:""}</td><td class="small">${esc(m.quem||(m.tipo==="recarga"?"PIX automático":"sistema"))}</td><td style="text-align:right;font-weight:700;color:${m.creditos<0?"#c92a2a":"#1f7a3a"}">${m.creditos>0?"+":""}${credFmt(m.creditos)}</td></tr>`).join("")}</table>`:`<p class="muted">Nenhuma movimentação.</p>`;
 }
 </script>
-<script>(function(){var V="825008fca3";
+<script>(function(){var V="5929a31d48";
 function novo(n){ if(n===V) return; try{ var q=(sessionStorage.getItem("rlv")||"").split("|"); if(q[0]===n && Date.now()-Number(q[1]||0)<180000) return; }catch(e){}
   var m=document.getElementById("modal"), a=document.activeElement, ocupado=(m&&m.offsetParent)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   function ir(){ try{ sessionStorage.setItem("rlv",n+"|"+Date.now()); }catch(e){} var u=new URL(location.href); u.searchParams.set("v",n); location.replace(u.toString()); }

@@ -61,6 +61,13 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 
+        <!-- recibo e outros arquivos que a página manda compartilhar (WhatsApp etc.): só leitura -->
+        <provider
+            android:name=".ArquivoProvider"
+            android:authorities="rlentregas.com.br.arquivos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".DispService"
             android:exported="false"
