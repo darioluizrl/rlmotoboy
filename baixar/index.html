@@ -42,7 +42,10 @@ ol{margin:10px 0 0;padding-left:20px;line-height:1.55;font-size:14.5px}.muted{co
   <p class="muted" style="text-align:center">Dúvidas? Fale com a Soltou, Pegou.</p>
 </div>
 <script>
-fetch("../download/versao.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{ if(v) document.getElementById("ver").textContent="Versão "+v.versao; }).catch(()=>{});
+/* ?v=<versão> no endereço do APK: nenhum cache (navegador, CDN do GitHub Pages) entrega um arquivo de versão antiga */
+fetch("../download/versao.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{ if(!v||!/^\d+(\.\d+)*$/.test(String(v.versao||""))) return;
+  document.querySelector("#android .btn").href="../download/soltoupegou.apk?v="+v.versao;
+  const d=new Date(v.data); document.getElementById("ver").textContent="Versão "+v.versao+(isNaN(d)?"":" · de "+d.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})); }).catch(()=>{});
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)) document.querySelector(".wrap").prepend(document.getElementById("iphone"));
 </script>
 </body></html>
