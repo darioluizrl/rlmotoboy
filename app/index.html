@@ -7619,7 +7619,7 @@ function ptRecibo(id){
   const ult=s&&s.paradas&&s.paradas.length?String((s.paradas[s.paradas.length-1]||{}).e||""):"";
   openModal(`<div class="modal-h">🧾 Recibo para o cliente${s?" · serviço #"+s.numero:""}</div><div class="modal-b" style="grid-template-columns:1fr;gap:10px">
     <div class="small muted">O recibo sai com <b>${esc(p.marca_nome||p.nome||"o nome da sua empresa")}</b> e a sua logo${p.marca_logo?"":" (cadastre a logo em Minha marca para ela aparecer)"}. O valor é livre: coloque o que você cobra do seu cliente.</div>
-    <div><label class="small">Valor do recibo (R$)</label><input id="rcV" inputmode="decimal" placeholder="0,00" style="font-size:22px;font-weight:800" oninput="rcSujo()"></div>
+    <div><label class="small">Valor do recibo (R$)</label><input id="rcV" inputmode="numeric" placeholder="0,00" style="font-size:22px;font-weight:800" autocomplete="off" oninput="rcMascara(this);rcSujo()"></div>
     <div><label class="small">Nome do cliente (opcional)</label><input id="rcC" maxlength="80" placeholder="Ex.: Maria Silva" oninput="rcSujo()"></div>
     <div><label class="small">Referente a</label><input id="rcD" maxlength="120" value="${s?"Entrega":"Entrega"}" oninput="rcSujo()"></div>
     <div><label class="small">Endereço de entrega (opcional)</label><input id="rcE" maxlength="160" value="${esc(ult.split(",").slice(0,3).join(",").trim())}" oninput="rcSujo()"></div>
@@ -7634,6 +7634,15 @@ function ptRecibo(id){
 let rcT=null, rcP=null;
 function rcSujo(){ RCB.png=null; RCB.blob=null; RCB.cv=null; RCB.pdf=null; rcP=null; const pv=$("#rcPrev"); if(pv) pv.innerHTML="";
   clearTimeout(rcT); rcT=setTimeout(()=>{ const el=$("#rcV"); if(el&&rcNum(el.value)>0) rcGerar(false); },450); }
+/* valor no jeito do real enquanto digita, como nos apps de banco: os números entram pela direita
+   e os 2 últimos são os centavos (digitar 20000 mostra 200,00; 2000000 mostra 20.000,00) */
+function rcMascara(el){
+  const d=String(el.value||"").replace(/\D/g,"").replace(/^0+/,"").slice(0,11);
+  if(!d){ el.value=""; return; }
+  const c=d.padStart(3,"0"), r=c.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,".");
+  el.value=r+","+c.slice(-2);
+  try{ const n=el.value.length; el.setSelectionRange(n,n); }catch(e){}
+}
 function rcNum(v){ v=String(v||"").trim().replace(/\s/g,"").replace(/^R\$/i,""); if(!v) return NaN; if(v.indexOf(",")>=0) v=v.replace(/\./g,"").replace(",","."); return Number(v); }
 function rcLogo(src){ return new Promise(ok=>{ if(!src) return ok(null); const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=src; }); }
 function rcQuebra(ctx,txt,max){ const ps=String(txt).split(" "), L=[]; let l=""; ps.forEach(w=>{ const t=l?l+" "+w:w; if(ctx.measureText(t).width>max&&l){ L.push(l); l=w; } else l=t; }); if(l) L.push(l); return L; }
