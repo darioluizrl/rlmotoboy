@@ -325,7 +325,7 @@ body.perfil-central .mov-novo{display:none!important}
 .ops-it .st{border-radius:8px;padding:5px 9px;font-size:13px;font-weight:700;margin-top:6px}
 .st-on{background:#e6f4ea;color:#0f9d58}.st-ag{background:#fef3c7;color:#b45309}.st-err{background:#fde8e8;color:#c62828}.st-fim{background:#eef2ff;color:#3730a3}
 @media(max-width:900px){.ops-nat{grid-template-columns:1fr}}
-.pt-uso{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.pt-uso{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}.pt-uso3{grid-template-columns:repeat(3,1fr)}
 .pt-op{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;font-weight:400;margin:0}
 .pt-op:has(input:checked){border-color:var(--brand);background:var(--brand-l)}
 .pt-op input{width:18px;height:18px;margin-top:2px;flex:none}.pt-op small{display:block;color:var(--muted);font-size:12px}
@@ -2511,8 +2511,8 @@ async function telaConvite(){ $("#login").classList.add("sp-fundo");
       <div class="modal-f"><button class="btn sec" onclick="lsSet('rl_convite','');telaLogin('entrar')">Já tenho conta</button></div>`; return;
   }
   box.innerHTML=topo+`<form id="cvF"><div class="modal-b" style="grid-template-columns:1fr">
-    <div class="eco" style="text-align:center">Você foi convidado como <b>${esc(CAD_TIPO[tipo])}</b></div>
-    <p class="muted small" style="margin:0">1. Crie sua conta com e-mail e senha · 2. Confirme o e-mail · 3. Preencha seus dados e envie os documentos · 4. A Soltou, Pegou confere e aprova.</p>
+    <div class="eco" style="text-align:center">Você recebeu um convite para o <b>Soltou, Pegou</b></div>
+    <p class="muted small" style="margin:0">1. Crie sua conta com e-mail e senha · 2. Confirme o e-mail · 3. Escolha se você envia serviços, recebe serviços ou os dois, preencha seus dados e envie os documentos · 4. A Soltou, Pegou confere e aprova.</p>
     <div><label>E-mail</label><input type="email" id="lgE" required autocomplete="username"></div>
     <div><label>Senha (mínimo 6 caracteres)</label><input type="password" id="lgP" minlength="6" required autocomplete="new-password"></div>
     <p class="small" id="lgM" style="margin:0;color:var(--bad)"></p>
@@ -2748,16 +2748,16 @@ async function portalForm(p){
   if(novo && cod){ try{ const r=await pz(sbc.rpc("verificar_convite",{p_codigo:cod}),15000); tipo=r.data; }catch(e){ erroConexao=true; } }
   /* liberado pelo admin: o código veio sozinho, então nem mostra o campo */
   const lib = novo && MEU_CV && MEU_CV.codigo===cod ? MEU_CV : null;
-  const marcaEnvia = lib ? (lib.ambos || lib.tipo==="contratante") : (tipo==="contratante");
-  const marcaRecebe = lib ? (lib.ambos || lib.tipo==="prestador") : (tipo==="prestador");
+  /* a própria pessoa escolhe: envia, recebe ou os dois. O link de convite não pré-marca nada;
+     só quem foi liberado pela administração ("Liberar como…") já vem com a sugestão marcada. */
+  const usoIni = p ? ptUsoDe(ptEnvia(p),ptRecebe(p)) : lib ? (lib.ambos?"ambos":lib.tipo==="contratante"?"envia":"recebe") : "";
   const v=(k,d="")=>esc(p&&p[k]!=null?p[k]:d);
   box.innerHTML=portalTopo()+`<form id="ptF"><div class="modal-b">
     <div class="full"><b>${novo?"Complete seu cadastro":"Editar meus dados"}</b></div>
         ${novo?(lib?`<input type="hidden" id="ptCod" value="${esc(cod)}"><p class="full small" style="margin:0;color:var(--in)"><b>✅ Você foi liberado pela administração do Soltou, Pegou.</b> Complete seus dados abaixo.</p>`:`<div class="full"><label>Código do convite *</label><input id="ptCod" required value="${esc(cod)}" style="text-transform:uppercase" onchange="lsSet('rl_convite',this.value.trim().toUpperCase());portalForm(null)"></div>`):""}
     ${!tipo?`<p class="full small" style="margin:0;color:var(--bad)">${erroConexao?'Não foi possível verificar o convite. Verifique a internet e tente de novo.<br><button type="button" class="btn sm" style="margin-top:8px" onclick="portalForm(null)">Tentar de novo</button>':novo&&cod?"Este convite não é válido (vencido ou já usado). Peça um novo link para o Soltou, Pegou.":"Digite o código do convite que você recebeu."}</p>`:`
-    <div class="full"><label>Como você vai usar o Soltou, Pegou? * <span class="muted small">(pode marcar os dois)</span></label>
-      <div class="pt-uso"><label class="pt-op"><input type="checkbox" id="ptEnv" ${(p?ptEnvia(p):marcaEnvia)?"checked":""} onchange="ptUsoMudou()"><span><b>📦 Envio serviços</b><small>Solto entregas e fretes para motoboys e motoristas</small></span></label>
-      <label class="pt-op"><input type="checkbox" id="ptRec" ${(p?ptRecebe(p):marcaRecebe)?"checked":""} onchange="ptUsoMudou()"><span><b>🏍 Recebo serviços</b><small>Sou motoboy ou motorista e pego trabalhos</small></span></label></div></div>
+    <div class="full"><label>Como você vai usar o Soltou, Pegou? * <span class="muted small">(escolha uma opção)</span></label>
+      <div class="pt-uso pt-uso3" role="radiogroup" aria-label="Como você vai usar o Soltou, Pegou">${PT_USOS.map(([k,t,d])=>`<label class="pt-op"><input type="radio" name="ptUso" value="${k}" ${usoIni===k?"checked":""} onchange="ptUsoMudou()"><span><b>${t}</b><small>${d}</small></span></label>`).join("")}</div></div>
     <div><label>Pessoa</label><select id="ptPes" onchange="$('#ptDocL').textContent=this.value==='pj'?'CNPJ *':'CPF *';$('#ptNomeL').textContent=this.value==='pj'?'Razão social *':'Nome completo *'"><option value="pf" ${v("pessoa","pf")==="pf"?"selected":""}>Pessoa física (CPF)</option><option value="pj" ${v("pessoa")==="pj"?"selected":""}>Empresa / MEI (CNPJ)</option></select></div>
     <div><label id="ptDocL">${v("pessoa")==="pj"?"CNPJ *":"CPF *"}</label><input id="ptDoc" required inputmode="numeric" value="${esc(p?fmtDoc(p.documento):"")}"></div>
     <div class="full"><label id="ptNomeL">${v("pessoa")==="pj"?"Razão social *":"Nome completo *"}</label><input id="ptNome" required value="${v("nome")}"></div>
@@ -2782,8 +2782,8 @@ async function portalForm(p){
   ptUsoMudou(); bancosFill();
   $("#ptF").onsubmit=async e=>{
     e.preventDefault(); const err=$("#ptErr"); err.textContent="";
-    const env=$("#ptEnv").checked, rec=$("#ptRec").checked;
-    if(!env&&!rec){ err.textContent="Marque se você envia serviços, recebe serviços ou os dois."; return; }
+    const {env,rec}=ptUsoLer();
+    if(!env&&!rec){ err.textContent="Escolha se você envia serviços, recebe serviços ou os dois."; return; }
     const pes=val("ptPes"), doc=soNum(val("ptDoc"));
     if(pes==="pf" && !cpfOk(doc)){ err.textContent="CPF inválido. Confira os números."; return; }
     if(pes==="pj" && !cnpjOk(doc)){ err.textContent="CNPJ inválido. Confira os números."; return; }
@@ -2862,8 +2862,13 @@ async function ptPixSalvar(){ const x=ptPixLer("mp"); if(x.erro){ $("#mpErr").te
   const {data}=await sbc.from("perfis").select("*").eq("user_id",PT.uid).maybeSingle(); if(data) PT.p=data;
   closeModal(); toast("PIX salvo"); portalTela();
 }
-function ptUsoMudou(){ const mb=$("#ptMarcaBox"), en=$("#ptEnv"); if(mb&&en) mb.style.display=en.checked?"":"none";
-  const r=$("#ptRec"), b=$("#ptVeiBox"); if(!r||!b) return; const on=r.checked;
+const PT_USOS=[["envia","📦 Envio serviços","Solto entregas e fretes para motoboys e motoristas"],
+  ["recebe","🏍 Recebo serviços","Sou motoboy ou motorista e pego trabalhos"],
+  ["ambos","🔁 Os dois","Solto serviços e também pego trabalhos"]];
+const ptUsoDe=(e,r)=>e&&r?"ambos":e?"envia":r?"recebe":"";
+function ptUsoLer(){ const k=(document.querySelector('input[name="ptUso"]:checked')||{}).value||""; return {env:k==="envia"||k==="ambos", rec:k==="recebe"||k==="ambos"}; }
+function ptUsoMudou(){ const u=ptUsoLer(), mb=$("#ptMarcaBox"); if(mb) mb.style.display=u.env?"":"none";
+  const b=$("#ptVeiBox"); if(!b) return; const on=u.rec;
   b.style.display=on?"contents":"none"; ["ptVei","ptPla"].forEach(id=>{ const el=$("#"+id); if(el) el.required=on; }); }
 
 
@@ -5345,7 +5350,7 @@ function cadPintar(){
     ...(nova?[["Sem documento","sem_docs",semDocs,"aprovados sem doc. obrigatório",2]]:[]),
     ["Algo faltando","faltando",Sx.faltando,"em qualquer situação",2]].map(([l,k,n,d,so])=>[l,k,Number(n)||0,d,so]);
   const conv=CAD.convites.map(c=>{ const venc=c.expira_em&&new Date(c.expira_em)<new Date(); const ok=c.ativo&&!venc&&c.usos<c.usos_max;
-    return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.tipo==="prestador"?"Motoboy / motorista":"Empresa / pessoa"}${c.ambos?`<div class="muted small">pega e solta</div>`:""}${c.para_user?`<div class="muted small">pessoal</div>`:""}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
+    return `<tr><td><b>${esc(c.codigo)}</b><div class="muted small">${esc(c.descricao||"")}</div></td><td>${c.para_user?`${c.tipo==="prestador"?"Motoboy / motorista":"Empresa / pessoa"}${c.ambos?`<div class="muted small">pega e solta</div>`:""}<div class="muted small">pessoal</div>`:`A pessoa escolhe<div class="muted small">envia, recebe ou os dois</div>`}</td><td>${c.usos} de ${c.usos_max}</td><td>${c.expira_em?dataBR(c.expira_em):"Sem validade"}</td>
       <td><span class="tag ${ok?"s-Concluída":"s-Cancelada"}">${ok?"Ativo":!c.ativo?"Desativado":venc?"Vencido":"Esgotado"}</span></td>
       <td style="white-space:nowrap">${ok?`<button class="btn ghost sm" onclick="cadCopiar('${esc(c.codigo)}')">Copiar link</button><a class="btn ghost sm" target="_blank" rel="noopener" href="${cadWhats(c)}">WhatsApp</a>`:""}
         <button class="btn ghost sm" onclick="cadConviteQuem('${esc(c.codigo)}')">👥 Quem entrou (${Number(CAD.convN[c.codigo])||0})</button>
@@ -5521,7 +5526,7 @@ function cadQuem(uid){ if(!uid) return ""; const m=(CAD.membros||[]).find(x=>x.u
 function cadQuemP(p){ return p.liberou!==undefined?(p.liberou||"administrador"):cadQuem(p.aprovado_por); }
 function cadLinkConvite(cod){ return appLink()+"?convite="+encodeURIComponent(cod); }
 function cadWhats(c){
-  const txt=`Olá! Você foi convidado para o *Soltou, Pegou* ${c.tipo==="prestador"?"para receber serviços de entrega e frete":"para soltar seus serviços de entrega e frete"} com segurança.\n\nFaça seu cadastro por este link:\n${cadLinkConvite(c.codigo)}\n\nCódigo do convite: *${c.codigo}*`;
+  const txt=`Olá! Você foi convidado para o *Soltou, Pegou* para soltar ou pegar serviços de entrega e frete com segurança. No cadastro você escolhe se envia serviços, recebe serviços ou os dois.\n\nFaça seu cadastro por este link:\n${cadLinkConvite(c.codigo)}\n\nCódigo do convite: *${c.codigo}*`;
   return "https://wa.me/?text="+encodeURIComponent(txt);
 }
 async function cadCopiar(cod){ try{ await navigator.clipboard.writeText(cadLinkConvite(cod)); toast("Link copiado"); }catch(e){ toast(cadLinkConvite(cod)); } }
@@ -5545,16 +5550,16 @@ async function cadConviteExcluir(cod){
 async function cadConviteAtivo(cod, ativo){ if(!ativo&&!confirm(`Desativar o convite ${cod}? O link para de funcionar até você reativar. Quem já entrou continua cadastrado.`)) return; const r=await sbc.from("convites").update({ativo}).eq("codigo",cod); if(r.error) toast(r.error.message); else renderCadastros(); }
 function cadNovoConvite(){
   openModal(`<form id="cvN"><div class="modal-h">Novo convite</div><div class="modal-b">
-    <div><label>Para quem *</label><select id="cvT"><option value="prestador">Motoboy / motorista (recebe serviços)</option><option value="contratante">Empresa / pessoa (envia serviços)</option></select></div>
     <div><label>Quantas pessoas podem usar *</label><input type="number" id="cvU" min="1" max="1000" value="50" required></div>
     <div class="full"><label>Descrição (para você saber de onde veio)</label><input id="cvD" placeholder="Ex.: Grupo WhatsApp Fretes ABC"></div>
     <div><label>Vale por quantos dias</label><input type="number" id="cvV" min="1" max="365" value="30" placeholder="Em branco = sem validade"></div>
-    <p class="full muted small" style="margin:0">Isso só deixa pré-marcado no cadastro: a pessoa ainda pode marcar que <b>envia e recebe</b>. Cada pessoa que usar o link cria a própria conta e fica <b>aguardando sua aprovação</b>.</p>
+    <p class="full muted small" style="margin:0">O mesmo link serve para todo mundo: no cadastro, cada pessoa escolhe se <b>envia serviços</b>, <b>recebe serviços</b> ou <b>os dois</b>. Cada pessoa que usar o link cria a própria conta e fica <b>aguardando sua aprovação</b>.</p>
   </div><div class="modal-f"><button type="button" class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" id="cvB">Criar convite</button></div></form>`);
   $("#cvN").onsubmit=async e=>{
     e.preventDefault(); $("#cvB").disabled=true;
-    const tipo=val("cvT"), al="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const rnd=crypto.getRandomValues(new Uint32Array(6));
-    const codigo=(tipo==="prestador"?"P-":"C-")+Array.from(rnd,n=>al[n%al.length]).join("");
+    /* o banco ainda exige um tipo; para link de convite ele não decide nada (quem se cadastra escolhe) */
+    const tipo="prestador", al="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const rnd=crypto.getRandomValues(new Uint32Array(6));
+    const codigo="S-"+Array.from(rnd,n=>al[n%al.length]).join("");
     const dias=parseInt(val("cvV"),10);
     const r=await sbc.from("convites").insert({codigo, tipo, usos_max:Math.max(1,Math.min(1000,parseInt(val("cvU"),10)||1)), descricao:val("cvD")||null, expira_em:dias?new Date(Date.now()+dias*864e5).toISOString():null});
     if(r.error){ toast(r.error.message); $("#cvB").disabled=false; return; }
